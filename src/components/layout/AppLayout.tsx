@@ -430,15 +430,6 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
             );
           })}
         </Box>
-
-        <Box
-          p="xs"
-          style={{ borderTop: "1px solid #E2E8F0", textAlign: "center" }}
-        >
-          <Text size="11px" fw={600} c="teal.7">
-            Factos API v1.0
-          </Text>
-        </Box>
       </AppShell.Navbar>
 
       <AppShell.Main>{children}</AppShell.Main>

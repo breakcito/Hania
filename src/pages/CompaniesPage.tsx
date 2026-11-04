@@ -17,9 +17,10 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { Plus, Search, Trash2, Edit, FileCode, CheckCircle2 } from "lucide-react";
+import { Plus, Search, Trash2, Edit, FileCode, CheckCircle2, MapPin } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { EstablishmentsModal } from "../components/EstablishmentsModal";
 
 import departamentosData from "../ubigeo/departamentos.json";
 import provinciasData from "../ubigeo/provincias.json";
@@ -32,6 +33,7 @@ export const CompaniesPage: React.FC = () => {
   const [opened, setOpened] = useState(false);
   const [editingCompany, setEditingCompany] = useState<any | null>(null);
   const [companyToDelete, setCompanyToDelete] = useState<any | null>(null);
+  const [companyForEst, setCompanyForEst] = useState<any | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [ruc, setRuc] = useState("");
   const [businessName, setBusinessName] = useState("");
@@ -374,6 +376,15 @@ export const CompaniesPage: React.FC = () => {
                           </Button>
                         </Tooltip>
                       )}
+                      <Tooltip label="Gestionar Establecimientos / Locales Anexos">
+                        <ActionIcon
+                          variant="light"
+                          color="amber"
+                          onClick={() => setCompanyForEst(comp)}
+                        >
+                          <MapPin size={16} />
+                        </ActionIcon>
+                      </Tooltip>
                       <ActionIcon
                         variant="subtle"
                         color="blue"
@@ -508,8 +519,16 @@ export const CompaniesPage: React.FC = () => {
                 setDistrict(val || "");
                 const matched = availableDistritos.find((d) => d.nombre_ubigeo === val);
                 if (matched && matched.codigo_ubigeo && selectedDepObj && selectedProvObj) {
-                  const fullUbigeo = `${selectedDepObj.codigo_ubigeo}${selectedProvObj.codigo_ubigeo}${matched.codigo_ubigeo}`;
-                  setUbigeo(fullUbigeo);
+                  const dCode =
+                    selectedProvObj.id_ubigeo === "3285"
+                      ? "07"
+                      : String(selectedDepObj.codigo_ubigeo).padStart(2, "0");
+                  const pCode =
+                    selectedProvObj.id_ubigeo === "3285"
+                      ? "01"
+                      : String(selectedProvObj.codigo_ubigeo).padStart(2, "0");
+                  const diCode = String(matched.codigo_ubigeo).padStart(2, "0");
+                  setUbigeo(`${dCode}${pCode}${diCode}`);
                 } else if (!val) {
                   setUbigeo("");
                 }
@@ -658,6 +677,16 @@ export const CompaniesPage: React.FC = () => {
           </Group>
         </Box>
       </Modal>
+
+      {companyForEst && (
+        <EstablishmentsModal
+          opened={!!companyForEst}
+          onClose={() => setCompanyForEst(null)}
+          entityType="company"
+          entityId={companyForEst.id}
+          entityName={companyForEst.business_name}
+        />
+      )}
     </Box>
   );
 };

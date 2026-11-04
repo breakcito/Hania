@@ -20,14 +20,17 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { Plus, Search, Trash2, Users, Building, ShieldCheck, Phone, Mail, Edit } from "lucide-react";
+import { Plus, Search, Trash2, Users, Building, ShieldCheck, Phone, Mail, Edit, MapPin } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { EstablishmentsModal } from "../components/EstablishmentsModal";
+import { UbigeoSelector } from "../components/UbigeoSelector";
 
 export const ClientsPage: React.FC = () => {
   const [clients, setClients] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingClient, setEditingClient] = useState<any | null>(null);
   const [clientToDelete, setClientToDelete] = useState<any | null>(null);
+  const [clientForEst, setClientForEst] = useState<any | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -398,6 +401,15 @@ export const ClientsPage: React.FC = () => {
                   </Table.Td>
                   <Table.Td style={{ textAlign: "right" }}>
                     <Group gap="xs" justify="flex-end">
+                      <Tooltip label="Gestionar Establecimientos / Locales Anexos">
+                        <ActionIcon
+                          color="amber"
+                          variant="light"
+                          onClick={() => setClientForEst(c)}
+                        >
+                          <MapPin size={16} />
+                        </ActionIcon>
+                      </Tooltip>
                       <Tooltip label="Editar datos del cliente">
                         <ActionIcon
                           color="blue"
@@ -491,26 +503,20 @@ export const ClientsPage: React.FC = () => {
             mb="sm"
           />
 
-          <Group grow mb="sm">
-            <TextInput
-              label="Ubigeo"
-              placeholder="Ej. 150101"
+          <Box mb="sm">
+            <UbigeoSelector
               value={ubigeo}
-              onChange={(e) => setUbigeo(e.currentTarget.value)}
+              onChange={(code, details) => {
+                setUbigeo(code);
+                if (details) {
+                  setDepartment(details.department);
+                  setProvince(details.province);
+                  setDistrict(details.district);
+                }
+              }}
+              size="sm"
             />
-            <TextInput
-              label="Departamento"
-              placeholder="Ej. LIMA"
-              value={department}
-              onChange={(e) => setDepartment(e.currentTarget.value)}
-            />
-            <TextInput
-              label="Provincia"
-              placeholder="Ej. LIMA"
-              value={province}
-              onChange={(e) => setProvince(e.currentTarget.value)}
-            />
-          </Group>
+          </Box>
 
           <Group grow mb="sm">
             <TextInput
@@ -559,6 +565,16 @@ export const ClientsPage: React.FC = () => {
           </Group>
         </Box>
       </Modal>
+
+      {clientForEst && (
+        <EstablishmentsModal
+          opened={!!clientForEst}
+          onClose={() => setClientForEst(null)}
+          entityType="client"
+          entityId={clientForEst.id}
+          entityName={clientForEst.name}
+        />
+      )}
 
       {/* Modal Confirmar Eliminación */}
       <Modal

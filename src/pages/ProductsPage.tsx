@@ -51,7 +51,6 @@ export const ProductsPage: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
 
   // Form State
-  const [sunatCode, setSunatCode] = useState("");
   const [description, setDescription] = useState("");
   const [unitCode, setUnitCode] = useState("NIU");
   const [currency, setCurrency] = useState("PEN");
@@ -92,7 +91,6 @@ export const ProductsPage: React.FC = () => {
 
   const handleOpenEdit = (p: any) => {
     setEditingProduct(p);
-    setSunatCode(p.sunat_code || "");
     setDescription(p.description);
     setUnitCode(p.unit_code || "NIU");
     setCurrency(p.currency || "PEN");
@@ -114,7 +112,6 @@ export const ProductsPage: React.FC = () => {
     setIsSaving(true);
     try {
       const payload = {
-        sunat_code: sunatCode.trim() || undefined,
         description: description.trim(),
         unit_code: unitCode,
         currency: currency,
@@ -173,7 +170,6 @@ export const ProductsPage: React.FC = () => {
 
   const resetForm = () => {
     setEditingProduct(null);
-    setSunatCode("");
     setDescription("");
     setUnitCode("NIU");
     setCurrency("PEN");
@@ -189,8 +185,7 @@ export const ProductsPage: React.FC = () => {
   const filteredProducts = products.filter((p) => {
     const matchesSearch =
       searchQuery === "" ||
-      p.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (p.sunat_code && p.sunat_code.toLowerCase().includes(searchQuery.toLowerCase()));
+      p.description.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesType =
       !filterType ||
@@ -263,7 +258,7 @@ export const ProductsPage: React.FC = () => {
       <Paper withBorder p="md" radius="md" mb="lg" style={{ backgroundColor: "#FFFFFF" }}>
         <Group>
           <TextInput
-            placeholder="Buscar por descripción o código SUNAT..."
+            placeholder="Buscar por descripción..."
             leftSection={<Search size={16} />}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.currentTarget.value)}
@@ -298,8 +293,8 @@ export const ProductsPage: React.FC = () => {
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>DESCRIPCIÓN</Table.Th>
-                <Table.Th>CÓDIGO SUNAT</Table.Th>
                 <Table.Th>UNIDAD</Table.Th>
+                <Table.Th style={{ textAlign: "right" }}>VALOR UNIT. (SIN IGV)</Table.Th>
                 <Table.Th style={{ textAlign: "right" }}>PRECIO (CON IGV)</Table.Th>
                 <Table.Th style={{ textAlign: "center" }}>DETRACCIÓN</Table.Th>
                 <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
@@ -320,14 +315,15 @@ export const ProductsPage: React.FC = () => {
                       )}
                     </Table.Td>
                     <Table.Td>
-                      <Text size="xs" c="dimmed" style={{ fontFamily: "monospace" }}>
-                        {p.sunat_code || "-"}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
                       <Badge variant="light" color="blue" size="sm">
                         {p.unit_code}
                       </Badge>
+                    </Table.Td>
+                    <Table.Td style={{ textAlign: "right" }}>
+                      <Text size="sm" fw={600} c="dark.7">
+                        {p.currency === "USD" ? "$ " : "S/ "}
+                        {Number(p.unit_value || 0).toFixed(2)}
+                      </Text>
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
                       <Text size="sm" fw={700} c="green.9">
@@ -393,26 +389,6 @@ export const ProductsPage: React.FC = () => {
       >
         <Box>
           <TextInput
-            label={
-              <Group gap={6}>
-                <span>Código SUNAT (Opcional)</span>
-                <a
-                  href="https://www.sergestec.com/codigos"
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ fontSize: "11px", color: "#2563EB", textDecoration: "underline" }}
-                >
-                  🔍 Buscar código
-                </a>
-              </Group>
-            }
-            placeholder="Ej. 11111600 (Carbón y combustibles sólidos)"
-            value={sunatCode}
-            onChange={(e) => setSunatCode(e.currentTarget.value)}
-            mb="sm"
-          />
-
-          <TextInput
             label="Descripción del Producto o Servicio"
             placeholder="Ej. Carbón Antracita en Grano Seleccionado"
             value={description}
@@ -463,30 +439,33 @@ export const ProductsPage: React.FC = () => {
                 { value: "30", label: "30 - Inafecto - Operación Onerosa" },
               ]}
               value={igvType}
-              onChange={(val) => setIgvType(val || "10")}
+              onChange={(val) => {
+                const nextType = val || "10";
+                setIgvType(nextType);
+                setUnitPrice(
+                  nextType === "10"
+                    ? Number((unitValue * 1.18).toFixed(4))
+                    : unitValue,
+                );
+              }}
               required
             />
             <NumberInput
-              label="Valor Unit. (Sin IGV)"
+              label="Valor Unitario"
+              description={
+                igvType === "10"
+                  ? `IGV (18%): ${(unitValue * 0.18).toFixed(2)} • Total: ${(unitValue * 1.18).toFixed(2)}`
+                  : "Exonerado / Inafecto de IGV"
+              }
               decimalScale={4}
               min={0}
               value={unitValue}
               onChange={(val) => {
                 const v = Number(val) || 0;
                 setUnitValue(v);
-                setUnitPrice(Number((v * 1.18).toFixed(4)));
-              }}
-              required
-            />
-            <NumberInput
-              label="Precio de Venta (Con IGV)"
-              decimalScale={4}
-              min={0}
-              value={unitPrice}
-              onChange={(val) => {
-                const p = Number(val) || 0;
-                setUnitPrice(p);
-                setUnitValue(Number((p / 1.18).toFixed(4)));
+                setUnitPrice(
+                  igvType === "10" ? Number((v * 1.18).toFixed(4)) : v,
+                );
               }}
               required
             />

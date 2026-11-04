@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
+import { notifications } from "@mantine/notifications";
 import { apiRequest } from "../api/client";
 import { useAuth } from "./AuthContext";
 
@@ -115,16 +116,78 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (isTestMode) {
       // Autoseleccionar la empresa de prueba
       const testCompany = visibleCompanies.find((c) => c.is_production === false || c.ruc === "20000000001") || visibleCompanies[0];
-      setActiveCompany(testCompany);
+      if (!activeCompany || activeCompany.id !== testCompany.id) {
+        setActiveCompany(testCompany);
+      }
     } else {
       // Autoseleccionar empresa matriz o primera real
       const currentStillValid = activeCompany && visibleCompanies.some((c) => c.id === activeCompany.id);
       if (!currentStillValid) {
         const matrix = visibleCompanies.find((c) => c.is_matrix) || visibleCompanies[0];
-        setActiveCompany(matrix);
+        if (!activeCompany || activeCompany.id !== matrix.id) {
+          setActiveCompany(matrix);
+        }
       }
     }
   }, [isTestMode, visibleCompanies]);
+
+  // Conexión SSE para recibir notificaciones en tiempo real cuando Factos procese comprobantes ante SUNAT
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const baseUrl = (import.meta.env.VITE_API_URL || "http://localhost:8000/api").replace(/\/$/, "");
+    const es = new EventSource(`${baseUrl}/webhooks/stream`);
+
+    es.onmessage = (evt) => {
+      try {
+        const payload = JSON.parse(evt.data);
+        if (payload.type === "document" && payload.data) {
+          const doc = payload.data;
+          window.dispatchEvent(new CustomEvent("hania:document-updated", { detail: doc }));
+          if (payload.event === "document.accepted" || doc.status === "accepted") {
+            notifications.show({
+              title: "Comprobante Aceptado por SUNAT",
+              message: `${doc.document_number || `${doc.series}-${doc.correlative}`}: ${doc.sunat_description || "Aceptado oficialmente por SUNAT."}`,
+              color: "teal",
+            });
+          } else if (payload.event === "document.rejected" || doc.status === "rejected") {
+            notifications.show({
+              title: "Comprobante Rechazado por SUNAT",
+              message: `${doc.document_number || `${doc.series}-${doc.correlative}`}: ${doc.sunat_description || "Rechazado por SUNAT."}`,
+              color: "red",
+            });
+          } else if (payload.event === "document.voided" || doc.status === "voided") {
+            notifications.show({
+              title: "Comprobante Anulado en SUNAT",
+              message: `${doc.document_number || `${doc.series}-${doc.correlative}`} fue dado de baja en SUNAT.`,
+              color: "gray",
+            });
+          }
+        } else if (payload.type === "despatch" && payload.data) {
+          const gre = payload.data;
+          window.dispatchEvent(new CustomEvent("hania:despatch-updated", { detail: gre }));
+          if (payload.event === "despatch.accepted" || gre.status === "accepted") {
+            notifications.show({
+              title: "Guía de Remisión Aceptada por SUNAT",
+              message: `${gre.despatch_number || `${gre.series}-${gre.correlative}`}: ${gre.sunat_description || "Aceptada oficialmente por SUNAT."}`,
+              color: "teal",
+            });
+          } else if (payload.event === "despatch.rejected" || gre.status === "rejected") {
+            notifications.show({
+              title: "Guía de Remisión Rechazada por SUNAT",
+              message: `${gre.despatch_number || `${gre.series}-${gre.correlative}`}: ${gre.sunat_description || "Rechazada por SUNAT."}`,
+              color: "red",
+            });
+          }
+        }
+      } catch (err) {
+        console.error("SSE parse error:", err);
+      }
+    };
+
+    return () => {
+      es.close();
+    };
+  }, [isAuthenticated]);
 
   const handleSetTestMode = (val: boolean) => {
     setIsTestModeState(val);

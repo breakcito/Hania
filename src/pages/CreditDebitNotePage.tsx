@@ -8,6 +8,7 @@ import {
   Grid,
   Select,
   TextInput,
+  Textarea,
   NumberInput,
   Button,
   Box,
@@ -28,13 +29,21 @@ export const CreditDebitNotePage: React.FC = () => {
   const [noteType, setNoteType] = useState<string>("07"); // 07=Nota de Crédito, 08=Nota de Débito
   const [series, setSeries] = useState<string>("FC01");
   const [issueDate, setIssueDate] = useState<string>(new Date().toISOString().split("T")[0]);
+  const [currency, setCurrency] = useState<string>("PEN");
 
   // Documento afectado
+  const [availableDocs, setAvailableDocs] = useState<any[]>([]);
+  const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [affectedType, setAffectedType] = useState<string>("01"); // 01=Factura, 03=Boleta
   const [affectedSeries, setAffectedSeries] = useState<string>("F001");
   const [affectedCorrelative, setAffectedCorrelative] = useState<number>(1);
   const [reasonCode, setReasonCode] = useState<string>("01");
   const [reasonDesc, setReasonDesc] = useState<string>("Anulación de la operación");
+
+  // Campos para motivo 03: Corrección por error en la descripción ("Dice" / "Debe decir")
+  const [diceText, setDiceText] = useState<string>("");
+  const [debeDecirText, setDebeDecirText] = useState<string>("");
+  const [observations, setObservations] = useState<string>("");
 
   // Catálogos SUNAT
   const [creditReasons, setCreditReasons] = useState<any[]>([]);
@@ -59,17 +68,20 @@ export const CreditDebitNotePage: React.FC = () => {
     try {
       if (doc.length === 11) {
         const res = await apiRequest(`/services/ruc/${doc}`);
-        if (res && res.razon_social) {
-          setClientName(res.razon_social);
+        const d = res?.data || res;
+        if (d && d.razon_social) {
+          setClientName(d.razon_social);
           setClientDocType("6");
-          notifications.show({ title: "RUC Encontrado", message: res.razon_social, color: "teal" });
+          notifications.show({ title: "RUC Encontrado", message: d.razon_social, color: "teal" });
         }
       } else if (doc.length === 8) {
         const res = await apiRequest(`/services/dni/${doc}`);
-        if (res && res.nombre_completo) {
-          setClientName(res.nombre_completo);
+        const d = res?.data || res;
+        const fullName = d?.nombre_completo || `${d?.nombres || ""} ${d?.apellido_paterno || ""}`.trim();
+        if (fullName) {
+          setClientName(fullName);
           setClientDocType("1");
-          notifications.show({ title: "DNI Encontrado", message: res.nombre_completo, color: "teal" });
+          notifications.show({ title: "DNI Encontrado", message: fullName, color: "teal" });
         }
       }
     } catch (err: any) {
@@ -79,7 +91,7 @@ export const CreditDebitNotePage: React.FC = () => {
     }
   };
 
-  // Cargar catálogos SUNAT
+  // Cargar catálogos SUNAT y comprobantes emitidos
   useEffect(() => {
     async function loadCatalogs() {
       try {
@@ -93,15 +105,63 @@ export const CreditDebitNotePage: React.FC = () => {
     loadCatalogs();
   }, []);
 
+  useEffect(() => {
+    async function loadExistingDocs() {
+      if (!activeCompany) return;
+      try {
+        const q = new URLSearchParams({
+          company_id: String(activeCompany.id),
+        });
+        if (isTestMode) q.set("is_test_mode", "true");
+        const docs = await apiRequest(`/documents?${q.toString()}`);
+        if (Array.isArray(docs)) {
+          setAvailableDocs(
+            docs.filter(
+              (d) =>
+                (d.type_code === "01" || d.type_code === "03") &&
+                d.status !== "voided",
+            ),
+          );
+        }
+      } catch (err) {
+        console.error("Error loading existing documents:", err);
+      }
+    }
+    loadExistingDocs();
+  }, [activeCompany, isTestMode]);
+
+  const applySelectedDocument = (doc: any) => {
+    setSelectedDocId(String(doc.id));
+    setAffectedType(doc.type_code);
+    setAffectedSeries(doc.series);
+    setAffectedCorrelative(Number(doc.correlative));
+    setCurrency(doc.currency || "PEN");
+    setClientDocType(doc.client_doc_type || (doc.type_code === "01" ? "6" : "1"));
+    setClientDocNumber(doc.client_doc_number || "");
+    setClientName(doc.client_name || "");
+    const baseAmt = Number(doc.total_taxable || (Number(doc.total || 0) / 1.18).toFixed(2));
+    setAmount(baseAmt);
+    const firstItemDesc = doc.items?.[0]?.description || "";
+    if (firstItemDesc) {
+      setDiceText(firstItemDesc);
+    }
+    setDescription(
+      `Ajuste de operación correspondiente a ${doc.series}-${String(doc.correlative).padStart(8, "0")}`,
+    );
+  };
+
   // Cargar parámetros de URL si viene desde el listado de comprobantes
   useEffect(() => {
+    const docIdParam = searchParams.get("docId");
     const aType = searchParams.get("affectedType");
     const aSeries = searchParams.get("affectedSeries");
     const aCorr = searchParams.get("affectedCorr");
     const cDoc = searchParams.get("clientDoc");
     const cName = searchParams.get("clientName");
     const amt = searchParams.get("amount");
+    const curr = searchParams.get("currency");
 
+    if (docIdParam) setSelectedDocId(docIdParam);
     if (aType) {
       setAffectedType(aType);
       setClientDocType(aType === "01" ? "6" : "1");
@@ -110,6 +170,7 @@ export const CreditDebitNotePage: React.FC = () => {
     if (aCorr) setAffectedCorrelative(Number(aCorr));
     if (cDoc) setClientDocNumber(cDoc);
     if (cName) setClientName(cName);
+    if (curr) setCurrency(curr);
     if (amt) {
       setAmount(Number(amt));
       setDescription(`Ajuste de operación correspondiente a ${aSeries || 'F001'}-${String(aCorr || '1').padStart(8, '0')}`);
@@ -143,6 +204,16 @@ export const CreditDebitNotePage: React.FC = () => {
       });
       return;
     }
+    if (noteType === "07" && reasonCode === "03") {
+      if (!diceText.trim() || !debeDecirText.trim()) {
+        notifications.show({
+          title: "Complete corrección de descripción",
+          message: "Para el motivo 03 (Corrección por error en la descripción), ingrese los textos «DICE» y «DEBE DECIR».",
+          color: "orange",
+        });
+        return;
+      }
+    }
     if (amount <= 0) {
       notifications.show({
         title: "Monto inválido",
@@ -152,25 +223,40 @@ export const CreditDebitNotePage: React.FC = () => {
       return;
     }
 
+    const pdfTab = window.open("", "_blank");
+    if (pdfTab) {
+      pdfTab.document.write(
+        "<html><head><title>Generando Nota PDF...</title></head><body style='font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f8fafc;color:#0f172a;'><div><h3 style='margin-bottom:8px;'>Generando representación impresa PDF...</h3><p style='color:#64748b;font-size:14px;'>Registrando nota y cargando documento...</p></div></body></html>",
+      );
+    }
+
     setIsSubmitting(true);
     try {
       const igv = Number((amount * 0.18).toFixed(2));
       const total = Number((amount * 1.18).toFixed(2));
 
-      const payload = {
+      const finalItemDescription =
+        noteType === "07" && reasonCode === "03"
+          ? `CORRECCIÓN DE DESCRIPCIÓN — DICE: ${diceText.trim()} | DEBE DECIR: ${debeDecirText.trim()}`
+          : description || reasonDesc;
+
+      const payload: any = {
         company_id: activeCompany.id,
         is_test_mode: isTestMode,
         type_code: noteType,
         series: series,
         issue_date: issueDate,
-        currency: "PEN",
+        currency: currency,
         payment_method: "contado",
+        observations: observations.trim() || undefined,
         note: {
           affected_type: affectedType,
           affected_series: affectedSeries,
           affected_correlative: Number(affectedCorrelative),
           code: reasonCode,
           reason: reasonDesc,
+          dice: noteType === "07" && reasonCode === "03" ? diceText.trim() : undefined,
+          debe_decir: noteType === "07" && reasonCode === "03" ? debeDecirText.trim() : undefined,
         },
         client: {
           doc_type: clientDocType,
@@ -179,7 +265,7 @@ export const CreditDebitNotePage: React.FC = () => {
         },
         items: [
           {
-            description: description || reasonDesc,
+            description: finalItemDescription,
             unit_code: "ZZ",
             quantity: 1,
             unit_value: amount,
@@ -198,12 +284,25 @@ export const CreditDebitNotePage: React.FC = () => {
 
       notifications.show({
         title: "Nota Emitida",
-        message: `La ${noteType === "07" ? "Nota de Crédito" : "Nota de Débito"} ${res.series}-${res.correlative} fue emitida con éxito`,
+        message: `La ${noteType === "07" ? "Nota de Crédito" : "Nota de Débito"} ${res.series}-${res.correlative} fue emitida con éxito.`,
         color: "teal",
       });
 
+      if (res.pdf_url) {
+        if (pdfTab) {
+          pdfTab.location.href = res.pdf_url;
+        } else {
+          window.open(res.pdf_url, "_blank", "noopener,noreferrer");
+        }
+      } else if (pdfTab) {
+        pdfTab.close();
+      }
+
       navigate("/comprobantes");
     } catch (err: any) {
+      if (pdfTab) {
+        pdfTab.close();
+      }
       notifications.show({
         title: "Error al emitir",
         message: err.message,
@@ -230,23 +329,21 @@ export const CreditDebitNotePage: React.FC = () => {
               Emisión de Notas de Crédito / Débito
             </Title>
             <Text size="sm" c="dimmed">
-              Ajustes, anulaciones y correcciones a comprobantes tributarios SUNAT
+              Ajustes, anulaciones (con reversión de anticipos si aplica) y correcciones de descripción («Dice / Debe decir»)
             </Text>
           </div>
         </Group>
-
       </Group>
 
       <Alert
         icon={<Info size={18} />}
         color="amber"
-        title="Normativa SUNAT para Notas Electrónicas"
+        title="Normativa SUNAT y Trazabilidad de Comprobantes"
         mb="md"
         radius="md"
       >
         <Text size="xs">
-          La Nota de Crédito anula o descuenta el comprobante original. La serie debe corresponder
-          al tipo de comprobante que modifica (FC para Facturas, BC para Boletas).
+          La Nota de Crédito mantiene trazabilidad con el comprobante original. Si anula (código 01) una factura que aplicó anticipos, el saldo del anticipo se restituye automáticamente para volver a utilizarse.
         </Text>
       </Alert>
 
@@ -257,6 +354,26 @@ export const CreditDebitNotePage: React.FC = () => {
             <Title order={4} mb="md" style={{ color: "#1E293B" }}>
               1. Datos de la Nota y Comprobante de Referencia
             </Title>
+
+            {availableDocs.length > 0 && (
+              <Select
+                label="Seleccionar Comprobante Emitido en el Sistema (Autocompletar)"
+                placeholder="Buscar por serie-correlativo o cliente..."
+                searchable
+                clearable
+                mb="sm"
+                value={selectedDocId}
+                data={availableDocs.map((d) => ({
+                  value: String(d.id),
+                  label: `${d.series}-${String(d.correlative).padStart(8, "0")} | ${d.client_name} (${d.currency} ${Number(d.total).toFixed(2)})`,
+                }))}
+                onChange={(val) => {
+                  setSelectedDocId(val);
+                  const found = availableDocs.find((d) => String(d.id) === val);
+                  if (found) applySelectedDocument(found);
+                }}
+              />
+            )}
 
             <Group grow mb="sm">
               <Select
@@ -274,6 +391,16 @@ export const CreditDebitNotePage: React.FC = () => {
                 value={series}
                 readOnly
                 styles={{ input: { fontWeight: 700, backgroundColor: "#F8FAFC" } }}
+              />
+              <Select
+                label="Moneda"
+                value={currency}
+                onChange={(val) => setCurrency(val || "PEN")}
+                data={[
+                  { value: "PEN", label: "Soles (PEN)" },
+                  { value: "USD", label: "Dólares (USD)" },
+                ]}
+                allowDeselect={false}
               />
             </Group>
 
@@ -324,6 +451,31 @@ export const CreditDebitNotePage: React.FC = () => {
               mb="sm"
             />
 
+            {noteType === "07" && reasonCode === "03" && (
+              <Paper withBorder p="xs" radius="sm" mb="sm" style={{ backgroundColor: "#EFF6FF" }}>
+                <Text size="xs" fw={700} c="blue.9" mb={6}>
+                  Corrección por Error en la Descripción (Trazabilidad «Dice» / «Debe decir»)
+                </Text>
+                <Textarea
+                  label="DICE (Descripción original consignada en el comprobante)"
+                  placeholder="Ej. Mineral de cobre sin procesar - Liq. E109-430"
+                  rows={2}
+                  value={diceText}
+                  onChange={(e) => setDiceText(e.currentTarget.value)}
+                  mb="xs"
+                  required
+                />
+                <Textarea
+                  label="DEBE DECIR (Descripción corregida)"
+                  placeholder="Ej. Mineral de cobre sin procesar - Liq. E109-431"
+                  rows={2}
+                  value={debeDecirText}
+                  onChange={(e) => setDebeDecirText(e.currentTarget.value)}
+                  required
+                />
+              </Paper>
+            )}
+
             <TextInput
               label="Sustento / Descripción del Motivo"
               placeholder="Detalle la razón de la nota"
@@ -339,6 +491,15 @@ export const CreditDebitNotePage: React.FC = () => {
               value={issueDate}
               onChange={(e) => setIssueDate(e.currentTarget.value)}
               required
+              mb="sm"
+            />
+
+            <Textarea
+              label="Observaciones Adicionales (Opcional)"
+              placeholder="Observaciones para mostrar en el PDF de la Nota..."
+              rows={2}
+              value={observations}
+              onChange={(e) => setObservations(e.currentTarget.value)}
             />
           </Paper>
         </Grid.Col>
@@ -393,7 +554,7 @@ export const CreditDebitNotePage: React.FC = () => {
             <Divider my="sm" label="Valores Monetarios" labelPosition="center" />
 
             <NumberInput
-              label="Base Imponible / Monto sin IGV (S/)"
+              label={`Base Imponible / Monto sin IGV (${currency === "PEN" ? "S/" : "$"})`}
               placeholder="0.00"
               value={amount}
               onChange={(val) => setAmount(Number(val) || 0)}
@@ -405,7 +566,7 @@ export const CreditDebitNotePage: React.FC = () => {
 
             <TextInput
               label="Descripción del Ítem a Ajustar"
-              placeholder="Ej. Anulación total de la venta de carbón"
+              placeholder="Ej. Anulación total de la operación"
               value={description}
               onChange={(e) => setDescription(e.currentTarget.value)}
               mb="md"
@@ -417,7 +578,7 @@ export const CreditDebitNotePage: React.FC = () => {
                   Base Gravada:
                 </Text>
                 <Text size="sm" fw={600}>
-                  S/ {amount.toFixed(2)}
+                  {currency === "PEN" ? "S/" : "$"} {amount.toFixed(2)}
                 </Text>
               </Group>
               <Group justify="space-between" mb={4}>
@@ -425,7 +586,7 @@ export const CreditDebitNotePage: React.FC = () => {
                   I.G.V. (18%):
                 </Text>
                 <Text size="sm" fw={600}>
-                  S/ {(amount * 0.18).toFixed(2)}
+                  {currency === "PEN" ? "S/" : "$"} {(amount * 0.18).toFixed(2)}
                 </Text>
               </Group>
               <Divider my={4} />
@@ -434,7 +595,7 @@ export const CreditDebitNotePage: React.FC = () => {
                   Importe Total de la Nota:
                 </Text>
                 <Text size="lg" fw={800} c="amber.9">
-                  S/ {(amount * 1.18).toFixed(2)}
+                  {currency === "PEN" ? "S/" : "$"} {(amount * 1.18).toFixed(2)}
                 </Text>
               </Group>
             </Paper>

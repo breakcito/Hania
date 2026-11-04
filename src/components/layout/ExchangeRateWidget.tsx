@@ -161,9 +161,7 @@ export const ExchangeRateWidget: React.FC = () => {
               {source.toUpperCase()}
             </Badge>
           </Group>
-          <Text size="11px" c="dimmed">
-            Consulta cotizaciones SUNAT o SBS para cualquier fecha.
-          </Text>
+
         </Box>
 
         <Box mb="xs">

@@ -1,4 +1,3 @@
-import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { MantineProvider, createTheme } from "@mantine/core";
@@ -15,15 +14,27 @@ const theme = createTheme({
   headings: { fontFamily: "Inter, Outfit, sans-serif" },
   primaryColor: "teal",
   defaultRadius: "md",
+  colors: {
+    amber: [
+      "#FFFBEB",
+      "#FEF3C7",
+      "#FDE68A",
+      "#FCD34D",
+      "#FBBF24",
+      "#F59E0B",
+      "#D97706",
+      "#B45309",
+      "#92400E",
+      "#78350F",
+    ],
+  },
 });
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <MantineProvider defaultColorScheme="light" theme={theme}>
-      <Notifications position="top-right" />
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </MantineProvider>
-  </StrictMode>,
+  <MantineProvider defaultColorScheme="light" theme={theme}>
+    <Notifications position="top-right" />
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </MantineProvider>,
 );
