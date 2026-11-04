@@ -27,7 +27,6 @@ import {
   CheckSquare,
   Ban,
   FileSpreadsheet,
-  Trash2,
   Download,
   FileDiff,
 } from "lucide-react";
