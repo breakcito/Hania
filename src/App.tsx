@@ -16,12 +16,29 @@ import { ProductsPage } from "./pages/ProductsPage";
 import { CompaniesPage } from "./pages/CompaniesPage";
 import { BankAccountsPage } from "./pages/BankAccountsPage";
 import { SeriesPage } from "./pages/SeriesPage";
-import { ReportsPage } from "./pages/ReportsPage";
 import { EmployeesPage } from "./pages/EmployeesPage";
 import { VehiclesPage } from "./pages/VehiclesPage";
 
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated, isLoading } = useAuth();
+const MODULE_ROUTES: Record<string, string> = {
+  dashboard: "/",
+  documents: "/comprobantes",
+  issue_doc: "/comprobantes",
+  despatches: "/guias",
+  notes: "/notas-credito-debito",
+  banks: "/cuentas-bancarias",
+  series: "/series",
+  clients: "/clientes",
+  products: "/productos",
+  employees: "/trabajadores",
+  vehicles: "/vehiculos",
+  companies: "/empresas",
+};
+
+const ProtectedRoute: React.FC<{
+  children: React.ReactNode;
+  requiredPermission?: string | string[];
+}> = ({ children, requiredPermission }) => {
+  const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
@@ -33,6 +50,24 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (requiredPermission && user && user.role !== "ADMIN" && user.permissions) {
+    const userPerms = user.permissions
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const allowedKeys = Array.isArray(requiredPermission)
+      ? requiredPermission
+      : [requiredPermission];
+    const hasAccess = allowedKeys.some((k) => userPerms.includes(k));
+    if (!hasAccess) {
+      const firstAllowedKey = userPerms.find((p) => MODULE_ROUTES[p]);
+      const fallbackPath = firstAllowedKey
+        ? MODULE_ROUTES[firstAllowedKey]
+        : "/login";
+      return <Navigate to={fallbackPath} replace />;
+    }
   }
 
   return <AppLayout>{children}</AppLayout>;
@@ -48,7 +83,7 @@ export function App() {
           <Route
             path="/"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="dashboard">
                 <DashboardPage />
               </ProtectedRoute>
             }
@@ -57,25 +92,25 @@ export function App() {
           <Route
             path="/emitir-comprobante"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission={["documents", "issue_doc"]}>
                 <InvoiceCreatePage />
               </ProtectedRoute>
             }
           />
 
           <Route
-            path="/guias-remision"
+            path="/guias"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="despatches">
                 <DespatchesListPage />
               </ProtectedRoute>
             }
           />
 
           <Route
-            path="/guias-remision/nueva"
+            path="/guias/nueva"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="despatches">
                 <DespatchCreatePage />
               </ProtectedRoute>
             }
@@ -84,7 +119,7 @@ export function App() {
           <Route
             path="/notas-credito-debito"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="notes">
                 <CreditDebitNotePage />
               </ProtectedRoute>
             }
@@ -93,7 +128,7 @@ export function App() {
           <Route
             path="/comprobantes"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission={["documents", "issue_doc"]}>
                 <DocumentsListPage />
               </ProtectedRoute>
             }
@@ -102,7 +137,7 @@ export function App() {
           <Route
             path="/clientes"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="clients">
                 <ClientsPage />
               </ProtectedRoute>
             }
@@ -111,7 +146,7 @@ export function App() {
           <Route
             path="/productos"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="products">
                 <ProductsPage />
               </ProtectedRoute>
             }
@@ -120,7 +155,7 @@ export function App() {
           <Route
             path="/empresas"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="companies">
                 <CompaniesPage />
               </ProtectedRoute>
             }
@@ -134,7 +169,7 @@ export function App() {
           <Route
             path="/cuentas-bancarias"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="banks">
                 <BankAccountsPage />
               </ProtectedRoute>
             }
@@ -143,17 +178,8 @@ export function App() {
           <Route
             path="/series"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="series">
                 <SeriesPage />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/reportes"
-            element={
-              <ProtectedRoute>
-                <ReportsPage />
               </ProtectedRoute>
             }
           />
@@ -161,7 +187,7 @@ export function App() {
           <Route
             path="/trabajadores"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="employees">
                 <EmployeesPage />
               </ProtectedRoute>
             }
@@ -170,7 +196,7 @@ export function App() {
           <Route
             path="/vehiculos"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requiredPermission="vehicles">
                 <VehiclesPage />
               </ProtectedRoute>
             }

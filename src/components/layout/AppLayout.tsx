@@ -2,7 +2,9 @@ import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   AppShell,
+  Burger,
   Group,
+  Stack,
   Title,
   Text,
   Badge,
@@ -15,9 +17,9 @@ import {
   Popover,
   Checkbox,
 } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import {
   LayoutDashboard,
-  FilePlus,
   Truck,
   FileSpreadsheet,
   FileDiff,
@@ -28,7 +30,6 @@ import {
   Flame,
   Landmark,
   Hash,
-  BarChart3,
   UserCheck,
   Calendar,
 } from "lucide-react";
@@ -39,6 +40,8 @@ import { ExchangeRateWidget } from "./ExchangeRateWidget";
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const [mobileOpened, { toggle: toggleMobile, close: closeMobile }] =
+    useDisclosure(false);
   const { user, logout } = useAuth();
   const {
     visibleCompanies,
@@ -57,20 +60,20 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
   const allNavItems = [
     { label: "Dashboard", path: "/", icon: LayoutDashboard, key: "dashboard" },
     {
-      label: "Historial de Comprobantes",
+      label: "Facturas / Boletas",
       path: "/comprobantes",
       icon: FileSpreadsheet,
       key: "documents",
     },
-    {
-      label: "Emitir Factura / Boleta",
-      path: "/emitir-comprobante",
-      icon: FilePlus,
-      key: "issue_doc",
-    },
+    // {
+    //   label: "Emitir Factura / Boleta",
+    //   path: "/emitir-comprobante",
+    //   icon: FilePlus,
+    //   key: "issue_doc",
+    // },
     {
       label: "Guías de Remisión",
-      path: "/guias-remision",
+      path: "/guias",
       icon: Truck,
       key: "despatches",
     },
@@ -79,12 +82,6 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
       path: "/notas-credito-debito",
       icon: FileDiff,
       key: "notes",
-    },
-    {
-      label: "Centro de Reportes Excel",
-      path: "/reportes",
-      icon: BarChart3,
-      key: "reports",
     },
     {
       label: "Cuentas Bancarias",
@@ -131,6 +128,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
 
   const navItems = allNavItems.filter((item) => {
     if (!user || user.role === "ADMIN" || !userPerms) return true;
+    if (item.key === "documents") {
+      return userPerms.includes("documents") || userPerms.includes("issue_doc");
+    }
     return userPerms.includes(item.key);
   });
 
@@ -140,29 +140,53 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
     if (comp) setActiveCompany(comp);
   };
 
+  const resetCurrentMonth = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const lastD = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(
+      2,
+      "0",
+    );
+    setStartDate(`${y}-${m}-01`);
+    setEndDate(`${y}-${m}-${lastD}`);
+  };
+
   return (
     <AppShell
-      header={{ height: 64 }}
-      navbar={{ width: 260, breakpoint: "sm" }}
-      padding="md"
+      header={{ height: { base: 60, md: 64 } }}
+      navbar={{
+        width: 260,
+        breakpoint: "md",
+        collapsed: { mobile: !mobileOpened },
+      }}
+      padding={{ base: "xs", sm: "md" }}
       styles={{
         main: {
           backgroundColor: isTestMode ? "#FFFBEB" : "#F8FAFC",
           minHeight: "100vh",
           transition: "background-color 0.2s ease",
+          overflowX: "hidden",
         },
       }}
     >
       <AppShell.Header
-        px="md"
+        px={{ base: "xs", sm: "md" }}
         style={{
           borderBottom: isTestMode ? "2px solid #F59E0B" : "1px solid #E2E8F0",
           backgroundColor: "#FFFFFF",
         }}
       >
-        <Group justify="space-between" h="100%">
-          {/* Lado Izquierdo: Logo + Switch Modo de Prueba Compacto */}
-          <Group gap="sm">
+        <Group justify="space-between" h="100%" wrap="nowrap" gap="xs">
+          {/* Lado Izquierdo: Burger + Logo + Empresa + Modo Prueba */}
+          <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+            <Burger
+              opened={mobileOpened}
+              onClick={toggleMobile}
+              hiddenFrom="md"
+              size="sm"
+              aria-label="Abrir menú de navegación"
+            />
             <Box
               p={6}
               style={{
@@ -172,11 +196,12 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
+                flexShrink: 0,
               }}
             >
               <Flame size={20} />
             </Box>
-            <div>
+            <Box style={{ minWidth: 0 }}>
               <Title
                 order={5}
                 style={{
@@ -184,20 +209,21 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
                   fontWeight: 700,
                   lineHeight: 1.1,
                   letterSpacing: "-0.02em",
+                  whiteSpace: "nowrap",
                 }}
               >
                 {import.meta.env.VITE_APP_NAME || "Hania System"}
               </Title>
-              <Text size="11px" c="dimmed">
+              <Text size="11px" c="dimmed" visibleFrom="xs">
                 Facturación Electrónica
               </Text>
-            </div>
+            </Box>
 
-            <Divider orientation="vertical" mx={4} />
+            <Divider orientation="vertical" mx={2} visibleFrom="sm" />
 
             {/* Selector de Empresa Activa */}
             {visibleCompanies.length > 0 && (
-              <Box style={{ width: 220 }}>
+              <Box w={{ sm: 170, lg: 220 }} visibleFrom="sm">
                 <Select
                   size="xs"
                   placeholder="Seleccionar Empresa"
@@ -218,123 +244,123 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
               </Box>
             )}
 
-            {/* Switch Modo de Producción / Prueba Compacto en la Izquierda */}
-            <Tooltip
-              label={
-                isTestMode
-                  ? "Modo Prueba ACTIVO: Simulación con Empresa de Prueba SUNAT sin impacto tributario."
-                  : "Modo Producción ACTIVO: Emisión real con validez fiscal ante SUNAT."
-              }
-              withArrow
-            >
-              <Checkbox
-                size="xs"
-                color="orange"
-                checked={isTestMode}
-                onChange={(e) => setIsTestMode(e.currentTarget.checked)}
-                label="Modo prueba"
-              />
-            </Tooltip>
+            {/* Switch Modo de Producción / Prueba */}
+            <Box visibleFrom="md">
+              <Tooltip
+                label={
+                  isTestMode
+                    ? "Modo Prueba ACTIVO: Simulación con Empresa de Prueba SUNAT sin impacto tributario."
+                    : "Modo Producción ACTIVO: Emisión real con validez fiscal ante SUNAT."
+                }
+                withArrow
+              >
+                <Checkbox
+                  size="xs"
+                  color="orange"
+                  checked={isTestMode}
+                  onChange={(e) => setIsTestMode(e.currentTarget.checked)}
+                  label="Modo prueba"
+                  styles={{ label: { whiteSpace: "nowrap" } }}
+                />
+              </Tooltip>
+            </Box>
           </Group>
 
-          {/* Lado Derecho: Empresa Activa, Tipo de Cambio, Rango de Fecha y Perfil */}
-          <Group gap="sm">
-            {/* Widget de Tipo de Cambio Interactivo */}
-            <ExchangeRateWidget />
+          {/* Lado Derecho: Tipo de Cambio, Rango de Fecha y Perfil */}
+          <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+            <Box visibleFrom="lg">
+              <ExchangeRateWidget />
+            </Box>
 
             {/* Filtro Global de Fechas Popover */}
-            <Popover width={280} position="bottom-end" withArrow shadow="md">
-              <Popover.Target>
-                <UnstyledButton
-                  style={{
-                    padding: "4px 11px",
-                    backgroundColor: "#F1F5F9",
-                    borderRadius: 8,
-                    border: "1px solid #CBD5E1",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                  }}
-                >
-                  <Calendar size={13} color="#475569" />
-                  <Box style={{ lineHeight: 1 }}>
-                    <Text size="11px" c="dimmed">
-                      Periodo Mes
-                    </Text>
-                    <Text size="11px" fw={600} c="dark.8">
-                      {startDate.slice(5)} al {endDate.slice(5)}
-                    </Text>
-                  </Box>
-                </UnstyledButton>
-              </Popover.Target>
-              <Popover.Dropdown p="sm">
-                <Text size="xs" fw={700} mb="xs">
-                  Filtro de Fechas Global
-                </Text>
-                <Group grow mb="xs">
-                  <div>
-                    <Text size="11px" c="dimmed" mb={2}>
-                      Desde
-                    </Text>
-                    <input
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      style={{
-                        width: "100%",
-                        padding: "4px 8px",
-                        fontSize: 12,
-                        borderRadius: 6,
-                        border: "1px solid #CBD5E1",
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <Text size="11px" c="dimmed" mb={2}>
-                      Hasta
-                    </Text>
-                    <input
-                      type="date"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      style={{
-                        width: "100%",
-                        padding: "4px 8px",
-                        fontSize: 12,
-                        borderRadius: 6,
-                        border: "1px solid #CBD5E1",
-                      }}
-                    />
-                  </div>
-                </Group>
-                <Button
-                  size="compact-xs"
-                  variant="subtle"
-                  fullWidth
-                  onClick={() => {
-                    const now = new Date();
-                    const y = now.getFullYear();
-                    const m = String(now.getMonth() + 1).padStart(2, "0");
-                    const lastD = String(
-                      new Date(y, now.getMonth() + 1, 0).getDate(),
-                    ).padStart(2, "0");
-                    setStartDate(`${y}-${m}-01`);
-                    setEndDate(`${y}-${m}-${lastD}`);
-                  }}
-                >
-                  Restablecer Mes Actual
-                </Button>
-              </Popover.Dropdown>
-            </Popover>
+            <Box visibleFrom="sm">
+              <Popover width={280} position="bottom-end" withArrow shadow="md">
+                <Popover.Target>
+                  <UnstyledButton
+                    style={{
+                      padding: "4px 10px",
+                      backgroundColor: "#F1F5F9",
+                      borderRadius: 8,
+                      border: "1px solid #CBD5E1",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <Calendar size={13} color="#475569" />
+                    <Box style={{ lineHeight: 1 }}>
+                      <Text size="10px" c="dimmed">
+                        Periodo Mes
+                      </Text>
+                      <Text size="11px" fw={600} c="dark.8">
+                        {startDate.slice(5)} al {endDate.slice(5)}
+                      </Text>
+                    </Box>
+                  </UnstyledButton>
+                </Popover.Target>
+                <Popover.Dropdown p="sm">
+                  <Text size="xs" fw={700} mb="xs">
+                    Filtro de Fechas Global
+                  </Text>
+                  <Group grow mb="xs">
+                    <div>
+                      <Text size="11px" c="dimmed" mb={2}>
+                        Desde
+                      </Text>
+                      <input
+                        type="date"
+                        value={startDate}
+                        onChange={(e) =>
+                          setStartDate(e.target.value.toUpperCase())
+                        }
+                        style={{
+                          width: "100%",
+                          padding: "4px 8px",
+                          fontSize: 12,
+                          borderRadius: 6,
+                          border: "1px solid #CBD5E1",
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <Text size="11px" c="dimmed" mb={2}>
+                        Hasta
+                      </Text>
+                      <input
+                        type="date"
+                        value={endDate}
+                        onChange={(e) =>
+                          setEndDate(e.target.value.toUpperCase())
+                        }
+                        style={{
+                          width: "100%",
+                          padding: "4px 8px",
+                          fontSize: 12,
+                          borderRadius: 6,
+                          border: "1px solid #CBD5E1",
+                        }}
+                      />
+                    </div>
+                  </Group>
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    fullWidth
+                    onClick={resetCurrentMonth}
+                  >
+                    Restablecer Mes Actual
+                  </Button>
+                </Popover.Dropdown>
+              </Popover>
+            </Box>
 
-            <Divider orientation="vertical" mx={2} />
-
-            <Divider orientation="vertical" mx={2} />
+            <Divider orientation="vertical" mx={2} visibleFrom="md" />
 
             {/* Usuario y Cierre de Sesión */}
-            <Group gap="xs">
-              <Box style={{ textAlign: "right" }}>
-                <Text size="xs" fw={600} c="dark.8">
+            <Group gap="xs" wrap="nowrap">
+              <Box style={{ textAlign: "right" }} visibleFrom="md">
+                <Text size="xs" fw={600} c="dark.8" lineClamp={1}>
                   {user?.full_name || user?.username}
                 </Text>
                 <Text size="11px" c="dimmed">
@@ -365,6 +391,34 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
         p="xs"
         style={{ backgroundColor: "#FFFFFF", borderRight: "1px solid #E2E8F0" }}
       >
+        {/* Controles compactos visibles en móvil/tablet dentro del drawer */}
+        <Box hiddenFrom="md" mb="xs">
+          <Stack gap="xs">
+            {visibleCompanies.length > 0 && (
+              <Select
+                size="xs"
+                label="Empresa activa"
+                value={activeCompany?.id.toString() || ""}
+                onChange={handleCompanyChange}
+                data={visibleCompanies.map((c) => ({
+                  value: c.id.toString(),
+                  label: `${c.business_name} (${c.ruc})`,
+                }))}
+                allowDeselect={false}
+              />
+            )}
+            <Checkbox
+              size="xs"
+              color="orange"
+              checked={isTestMode}
+              onChange={(e) => setIsTestMode(e.currentTarget.checked)}
+              label="Modo prueba (SUNAT Beta)"
+            />
+            <ExchangeRateWidget />
+          </Stack>
+          <Divider my="xs" />
+        </Box>
+
         {activeCompany && (
           <Box
             p="xs"
@@ -406,6 +460,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
                 key={item.path}
                 component={Link}
                 to={item.path}
+                onClick={closeMobile}
                 mb={3}
                 p="xs"
                 style={{

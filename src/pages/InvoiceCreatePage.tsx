@@ -19,6 +19,7 @@ import {
   Box,
   Tooltip,
   Textarea,
+  Checkbox,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
@@ -31,6 +32,7 @@ import {
   UserPlus,
   PackagePlus,
   ReceiptText,
+  ArrowLeft,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
@@ -38,23 +40,30 @@ import { useAuth } from "../context/AuthContext";
 
 export const DEFAULT_INVOICE_OBSERVATION =
   "DOLARES:BANCO BBVA 0011-0249-0100223354 CCI:011-249-000100223354-00 /CONTRATO <digitar aqui>/ REF.TMHB<digitar aqui> TN/REF tms <DIGITAR AQUi>";
+const ZHAOUSUN_RUC = "20610881531";
 
 export const InvoiceCreatePage: React.FC = () => {
   const { activeCompany, isTestMode } = useApp();
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  // Encabezado
+  // Encabezado (Por defecto en Dólares y Al Crédito)
   const [typeCode, setTypeCode] = useState<string>("01"); // 01=Factura, 03=Boleta
   const [series, setSeries] = useState<string>("F001");
-  const [currency, setCurrency] = useState<string>("PEN");
+  const [currency, setCurrency] = useState<string>("USD");
+  const [exchangeRate, setExchangeRate] = useState<number>(3.75);
+  const [loadingExchangeRate, setLoadingExchangeRate] =
+    useState<boolean>(false);
   const [issueDate, setIssueDate] = useState<string>(
     new Date().toISOString().split("T")[0],
   );
-  const [paymentMethod, setPaymentMethod] = useState<string>("contado");
+  const [paymentMethod, setPaymentMethod] = useState<string>("credito");
   const [creditDueDate, setCreditDueDate] = useState<string>(
     new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
   );
+  const [creditInstallmentsCount, setCreditInstallmentsCount] =
+    useState<number>(1);
+  const [purchaseOrder, setPurchaseOrder] = useState<string>("");
 
   // Cliente
   const [clientDocType, setClientDocType] = useState<string>("6"); // 6=RUC, 1=DNI
@@ -70,9 +79,11 @@ export const InvoiceCreatePage: React.FC = () => {
   // Catálogo de productos disponibles
   const [catalogProducts, setCatalogProducts] = useState<any[]>([]);
 
-  // Detracción (Minera y Carbón) - Solo si aplica, por defecto código 034
+  // Detracción (Minera y Carbón) - Solo si aplica, por defecto código 034 y medio de pago 003
   const [hasDetraction, setHasDetraction] = useState<boolean>(false);
   const [detractionCode, setDetractionCode] = useState<string>("034"); // 034 = Minerales metálicos no auríferos
+  const [detractionPaymentMethod, setDetractionPaymentMethod] =
+    useState<string>("003"); // 003 = Transferencia de fondos, 001 = Depósito en cuenta
   const [detractionAccount, setDetractionAccount] = useState<string>(
     () => import.meta.env.VITE_DEFAULT_BN_ACCOUNT || "",
   );
@@ -100,10 +111,8 @@ export const InvoiceCreatePage: React.FC = () => {
     }>
   >([]);
 
-  // Observaciones del comprobante (autocompletado con formato BBVA en Factura)
-  const [observations, setObservations] = useState<string>(
-    DEFAULT_INVOICE_OBSERVATION,
-  );
+  // Observaciones del comprobante (vacío por defecto; solo se autocompleta para ZHAOUSUN TRADING S.A.C.)
+  const [observations, setObservations] = useState<string>("");
 
   // Establecimientos del cliente seleccionado
   const [clientEstablishments, setClientEstablishments] = useState<any[]>([]);
@@ -120,6 +129,10 @@ export const InvoiceCreatePage: React.FC = () => {
   // Catálogos SUNAT y Cuentas Bancarias
   const [detractionServices, setDetractionServices] = useState<any[]>([]);
   const [availableBnAccounts, setAvailableBnAccounts] = useState<any[]>([]);
+  const [companyBankAccounts, setCompanyBankAccounts] = useState<any[]>([]);
+  const [selectedBankAccountIds, setSelectedBankAccountIds] = useState<
+    number[]
+  >([]);
 
   // Vendedores y Personal
   const [sellers, setSellers] = useState<any[]>([]);
@@ -293,8 +306,16 @@ export const InvoiceCreatePage: React.FC = () => {
           setSeries(typeCode === "01" ? "F001" : "B001");
         }
 
+        const allCompanyBanks = Array.isArray(bankData) ? bankData : [];
+        setCompanyBankAccounts(allCompanyBanks);
+        setSelectedBankAccountIds(
+          allCompanyBanks
+            .filter((b: any) => b.show_in_pdf !== false)
+            .map((b: any) => b.id),
+        );
+
         // Filtrar y establecer cuentas del Banco de la Nación para Detracciones
-        const bnAccountsList = (bankData || []).filter(
+        const bnAccountsList = allCompanyBanks.filter(
           (b: any) =>
             b.is_detraction ||
             b.account_type === "detraccion" ||
@@ -339,12 +360,46 @@ export const InvoiceCreatePage: React.FC = () => {
     fetchNextCorrelative();
   }, [activeCompany, typeCode, series]);
 
-  // Ajustar observaciones por defecto según tipo de comprobante
+  // Autocompletar tipo de cambio Venta SUNAT del día cuando la moneda es Dólares
   useEffect(() => {
-    if (typeCode === "01" && !observations.trim()) {
-      setObservations(DEFAULT_INVOICE_OBSERVATION);
+    if (currency !== "USD") return;
+    let cancelled = false;
+    async function fetchSunatExchangeRate() {
+      setLoadingExchangeRate(true);
+      try {
+        const res = await apiRequest<any>(
+          `/services/exchange-rate?date=${issueDate}&source=sunat`,
+        );
+        const raw = res?.data || res;
+        const sell = Number(raw?.sell_rate ?? raw?.venta);
+        if (!cancelled && !isNaN(sell) && sell > 0) {
+          setExchangeRate(Number(sell.toFixed(3)));
+        }
+      } catch (err) {
+        console.error("Error fetching SUNAT exchange rate:", err);
+      } finally {
+        if (!cancelled) setLoadingExchangeRate(false);
+      }
     }
-  }, [typeCode]);
+    fetchSunatExchangeRate();
+    return () => {
+      cancelled = true;
+    };
+  }, [currency, issueDate]);
+
+  // Helper para autocompletar observación SOLO para ZHAOUSUN TRADING S.A.C. (RUC 20610881531)
+  const syncObservationForClient = (docNumber: string) => {
+    const cleanDoc = docNumber.trim();
+    if (cleanDoc === ZHAOUSUN_RUC) {
+      setObservations((prev) =>
+        !prev.trim() ? DEFAULT_INVOICE_OBSERVATION : prev,
+      );
+    } else {
+      setObservations((prev) =>
+        prev === DEFAULT_INVOICE_OBSERVATION ? "" : prev,
+      );
+    }
+  };
 
   // Cargar anticipos disponibles para el cliente actual cuando tenga RUC/DNI
   useEffect(() => {
@@ -427,6 +482,7 @@ export const InvoiceCreatePage: React.FC = () => {
       setClientAddress("");
       setClientEmail("");
       setClientEstablishments([]);
+      syncObservationForClient("");
       return;
     }
     const c = catalogClients.find((x) => x.id.toString() === clientId);
@@ -436,6 +492,7 @@ export const InvoiceCreatePage: React.FC = () => {
     setClientName(c.name);
     setClientAddress(c.address || "");
     setClientEmail(c.email || "");
+    syncObservationForClient(c.doc_number);
     try {
       const ests = await apiRequest(
         `/establishments?entity_type=client&entity_id=${c.id}`,
@@ -483,6 +540,7 @@ export const InvoiceCreatePage: React.FC = () => {
       setClientName(saved.name);
       setClientAddress(saved.address || "");
       setClientEmail(saved.email || "");
+      syncObservationForClient(saved.doc_number);
       setQuickClientModal(false);
       notifications.show({
         title: "Cliente Registrado",
@@ -722,9 +780,19 @@ export const InvoiceCreatePage: React.FC = () => {
       : grossIgv;
   const total = Math.max(0, Number((grossTotal - totalPrepayments).toFixed(2)));
 
-  // La detracción se calcula individualmente sobre el importe total neto del comprobante
+  // La detracción se calcula individualmente sobre el importe total neto del comprobante:
+  // - En Soles (PEN): se redondea a enteros (ej. 455.36 -> 455)
+  // - En Dólares (USD): se calcula en USD con 2 decimales y su equivalente en Soles (PEN) sin redondear a enteros
+  const rawDetraction = hasDetraction ? total * (detractionPercent / 100) : 0;
   const detractionAmount = hasDetraction
-    ? Number((total * (detractionPercent / 100)).toFixed(2))
+    ? currency === "PEN"
+      ? Math.round(rawDetraction)
+      : Number(rawDetraction.toFixed(2))
+    : 0;
+  const detractionAmountPen = hasDetraction
+    ? currency === "PEN"
+      ? detractionAmount
+      : Number((detractionAmount * (Number(exchangeRate) || 0)).toFixed(2))
     : 0;
   const netToPay = Math.max(0, Number((total - detractionAmount).toFixed(2)));
 
@@ -827,10 +895,25 @@ export const InvoiceCreatePage: React.FC = () => {
         operation_type: resolvedOpType,
         series: series,
         issue_date: issueDate,
+        due_date: paymentMethod === "credito" ? creditDueDate : undefined,
         currency: currency,
         payment_method: paymentMethod,
         is_advance: isAdvance,
+        purchase_order: purchaseOrder.trim() || undefined,
         observations: observations.trim() || undefined,
+        pie_pagina:
+          companyBankAccounts.length > 0
+            ? {
+                cuentas_bancarias: companyBankAccounts
+                  .filter((b: any) => selectedBankAccountIds.includes(b.id))
+                  .map((b: any) => ({
+                    banco: b.bank?.name || "Banco",
+                    numero_cuenta: b.account_number,
+                    cci: b.cci_number || "",
+                    moneda: b.currency,
+                  })),
+              }
+            : undefined,
         client: {
           doc_type: clientDocType,
           doc_number: clientDocNumber.trim(),
@@ -856,21 +939,44 @@ export const InvoiceCreatePage: React.FC = () => {
       };
 
       if (paymentMethod === "credito") {
-        payload.installments = [
-          {
+        const totalCreditAmount = Number(
+          (hasDetraction ? netToPay : total).toFixed(2),
+        );
+        const count = Math.max(
+          1,
+          Math.floor(Number(creditInstallmentsCount) || 1),
+        );
+        const baseAmount = Math.floor((totalCreditAmount / count) * 100) / 100;
+        const installmentsList = [];
+        let allocated = 0;
+        for (let i = 1; i <= count; i++) {
+          const isLast = i === count;
+          const cuotaAmount = isLast
+            ? Number((totalCreditAmount - allocated).toFixed(2))
+            : baseAmount;
+          allocated = Number((allocated + cuotaAmount).toFixed(2));
+          installmentsList.push({
+            number: i,
             due_date: creditDueDate,
-            amount: Number((hasDetraction ? netToPay : total).toFixed(2)),
-          },
-        ];
+            amount: cuotaAmount,
+          });
+        }
+        payload.installments = installmentsList;
       }
 
-      if (hasDetraction && detractionAmount > 0) {
+      if (hasDetraction && detractionAmountPen > 0) {
         payload.detraction = {
-          payment_method_code: "001",
+          payment_method_code: detractionPaymentMethod || "003",
           bank_account: detractionAccount,
           service_code: detractionCode,
           percent: detractionPercent,
-          amount: Number(detractionAmount.toFixed(2)),
+          amount: Number(detractionAmountPen.toFixed(2)),
+          ...(currency === "USD"
+            ? {
+                amount_usd: Number(detractionAmount.toFixed(2)),
+                exchange_rate: Number(exchangeRate),
+              }
+            : {}),
         };
       }
 
@@ -939,9 +1045,18 @@ export const InvoiceCreatePage: React.FC = () => {
 
   return (
     <Box>
-      <Title order={2} style={{ color: "#0F172A", fontWeight: 700 }} mb="xs">
-        Emitir {typeCode === "01" ? "Factura Electrónica" : "Boleta de Venta"}
-      </Title>
+      <Group wrap="wrap" mb="xs">
+        <Button
+          variant="subtle"
+          leftSection={<ArrowLeft size={16} />}
+          onClick={() => navigate("/comprobantes")}
+        >
+          Volver al Historial
+        </Button>
+        <Title order={2} style={{ color: "#0F172A", fontWeight: 700 }}>
+          Emitir {typeCode === "01" ? "Factura Electrónica" : "Boleta de Venta"}
+        </Title>
+      </Group>
 
       {/* Tarjeta 1: Datos Generales */}
       <Paper
@@ -962,6 +1077,7 @@ export const InvoiceCreatePage: React.FC = () => {
               setIsAdvance(checked);
               if (checked) {
                 setHasPrepayments(false);
+                setPaymentMethod("contado");
                 if (
                   items.length > 0 &&
                   !items[0].description.includes("Pago Anticipado")
@@ -975,7 +1091,10 @@ export const InvoiceCreatePage: React.FC = () => {
                   };
                   setItems(updated);
                 }
-              } else if (items.length > 0 && items[0].description.includes("Pago Anticipado")) {
+              } else if (
+                items.length > 0 &&
+                items[0].description.includes("Pago Anticipado")
+              ) {
                 const updated = [...items];
                 updated[0] = {
                   ...updated[0],
@@ -992,7 +1111,7 @@ export const InvoiceCreatePage: React.FC = () => {
           />
         </Group>
         <Grid>
-          <Grid.Col span={{ base: 12, sm: 3 }}>
+          <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
             <Select
               label="Tipo de Comprobante"
               value={typeCode}
@@ -1004,7 +1123,7 @@ export const InvoiceCreatePage: React.FC = () => {
               allowDeselect={false}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 2 }}>
+          <Grid.Col span={{ base: 6, sm: 3, md: 2 }}>
             <Select
               label="Serie"
               value={series}
@@ -1030,39 +1149,70 @@ export const InvoiceCreatePage: React.FC = () => {
               </Text>
             )}
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 2 }}>
+          <Grid.Col span={{ base: 6, sm: 3, md: 2 }}>
             <Select
               label="Moneda"
               value={currency}
               onChange={(val) => val && setCurrency(val)}
               data={[
-                { value: "PEN", label: "Soles (PEN)" },
                 { value: "USD", label: "Dólares (USD)" },
+                { value: "PEN", label: "Soles (PEN)" },
               ]}
               allowDeselect={false}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 2.5 }}>
+          {currency === "USD" && (
+            <Grid.Col span={{ base: 6, sm: 4, md: 2 }}>
+              <NumberInput
+                label={
+                  loadingExchangeRate
+                    ? "Tipo de Cambio (cargando...)"
+                    : "Tipo de Cambio (Venta)"
+                }
+                value={exchangeRate}
+                onChange={(val) => setExchangeRate(Number(val) || 0)}
+                min={0.001}
+                decimalScale={3}
+                fixedDecimalScale
+                step={0.001}
+                disabled={loadingExchangeRate}
+              />
+            </Grid.Col>
+          )}
+          <Grid.Col span={{ base: 6, sm: 4, md: currency === "USD" ? 3 : 2.5 }}>
             <TextInput
               label="Fecha de Emisión"
               type="date"
               value={issueDate}
-              onChange={(e) => setIssueDate(e.currentTarget.value)}
+              onChange={(e) =>
+                setIssueDate(e.currentTarget.value.toUpperCase())
+              }
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 2 }}>
+          <Grid.Col span={{ base: 6, sm: 4, md: 3 }}>
             <Select
               label="Condición de Pago"
               value={paymentMethod}
               onChange={(val) => val && setPaymentMethod(val)}
               data={[
-                { value: "contado", label: "Al Contado" },
                 { value: "credito", label: "Al Crédito" },
+                { value: "contado", label: "Al Contado" },
               ]}
               allowDeselect={false}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 2.5 }}>
+          <Grid.Col span={{ base: 6, sm: 6, md: 3 }}>
+            <TextInput
+              label="Orden de Compra (O/C)"
+              placeholder="Ej. OC-2026-001 (opcional)"
+              maxLength={50}
+              value={purchaseOrder.toUpperCase()}
+              onChange={(e) =>
+                setPurchaseOrder(e.currentTarget.value.toUpperCase())
+              }
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
             <Select
               label="Responsable"
               placeholder="Asignar responsable"
@@ -1076,27 +1226,50 @@ export const InvoiceCreatePage: React.FC = () => {
             />
           </Grid.Col>
           {paymentMethod === "credito" && (
-            <Box
-              mt="sm"
-              p="xs"
-              style={{ backgroundColor: "#F8FAFC", borderRadius: 8 }}
-            >
-              <Group>
-                <Text size="xs" fw={600}>
-                  Vencimiento:
-                </Text>
-                <TextInput
-                  type="date"
-                  size="xs"
-                  value={creditDueDate}
-                  onChange={(e) => setCreditDueDate(e.currentTarget.value)}
-                />
-                {/* <Text size="xs" c="dimmed">
-                Monto neto pendiente de pago (Cuota 1): {currency === "PEN" ? "S/" : "$"}{" "}
-                {(hasDetraction ? netToPay : total).toFixed(2)}
-              </Text> */}
-              </Group>
-            </Box>
+            <Grid.Col span={12}>
+              <Box
+                p="xs"
+                style={{
+                  backgroundColor: "#F8FAFC",
+                  borderRadius: 8,
+                  border: "1px solid #E2E8F0",
+                }}
+              >
+                <Group gap="md" wrap="wrap" align="flex-end">
+                  <TextInput
+                    label="Fecha de Vencimiento"
+                    type="date"
+                    size="xs"
+                    value={creditDueDate}
+                    onChange={(e) =>
+                      setCreditDueDate(e.currentTarget.value.toUpperCase())
+                    }
+                  />
+                  <NumberInput
+                    label="N° de Cuotas"
+                    size="xs"
+                    min={1}
+                    max={60}
+                    allowDecimal={false}
+                    value={creditInstallmentsCount}
+                    onChange={(val) =>
+                      setCreditInstallmentsCount(Math.max(1, Number(val) || 1))
+                    }
+                    w={110}
+                  />
+                  <Text size="xs" c="dimmed" pb={4}>
+                    Monto neto pendiente:{" "}
+                    <b>
+                      {currency === "PEN" ? "S/" : "$"}{" "}
+                      {(hasDetraction ? netToPay : total).toFixed(2)}
+                    </b>
+                    {creditInstallmentsCount > 1
+                      ? ` (${creditInstallmentsCount} cuotas)`
+                      : ""}
+                  </Text>
+                </Group>
+              </Box>
+            </Grid.Col>
           )}
         </Grid>
         {/* 
@@ -1119,11 +1292,11 @@ export const InvoiceCreatePage: React.FC = () => {
         mb="md"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Group justify="space-between" mb="sm">
+        <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
           <Title order={5} style={{ color: "#0F172A" }}>
             2. Datos del Cliente
           </Title>
-          <Group>
+          <Group wrap="wrap" gap="xs">
             {catalogClients.length > 0 && (
               <Select
                 placeholder="Seleccionar cliente..."
@@ -1136,7 +1309,7 @@ export const InvoiceCreatePage: React.FC = () => {
                 }))}
                 value={selectedClientId}
                 onChange={handleSelectClient}
-                style={{ width: 280 }}
+                w={{ base: "100%", sm: 280 }}
               />
             )}
             <Button
@@ -1172,7 +1345,11 @@ export const InvoiceCreatePage: React.FC = () => {
                 clientDocType === "6" ? "Ej. 20100070970" : "Ej. 45892314"
               }
               value={clientDocNumber}
-              onChange={(e) => setClientDocNumber(e.currentTarget.value)}
+              onChange={(e) => {
+                const val = e.currentTarget.value.toUpperCase();
+                setClientDocNumber(val);
+                syncObservationForClient(val);
+              }}
               rightSection={
                 <Tooltip label="Consultar en Padrón SUNAT / RENIEC">
                   <ActionIcon
@@ -1194,7 +1371,9 @@ export const InvoiceCreatePage: React.FC = () => {
               label="Razón Social o Nombre Completo"
               placeholder="Nombre del cliente"
               value={clientName}
-              onChange={(e) => setClientName(e.currentTarget.value)}
+              onChange={(e) =>
+                setClientName(e.currentTarget.value.toUpperCase())
+              }
               required
             />
           </Grid.Col>
@@ -1205,7 +1384,9 @@ export const InvoiceCreatePage: React.FC = () => {
               label="Dirección Fiscal"
               placeholder="Dirección del cliente"
               value={clientAddress}
-              onChange={(e) => setClientAddress(e.currentTarget.value)}
+              onChange={(e) =>
+                setClientAddress(e.currentTarget.value.toUpperCase())
+              }
             />
           </Grid.Col>
           {clientEstablishments.length > 0 && (
@@ -1245,13 +1426,13 @@ export const InvoiceCreatePage: React.FC = () => {
         mb="md"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Group justify="space-between" mb="sm">
+        <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
           <div>
             <Title order={5} style={{ color: "#0F172A" }}>
               3. Detalle de Bienes y Servicios
             </Title>
           </div>
-          <Group>
+          <Group wrap="wrap" gap="xs">
             {catalogProducts.length > 0 && (
               <Select
                 placeholder="Catálogo de productos..."
@@ -1263,7 +1444,7 @@ export const InvoiceCreatePage: React.FC = () => {
                   label: `${p.internal_code ? `[${p.internal_code}] ` : ""}${p.description} (${p.unit_code})`,
                 }))}
                 onChange={(val) => val && handleAddFromCatalog(val)}
-                style={{ width: 280 }}
+                w={{ base: "100%", sm: 280 }}
               />
             )}
             <Button
@@ -1287,111 +1468,119 @@ export const InvoiceCreatePage: React.FC = () => {
           </Group>
         </Group>
 
-        <Table verticalSpacing="xs" striped withTableBorder withColumnBorders>
-          <Table.Thead>
-            <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
-              <Table.Th style={{ width: "14%" }}>
-                Código (Opc.)
-              </Table.Th>
-              <Table.Th style={{ width: "30%" }}>Descripción del Ítem</Table.Th>
-              <Table.Th style={{ width: "12%" }}>Unidad</Table.Th>
-              <Table.Th style={{ width: "10%" }}>Cantidad</Table.Th>
-              <Table.Th style={{ width: "13%" }}>Valor Unitario</Table.Th>
-              <Table.Th style={{ width: "8%" }}>IGV (18%)</Table.Th>
-              <Table.Th style={{ width: "9%" }}>Importe Total</Table.Th>
-              <Table.Th style={{ width: "4%" }}></Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {items.map((item, idx) => (
-              <Table.Tr key={idx}>
-                <Table.Td>
-                  <TextInput
-                    size="xs"
-                    value={item.internal_code || ""}
-                    onChange={(e) =>
-                      handleItemChange(
-                        idx,
-                        "internal_code",
-                        e.currentTarget.value,
-                      )
-                    }
-                    placeholder="Ej. E109-431"
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <TextInput
-                    size="xs"
-                    value={item.description}
-                    onChange={(e) =>
-                      handleItemChange(
-                        idx,
-                        "description",
-                        e.currentTarget.value,
-                      )
-                    }
-                    placeholder="Ej. Mineral de cobre sin procesar"
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <Select
-                    size="xs"
-                    value={item.unit_code}
-                    onChange={(val) => handleItemChange(idx, "unit_code", val)}
-                    data={[
-                      { value: "TNE", label: "TNE (Toneladas)" },
-                      { value: "KGM", label: "KGM (Kilos)" },
-                      { value: "NIU", label: "NIU (Unidades)" },
-                      { value: "ZZ", label: "ZZ (Servicios)" },
-                    ]}
-                    allowDeselect={false}
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <NumberInput
-                    size="xs"
-                    min={0.001}
-                    value={item.quantity}
-                    onChange={(val) => handleItemChange(idx, "quantity", val)}
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <NumberInput
-                    size="xs"
-                    min={0}
-                    decimalScale={4}
-                    placeholder="0.00"
-                    value={item.unit_value}
-                    onChange={(val) => handleItemChange(idx, "unit_value", val)}
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <Text size="xs" c="dimmed" fw={500}>
-                    {currency === "PEN" ? "S/" : "$"}{" "}
-                    {Number(item.igv_amount || 0).toFixed(2)}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="xs" fw={700}>
-                    {currency === "PEN" ? "S/" : "$"}{" "}
-                    {Number(item.total).toFixed(2)}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
-                  <ActionIcon
-                    color="red"
-                    variant="subtle"
-                    size="sm"
-                    onClick={() => handleRemoveItem(idx)}
-                    disabled={items.length === 1}
-                  >
-                    <Trash2 size={14} />
-                  </ActionIcon>
-                </Table.Td>
+        <Table.ScrollContainer minWidth={780}>
+          <Table verticalSpacing="xs" striped withTableBorder withColumnBorders>
+            <Table.Thead>
+              <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
+                <Table.Th style={{ width: "14%" }}>Código (Opc.)</Table.Th>
+                <Table.Th style={{ width: "30%" }}>
+                  Descripción del Ítem
+                </Table.Th>
+                <Table.Th style={{ width: "12%" }}>Unidad</Table.Th>
+                <Table.Th style={{ width: "10%" }}>Cantidad</Table.Th>
+                <Table.Th style={{ width: "13%" }}>Valor Unitario</Table.Th>
+                <Table.Th style={{ width: "8%" }}>IGV (18%)</Table.Th>
+                <Table.Th style={{ width: "9%" }}>Importe Total</Table.Th>
+                <Table.Th style={{ width: "4%" }}></Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+            </Table.Thead>
+            <Table.Tbody>
+              {items.map((item, idx) => (
+                <Table.Tr key={idx}>
+                  <Table.Td>
+                    <TextInput
+                      size="xs"
+                      value={item.internal_code || ""}
+                      onChange={(e) =>
+                        handleItemChange(
+                          idx,
+                          "internal_code",
+                          e.currentTarget.value.toUpperCase(),
+                        )
+                      }
+                      placeholder="Ej. E109-431"
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <TextInput
+                      size="xs"
+                      value={item.description}
+                      onChange={(e) =>
+                        handleItemChange(
+                          idx,
+                          "description",
+                          e.currentTarget.value.toUpperCase(),
+                        )
+                      }
+                      placeholder="Ej. Mineral de cobre sin procesar"
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <Select
+                      size="xs"
+                      value={item.unit_code}
+                      onChange={(val) =>
+                        handleItemChange(idx, "unit_code", val)
+                      }
+                      data={[
+                        { value: "TNE", label: "TNE (Toneladas)" },
+                        { value: "KGM", label: "KGM (Kilos)" },
+                        { value: "NIU", label: "NIU (Unidades)" },
+                        { value: "ZZ", label: "ZZ (Servicios)" },
+                      ]}
+                      allowDeselect={false}
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <NumberInput
+                      size="xs"
+                      min={0.000001}
+                      decimalScale={6}
+                      step={0.001}
+                      value={item.quantity}
+                      onChange={(val) => handleItemChange(idx, "quantity", val)}
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <NumberInput
+                      size="xs"
+                      min={0}
+                      decimalScale={6}
+                      placeholder="0.00"
+                      value={item.unit_value}
+                      onChange={(val) =>
+                        handleItemChange(idx, "unit_value", val)
+                      }
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="xs" c="dimmed" fw={500}>
+                      {currency === "PEN" ? "S/" : "$"}{" "}
+                      {Number(item.igv_amount || 0).toFixed(2)}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="xs" fw={700}>
+                      {currency === "PEN" ? "S/" : "$"}{" "}
+                      {Number(item.total).toFixed(2)}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <ActionIcon
+                      color="red"
+                      variant="subtle"
+                      size="sm"
+                      onClick={() => handleRemoveItem(idx)}
+                      disabled={items.length === 1}
+                    >
+                      <Trash2 size={14} />
+                    </ActionIcon>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
       </Paper>
 
       {/* Tarjeta 4: Anticipos Aplicados */}
@@ -1535,152 +1724,154 @@ export const InvoiceCreatePage: React.FC = () => {
 
               {appliedAdvances.length > 0 && (
                 <>
-                  <Table
-                    verticalSpacing="xs"
-                    striped
-                    withTableBorder
-                    withColumnBorders
-                  >
-                    <Table.Thead>
-                      <Table.Tr style={{ backgroundColor: "#F0F9FF" }}>
-                        <Table.Th style={{ width: "16%" }}>Tipo</Table.Th>
-                        <Table.Th style={{ width: "12%" }}>Serie</Table.Th>
-                        <Table.Th style={{ width: "14%" }}>
-                          Correlativo
-                        </Table.Th>
-                        <Table.Th style={{ width: "14%" }}>
-                          Fecha Emisión
-                        </Table.Th>
-                        <Table.Th style={{ width: "20%" }}>
-                          Descripción
-                        </Table.Th>
-                        <Table.Th style={{ width: "18%" }}>
-                          Importe a Aplicar ({currency === "PEN" ? "S/" : "$"})
-                        </Table.Th>
-                        <Table.Th
-                          style={{ width: "6%", textAlign: "center" }}
-                        ></Table.Th>
-                      </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                      {appliedAdvances.map((adv, aIdx) => (
-                        <Table.Tr key={aIdx}>
-                          <Table.Td>
-                            <Select
-                              size="xs"
-                              value={adv.type_code}
-                              onChange={(val) =>
-                                handleAdvanceChange(
-                                  aIdx,
-                                  "type_code",
-                                  val || "01",
-                                )
-                              }
-                              data={[
-                                { value: "01", label: "01 - Factura" },
-                                { value: "03", label: "03 - Boleta" },
-                              ]}
-                              disabled={Boolean(adv.advance_document_id)}
-                              allowDeselect={false}
-                            />
-                          </Table.Td>
-                          <Table.Td>
-                            <TextInput
-                              size="xs"
-                              placeholder="F001"
-                              value={adv.series}
-                              disabled={Boolean(adv.advance_document_id)}
-                              onChange={(e) =>
-                                handleAdvanceChange(
-                                  aIdx,
-                                  "series",
-                                  e.currentTarget.value.toUpperCase(),
-                                )
-                              }
-                            />
-                          </Table.Td>
-                          <Table.Td>
-                            <TextInput
-                              size="xs"
-                              placeholder="00000043"
-                              value={adv.correlative}
-                              disabled={Boolean(adv.advance_document_id)}
-                              onChange={(e) =>
-                                handleAdvanceChange(
-                                  aIdx,
-                                  "correlative",
-                                  e.currentTarget.value,
-                                )
-                              }
-                            />
-                          </Table.Td>
-                          <Table.Td>
-                            <TextInput
-                              size="xs"
-                              type="date"
-                              value={adv.issue_date}
-                              disabled={Boolean(adv.advance_document_id)}
-                              onChange={(e) =>
-                                handleAdvanceChange(
-                                  aIdx,
-                                  "issue_date",
-                                  e.currentTarget.value,
-                                )
-                              }
-                            />
-                          </Table.Td>
-                          <Table.Td>
-                            <TextInput
-                              size="xs"
-                              value={adv.description}
-                              onChange={(e) =>
-                                handleAdvanceChange(
-                                  aIdx,
-                                  "description",
-                                  e.currentTarget.value,
-                                )
-                              }
-                            />
-                          </Table.Td>
-                          <Table.Td>
-                            <NumberInput
-                              size="xs"
-                              min={0.01}
-                              max={adv.max_balance}
-                              decimalScale={2}
-                              value={adv.amount}
-                              onChange={(val) =>
-                                handleAdvanceChange(
-                                  aIdx,
-                                  "amount",
-                                  Number(val) || 0,
-                                )
-                              }
-                            />
-                            {adv.max_balance !== undefined && (
-                              <Text size="10px" c="teal.8" mt={2}>
-                                Saldo máx: {adv.max_balance.toFixed(2)}
-                              </Text>
-                            )}
-                          </Table.Td>
-                          <Table.Td style={{ textAlign: "center" }}>
-                            <ActionIcon
-                              color="red"
-                              variant="subtle"
-                              size="sm"
-                              onClick={() => handleRemoveAdvance(aIdx)}
-                            >
-                              <Trash2 size={14} />
-                            </ActionIcon>
-                          </Table.Td>
+                  <Table.ScrollContainer minWidth={760}>
+                    <Table
+                      verticalSpacing="xs"
+                      striped
+                      withTableBorder
+                      withColumnBorders
+                    >
+                      <Table.Thead>
+                        <Table.Tr style={{ backgroundColor: "#F0F9FF" }}>
+                          <Table.Th style={{ width: "16%" }}>Tipo</Table.Th>
+                          <Table.Th style={{ width: "12%" }}>Serie</Table.Th>
+                          <Table.Th style={{ width: "14%" }}>
+                            Correlativo
+                          </Table.Th>
+                          <Table.Th style={{ width: "14%" }}>
+                            Fecha Emisión
+                          </Table.Th>
+                          <Table.Th style={{ width: "20%" }}>
+                            Descripción
+                          </Table.Th>
+                          <Table.Th style={{ width: "18%" }}>
+                            Importe a Aplicar ({currency === "PEN" ? "S/" : "$"}
+                            )
+                          </Table.Th>
+                          <Table.Th
+                            style={{ width: "6%", textAlign: "center" }}
+                          ></Table.Th>
                         </Table.Tr>
-                      ))}
-                    </Table.Tbody>
-                  </Table>
+                      </Table.Thead>
+                      <Table.Tbody>
+                        {appliedAdvances.map((adv, aIdx) => (
+                          <Table.Tr key={aIdx}>
+                            <Table.Td>
+                              <Select
+                                size="xs"
+                                value={adv.type_code}
+                                onChange={(val) =>
+                                  handleAdvanceChange(
+                                    aIdx,
+                                    "type_code",
+                                    val || "01",
+                                  )
+                                }
+                                data={[
+                                  { value: "01", label: "01 - Factura" },
+                                  { value: "03", label: "03 - Boleta" },
+                                ]}
+                                disabled={Boolean(adv.advance_document_id)}
+                                allowDeselect={false}
+                              />
+                            </Table.Td>
+                            <Table.Td>
+                              <TextInput
+                                size="xs"
+                                placeholder="F001"
+                                value={adv.series}
+                                disabled={Boolean(adv.advance_document_id)}
+                                onChange={(e) =>
+                                  handleAdvanceChange(
+                                    aIdx,
+                                    "series",
+                                    e.currentTarget.value.toUpperCase(),
+                                  )
+                                }
+                              />
+                            </Table.Td>
+                            <Table.Td>
+                              <TextInput
+                                size="xs"
+                                placeholder="00000043"
+                                value={adv.correlative}
+                                disabled={Boolean(adv.advance_document_id)}
+                                onChange={(e) =>
+                                  handleAdvanceChange(
+                                    aIdx,
+                                    "correlative",
+                                    e.currentTarget.value.toUpperCase(),
+                                  )
+                                }
+                              />
+                            </Table.Td>
+                            <Table.Td>
+                              <TextInput
+                                size="xs"
+                                type="date"
+                                value={adv.issue_date}
+                                disabled={Boolean(adv.advance_document_id)}
+                                onChange={(e) =>
+                                  handleAdvanceChange(
+                                    aIdx,
+                                    "issue_date",
+                                    e.currentTarget.value.toUpperCase(),
+                                  )
+                                }
+                              />
+                            </Table.Td>
+                            <Table.Td>
+                              <TextInput
+                                size="xs"
+                                value={adv.description}
+                                onChange={(e) =>
+                                  handleAdvanceChange(
+                                    aIdx,
+                                    "description",
+                                    e.currentTarget.value.toUpperCase(),
+                                  )
+                                }
+                              />
+                            </Table.Td>
+                            <Table.Td>
+                              <NumberInput
+                                size="xs"
+                                min={0.01}
+                                max={adv.max_balance}
+                                decimalScale={2}
+                                value={adv.amount}
+                                onChange={(val) =>
+                                  handleAdvanceChange(
+                                    aIdx,
+                                    "amount",
+                                    Number(val) || 0,
+                                  )
+                                }
+                              />
+                              {adv.max_balance !== undefined && (
+                                <Text size="10px" c="teal.8" mt={2}>
+                                  Saldo máx: {adv.max_balance.toFixed(2)}
+                                </Text>
+                              )}
+                            </Table.Td>
+                            <Table.Td style={{ textAlign: "center" }}>
+                              <ActionIcon
+                                color="red"
+                                variant="subtle"
+                                size="sm"
+                                onClick={() => handleRemoveAdvance(aIdx)}
+                              >
+                                <Trash2 size={14} />
+                              </ActionIcon>
+                            </Table.Td>
+                          </Table.Tr>
+                        ))}
+                      </Table.Tbody>
+                    </Table>
+                  </Table.ScrollContainer>
                   <Group justify="flex-end" mt="xs">
                     <Text size="xs" fw={700} c="blue.8">
-                      Total Anticipos:{" "}
-                      {currency === "PEN" ? "S/" : "$"}{" "}
+                      Total Anticipos: {currency === "PEN" ? "S/" : "$"}{" "}
                       {totalPrepayments.toFixed(2)} • Base Imponible Deducida:{" "}
                       {currency === "PEN" ? "S/" : "$"}{" "}
                       {advancesBase.toFixed(2)}
@@ -1743,10 +1934,10 @@ export const InvoiceCreatePage: React.FC = () => {
               border: "1px solid #FDE68A",
             }}
           >
-            <Grid>
-              <Grid.Col span={{ base: 12, sm: 5 }}>
+            <Grid align="flex-end">
+              <Grid.Col span={{ base: 12, sm: 6, md: 4 }}>
                 <Select
-                  label="Código"
+                  label="Bien o Servicio (Código)"
                   value={detractionCode}
                   onChange={(val) => {
                     if (val) {
@@ -1787,7 +1978,19 @@ export const InvoiceCreatePage: React.FC = () => {
                   allowDeselect={false}
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 4 }}>
+              <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
+                <Select
+                  label="Medio de Pago"
+                  value={detractionPaymentMethod}
+                  onChange={(val) => val && setDetractionPaymentMethod(val)}
+                  data={[
+                    { value: "003", label: "003 - Transferencia de fondo" },
+                    { value: "001", label: "001 - Depósito" },
+                  ]}
+                  allowDeselect={false}
+                />
+              </Grid.Col>
+              <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
                 <Select
                   label="Cuenta Banco de la Nación"
                   placeholder="Seleccione cuenta BN..."
@@ -1801,7 +2004,7 @@ export const InvoiceCreatePage: React.FC = () => {
                   allowDeselect={false}
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 1.5 }}>
+              <Grid.Col span={{ base: 6, sm: 3, md: 2 }}>
                 <NumberInput
                   label="Tasa (%)"
                   value={detractionPercent}
@@ -1810,14 +2013,57 @@ export const InvoiceCreatePage: React.FC = () => {
                   max={30}
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 1.5 }}>
-                <Text size="xs" fw={700} c="dimmed" mt={4}>
-                  Detracción
-                </Text>
-                <Title order={4} style={{ color: "#B45309" }}>
-                  {currency === "PEN" ? "S/" : "$"}{" "}
-                  {detractionAmount.toFixed(2)}
-                </Title>
+              <Grid.Col span={12}>
+                <Group
+                  justify="flex-end"
+                  gap="lg"
+                  wrap="wrap"
+                  pt={4}
+                  style={{ borderTop: "1px dashed #FCD34D" }}
+                >
+                  {currency === "USD" ? (
+                    <>
+                      <Box style={{ textAlign: "right" }}>
+                        <Text size="11px" c="dimmed" fw={600}>
+                          Detracción (USD)
+                        </Text>
+                        <Text size="sm" fw={600} c="dark.6">
+                          $ {detractionAmount.toFixed(2)}
+                        </Text>
+                      </Box>
+                      <Box
+                        px="sm"
+                        py={4}
+                        style={{
+                          textAlign: "right",
+                          backgroundColor: "#FEF3C7",
+                          border: "1.5px solid #D97706",
+                          borderRadius: 8,
+                        }}
+                      >
+                        <Text size="11px" fw={700} c="orange.9">
+                          Detracción a pagar en Soles (TC{" "}
+                          {exchangeRate.toFixed(3)})
+                        </Text>
+                        <Text
+                          fw={900}
+                          style={{ color: "#B45309", lineHeight: 1.15 }}
+                        >
+                          S/ {detractionAmountPen.toFixed(2)}
+                        </Text>
+                      </Box>
+                    </>
+                  ) : (
+                    <Box style={{ textAlign: "right" }}>
+                      <Text size="xs" fw={700} c="dimmed">
+                        Detracción (redondeado a enteros)
+                      </Text>
+                      <Title order={4} style={{ color: "#B45309" }}>
+                        S/ {detractionAmount.toFixed(0)}
+                      </Title>
+                    </Box>
+                  )}
+                </Group>
               </Grid.Col>
             </Grid>
           </Box>
@@ -1832,17 +2078,17 @@ export const InvoiceCreatePage: React.FC = () => {
         mb="md"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Group justify="space-between" mb="xs">
+        <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
           <div>
             <Title order={5} style={{ color: "#0F172A" }}>
               6. Observaciones del Comprobante
             </Title>
             <Text size="xs" c="dimmed">
-              En facturas se autocompleta con el formato bancario y de
-              liquidación requerido; reemplace únicamente los campos indicados
+              Opcional. Para ZHAOUSUN TRADING S.A.C. (RUC {ZHAOUSUN_RUC}) se
+              autocompleta el formato bancario y de liquidación.
             </Text>
           </div>
-          {typeCode === "01" && (
+          {clientDocNumber.trim() === ZHAOUSUN_RUC && (
             <Button
               size="compact-xs"
               variant="subtle"
@@ -1856,9 +2102,63 @@ export const InvoiceCreatePage: React.FC = () => {
         <Textarea
           rows={2}
           value={observations}
-          onChange={(e) => setObservations(e.currentTarget.value)}
+          onChange={(e) => setObservations(e.currentTarget.value.toUpperCase())}
           placeholder="Ingrese observaciones adicionales para el PDF y XML..."
         />
+
+        {companyBankAccounts.length > 0 && (
+          <Box mt="md" pt="sm" style={{ borderTop: "1px solid #E2E8F0" }}>
+            <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
+              <Text size="xs" fw={700} c="dark.7">
+                Cuentas Bancarias a mostrar en el PDF (
+                {selectedBankAccountIds.length} de {companyBankAccounts.length})
+              </Text>
+              <Group gap="xs">
+                <Button
+                  size="compact-xs"
+                  variant="subtle"
+                  onClick={() =>
+                    setSelectedBankAccountIds(
+                      companyBankAccounts.map((b: any) => b.id),
+                    )
+                  }
+                >
+                  Seleccionar todas
+                </Button>
+                <Button
+                  size="compact-xs"
+                  variant="subtle"
+                  color="gray"
+                  onClick={() => setSelectedBankAccountIds([])}
+                >
+                  Ninguna
+                </Button>
+              </Group>
+            </Group>
+            <Group gap="md" wrap="wrap">
+              {companyBankAccounts.map((acc: any) => {
+                const isChecked = selectedBankAccountIds.includes(acc.id);
+                return (
+                  <Checkbox
+                    key={acc.id}
+                    size="xs"
+                    color="teal"
+                    checked={isChecked}
+                    onChange={(e) => {
+                      const checked = e.currentTarget.checked;
+                      setSelectedBankAccountIds((prev) =>
+                        checked
+                          ? [...prev, acc.id]
+                          : prev.filter((id) => id !== acc.id),
+                      );
+                    }}
+                    label={`${acc.bank?.name || "Banco"} (${acc.currency}) — ${acc.account_number}${acc.alias ? ` (${acc.alias})` : ""}`}
+                  />
+                );
+              })}
+            </Group>
+          </Box>
+        )}
       </Paper>
 
       {/* Resumen de Totales y Botón de Emisión */}
@@ -1932,15 +2232,39 @@ export const InvoiceCreatePage: React.FC = () => {
                 </Text>
               </Group>
               {hasDetraction && (
-                <Group justify="flex-end" gap="xl" mb={4}>
-                  <Text size="sm" c="orange.8">
-                    Detracción ({detractionPercent}%):
-                  </Text>
-                  <Text size="sm" fw={600} c="orange.8" style={{ width: 120 }}>
-                    - {currency === "PEN" ? "S/" : "$"}{" "}
-                    {detractionAmount.toFixed(2)}
-                  </Text>
-                </Group>
+                <>
+                  <Group justify="flex-end" gap="xl" mb={4}>
+                    <Text size="sm" c="dimmed">
+                      Detracción ({detractionPercent}%):
+                    </Text>
+                    <Text size="sm" fw={600} c="dark.7" style={{ width: 120 }}>
+                      - {currency === "PEN" ? "S/" : "$"}{" "}
+                      {currency === "PEN"
+                        ? detractionAmount.toFixed(0)
+                        : detractionAmount.toFixed(2)}
+                    </Text>
+                  </Group>
+                  {currency === "USD" && (
+                    <Group justify="flex-end" gap="xl" mb={4}>
+                      <Text size="sm" fw={700} c="orange.9">
+                        Detracción en Soles (TC {exchangeRate.toFixed(3)}):
+                      </Text>
+                      <Text
+                        size="md"
+                        fw={800}
+                        c="orange.9"
+                        style={{
+                          width: 120,
+                          backgroundColor: "#FEF3C7",
+                          padding: "2px 6px",
+                          borderRadius: 6,
+                        }}
+                      >
+                        S/ {detractionAmountPen.toFixed(2)}
+                      </Text>
+                    </Group>
+                  )}
+                </>
               )}
               <Divider my="xs" />
               <Group justify="flex-end" gap="xl" mb="md">
@@ -2011,7 +2335,14 @@ export const InvoiceCreatePage: React.FC = () => {
             {hasDetraction && (
               <Text size="xs" c="orange.8">
                 <b>Detracción SPOT ({detractionPercent}%):</b>{" "}
-                {currency === "PEN" ? "S/" : "$"} {detractionAmount.toFixed(2)}
+                {currency === "USD" ? (
+                  <>
+                    <b>S/ {detractionAmountPen.toFixed(2)}</b> (Ref. ${" "}
+                    {detractionAmount.toFixed(2)})
+                  </>
+                ) : (
+                  <>S/ {detractionAmount.toFixed(0)}</>
+                )}
               </Text>
             )}
             <Text size="xs" c={isTestMode ? "orange.8" : "teal.8"}>
@@ -2068,7 +2399,9 @@ export const InvoiceCreatePage: React.FC = () => {
               size="xs"
               placeholder="Ej. 20123456789"
               value={qcDocNumber}
-              onChange={(e) => setQcDocNumber(e.currentTarget.value)}
+              onChange={(e) =>
+                setQcDocNumber(e.currentTarget.value.toUpperCase())
+              }
               rightSection={
                 <ActionIcon
                   size="xs"
@@ -2118,7 +2451,7 @@ export const InvoiceCreatePage: React.FC = () => {
             size="xs"
             placeholder="Nombre completo"
             value={qcName}
-            onChange={(e) => setQcName(e.currentTarget.value)}
+            onChange={(e) => setQcName(e.currentTarget.value.toUpperCase())}
             mb="sm"
             required
           />
@@ -2127,7 +2460,7 @@ export const InvoiceCreatePage: React.FC = () => {
             size="xs"
             placeholder="Dirección fiscal"
             value={qcAddress}
-            onChange={(e) => setQcAddress(e.currentTarget.value)}
+            onChange={(e) => setQcAddress(e.currentTarget.value.toUpperCase())}
             mb="sm"
           />
           <TextInput
@@ -2180,7 +2513,7 @@ export const InvoiceCreatePage: React.FC = () => {
               size="xs"
               placeholder="Ej. CARB-002"
               value={qpCode}
-              onChange={(e) => setQpCode(e.currentTarget.value)}
+              onChange={(e) => setQpCode(e.currentTarget.value.toUpperCase())}
             />
             <Select
               label="Unidad de Medida"
@@ -2201,7 +2534,7 @@ export const InvoiceCreatePage: React.FC = () => {
             size="xs"
             placeholder="Descripción del bien o servicio"
             value={qpDesc}
-            onChange={(e) => setQpDesc(e.currentTarget.value)}
+            onChange={(e) => setQpDesc(e.currentTarget.value.toUpperCase())}
             mb="sm"
             required
           />

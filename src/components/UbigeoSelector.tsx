@@ -48,9 +48,9 @@ export function resolveUbigeoCode(code: string): {
   // Caso especial Callao (07xxxx está bajo departamento Lima 3926 con prov 3285)
   if (deptCode === "07") {
     const limaDept = departamentos.find((d) => d.codigo_ubigeo === "15");
-    const callaoProv = (provinciasMap[limaDept?.id_ubigeo || "3926"] || []).find(
-      (p) => p.id_ubigeo === "3285",
-    );
+    const callaoProv = (
+      provinciasMap[limaDept?.id_ubigeo || "3926"] || []
+    ).find((p) => p.id_ubigeo === "3285");
     if (limaDept && callaoProv) {
       const dist = (distritosMap[callaoProv.id_ubigeo] || []).find(
         (di) => di.codigo_ubigeo.padStart(2, "0") === distCode,
@@ -75,12 +75,15 @@ export function resolveUbigeoCode(code: string): {
 
   const provs = provinciasMap[dept.id_ubigeo] || [];
   const prov = provs.find(
-    (p) => p.id_ubigeo !== "3285" && p.codigo_ubigeo.padStart(2, "0") === provCode,
+    (p) =>
+      p.id_ubigeo !== "3285" && p.codigo_ubigeo.padStart(2, "0") === provCode,
   );
   if (!prov) return null;
 
   const dists = distritosMap[prov.id_ubigeo] || [];
-  const dist = dists.find((di) => di.codigo_ubigeo.padStart(2, "0") === distCode);
+  const dist = dists.find(
+    (di) => di.codigo_ubigeo.padStart(2, "0") === distCode,
+  );
   if (!dist) return null;
 
   return {
@@ -93,12 +96,14 @@ export function resolveUbigeoCode(code: string): {
   };
 }
 
-export function resolveUbigeoFromEntity(entity?: {
-  ubigeo?: string | null;
-  department?: string | null;
-  province?: string | null;
-  district?: string | null;
-} | null): string {
+export function resolveUbigeoFromEntity(
+  entity?: {
+    ubigeo?: string | null;
+    department?: string | null;
+    province?: string | null;
+    district?: string | null;
+  } | null,
+): string {
   if (!entity) return "150101";
   const raw = (entity.ubigeo || "").trim();
   if (/^\d{6}$/.test(raw) && resolveUbigeoCode(raw)) {
@@ -151,8 +156,12 @@ function buildUbigeoDetails(
   distId: string,
 ): UbigeoDetails | null {
   const dept = departamentos.find((d) => d.id_ubigeo === deptId);
-  const prov = (provinciasMap[deptId] || []).find((p) => p.id_ubigeo === provId);
-  const dist = (distritosMap[provId] || []).find((di) => di.id_ubigeo === distId);
+  const prov = (provinciasMap[deptId] || []).find(
+    (p) => p.id_ubigeo === provId,
+  );
+  const dist = (distritosMap[provId] || []).find(
+    (di) => di.id_ubigeo === distId,
+  );
   if (!dept || !prov || !dist) return null;
 
   const dCode =
@@ -183,6 +192,12 @@ export const UbigeoSelector: React.FC<UbigeoSelectorProps> = ({
 
   useEffect(() => {
     const clean = (value || "").trim();
+    if (!clean) {
+      setDeptId(null);
+      setProvId(null);
+      setDistId(null);
+      return;
+    }
     if (clean.length === 6) {
       const resolved = resolveUbigeoCode(clean);
       if (resolved) {
@@ -321,7 +336,7 @@ export const UbigeoSelector: React.FC<UbigeoSelectorProps> = ({
             label="Ubigeo"
             size={size}
             value={value}
-            onChange={(e) => onChange(e.currentTarget.value)}
+            onChange={(e) => onChange(e.currentTarget.value.toUpperCase())}
             maxLength={6}
             placeholder="150101"
           />

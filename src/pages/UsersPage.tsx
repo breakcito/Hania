@@ -149,7 +149,8 @@ export const UsersPage: React.FC = () => {
             Usuarios y Permisos del Sistema
           </Title>
           <Text size="sm" c="dimmed">
-            Cuentas de acceso, roles operativos y asignación de series para facturación
+            Cuentas de acceso, roles operativos y asignación de series para
+            facturación
           </Text>
         </div>
         <Button
@@ -164,7 +165,12 @@ export const UsersPage: React.FC = () => {
 
       {/* Tarjetas de Resumen de Roles */}
       <SimpleGrid cols={{ base: 1, sm: 4 }} mb="xl">
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               ADMINISTRADORES
@@ -179,7 +185,12 @@ export const UsersPage: React.FC = () => {
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               FACTURADORES
@@ -194,7 +205,12 @@ export const UsersPage: React.FC = () => {
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               VENDEDORES / POS
@@ -209,7 +225,12 @@ export const UsersPage: React.FC = () => {
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               CONTADORES
@@ -226,7 +247,12 @@ export const UsersPage: React.FC = () => {
       </SimpleGrid>
 
       {/* Tabla de Usuarios */}
-      <Paper withBorder radius="md" p="md" style={{ backgroundColor: "#FFFFFF" }}>
+      <Paper
+        withBorder
+        radius="md"
+        p="md"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
         {loading ? (
           <Center p="xl">
             <Loader color="indigo" />
@@ -268,10 +294,10 @@ export const UsersPage: React.FC = () => {
                           u.role === "ADMIN"
                             ? "violet"
                             : u.role === "FACTURADOR"
-                            ? "blue"
-                            : u.role === "VENDEDOR"
-                            ? "green"
-                            : "orange"
+                              ? "blue"
+                              : u.role === "VENDEDOR"
+                                ? "green"
+                                : "orange"
                         }
                         variant="light"
                         size="sm"
@@ -280,7 +306,11 @@ export const UsersPage: React.FC = () => {
                       </Badge>
                     </Table.Td>
                     <Table.Td>
-                      <Badge color={u.is_active ? "green" : "red"} size="sm" variant="dot">
+                      <Badge
+                        color={u.is_active ? "green" : "red"}
+                        size="sm"
+                        variant="dot"
+                      >
                         {u.is_active ? "Activo" : "Inactivo"}
                       </Badge>
                     </Table.Td>
@@ -324,7 +354,9 @@ export const UsersPage: React.FC = () => {
           <Group>
             <UserPlus size={20} color="#1E3A8A" />
             <Text fw={700} size="md">
-              {editingUser ? "Editar Usuario del Sistema" : "Crear Nuevo Usuario de Acceso"}
+              {editingUser
+                ? "Editar Usuario del Sistema"
+                : "Crear Nuevo Usuario de Acceso"}
             </Text>
           </Group>
         }
@@ -342,8 +374,16 @@ export const UsersPage: React.FC = () => {
               required
             />
             <PasswordInput
-              label={editingUser ? "Nueva Contraseña (Opcional)" : "Contraseña Temporal"}
-              placeholder={editingUser ? "Dejar en blanco para conservar" : "Mínimo 6 caracteres"}
+              label={
+                editingUser
+                  ? "Nueva Contraseña (Opcional)"
+                  : "Contraseña Temporal"
+              }
+              placeholder={
+                editingUser
+                  ? "Dejar en blanco para conservar"
+                  : "Mínimo 6 caracteres"
+              }
               value={password}
               onChange={(e) => setPassword(e.currentTarget.value)}
               required={!editingUser}
@@ -354,7 +394,7 @@ export const UsersPage: React.FC = () => {
             label="Nombre Completo"
             placeholder="Ej. Carlos Alberto Mendoza"
             value={fullName}
-            onChange={(e) => setFullName(e.currentTarget.value)}
+            onChange={(e) => setFullName(e.currentTarget.value.toUpperCase())}
             mb="sm"
           />
 
@@ -404,7 +444,11 @@ export const UsersPage: React.FC = () => {
           <Button variant="default" onClick={() => setUserToDelete(null)}>
             Cancelar
           </Button>
-          <Button color="red" loading={isDeleting} onClick={handleConfirmDelete}>
+          <Button
+            color="red"
+            loading={isDeleting}
+            onClick={handleConfirmDelete}
+          >
             Desactivar
           </Button>
         </Group>

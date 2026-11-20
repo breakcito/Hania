@@ -48,11 +48,15 @@ export const BankAccountsPage: React.FC = () => {
   const [cciNumber, setCciNumber] = useState("");
   const [alias, setAlias] = useState("");
   const [isDetraction, setIsDetraction] = useState(false);
+  const [showInPdf, setShowInPdf] = useState(true);
   const [isDefault, setIsDefault] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const selectedBank = banks.find((b) => b.id.toString() === bankId);
-  const canBeDetraction = Boolean((selectedBank?.is_national || selectedBank?.code === "BN") && currency === "PEN");
+  const canBeDetraction = Boolean(
+    (selectedBank?.is_national || selectedBank?.code === "BN") &&
+    currency === "PEN",
+  );
 
   const loadData = async () => {
     if (!activeCompany) return;
@@ -94,6 +98,7 @@ export const BankAccountsPage: React.FC = () => {
     setCciNumber(acc.cci_number || "");
     setAlias(acc.alias || "");
     setIsDetraction(acc.is_detraction);
+    setShowInPdf(acc.show_in_pdf ?? true);
     setIsDefault(acc.is_default);
     setModalOpened(true);
   };
@@ -120,6 +125,7 @@ export const BankAccountsPage: React.FC = () => {
         cci_number: cciNumber.trim() || null,
         alias: alias.trim() || null,
         is_detraction: isDetraction,
+        show_in_pdf: showInPdf,
         is_default: isDefault,
       };
 
@@ -160,7 +166,8 @@ export const BankAccountsPage: React.FC = () => {
   };
 
   const handleDeleteAccount = async (id: number) => {
-    if (!window.confirm("¿Seguro que deseas eliminar esta cuenta bancaria?")) return;
+    if (!window.confirm("¿Seguro que deseas eliminar esta cuenta bancaria?"))
+      return;
     try {
       await apiRequest(`/bank-accounts/${id}`, { method: "DELETE" });
       notifications.show({
@@ -170,7 +177,36 @@ export const BankAccountsPage: React.FC = () => {
       });
       loadData();
     } catch (err: any) {
-      notifications.show({ title: "Error", message: err.message, color: "red" });
+      notifications.show({
+        title: "Error",
+        message: err.message,
+        color: "red",
+      });
+    }
+  };
+
+  const handleToggleShowInPdf = async (acc: any, checked: boolean) => {
+    try {
+      await apiRequest(`/bank-accounts/${acc.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ show_in_pdf: checked }),
+      });
+      setAccounts((prev) =>
+        prev.map((a) => (a.id === acc.id ? { ...a, show_in_pdf: checked } : a)),
+      );
+      notifications.show({
+        title: "Visibilidad actualizada",
+        message: checked
+          ? "La cuenta se mostrará en los comprobantes PDF"
+          : "La cuenta no se mostrará en los comprobantes PDF",
+        color: checked ? "teal" : "gray",
+      });
+    } catch (err: any) {
+      notifications.show({
+        title: "Error",
+        message: err.message || "No se pudo actualizar la visibilidad",
+        color: "red",
+      });
     }
   };
 
@@ -183,10 +219,13 @@ export const BankAccountsPage: React.FC = () => {
     setCciNumber("");
     setAlias("");
     setIsDetraction(false);
+    setShowInPdf(true);
     setIsDefault(false);
   };
 
-  const detractionAccount = accounts.find((a) => a.account_type === "detraccion");
+  const detractionAccount = accounts.find(
+    (a) => a.account_type === "detraccion",
+  );
 
   return (
     <Box>
@@ -244,7 +283,12 @@ export const BankAccountsPage: React.FC = () => {
           </Group>
         </Card>
 
-        <Card withBorder padding="lg" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="lg"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               CUENTAS OPERATIVAS SOLES (PEN)
@@ -262,7 +306,12 @@ export const BankAccountsPage: React.FC = () => {
           </Badge>
         </Card>
 
-        <Card withBorder padding="lg" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="lg"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               CUENTAS OPERATIVAS DÓLARES (USD)
@@ -282,7 +331,12 @@ export const BankAccountsPage: React.FC = () => {
       </SimpleGrid>
 
       {/* Tabla General de Cuentas */}
-      <Paper withBorder radius="md" p="md" style={{ backgroundColor: "#FFFFFF" }}>
+      <Paper
+        withBorder
+        radius="md"
+        p="md"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
         <Group justify="space-between" mb="md">
           <Title order={4} style={{ color: "#1E293B" }}>
             Listado Completo de Cuentas Registradas
@@ -298,122 +352,137 @@ export const BankAccountsPage: React.FC = () => {
           </Center>
         ) : accounts.length === 0 ? (
           <Center p="xl">
-            <Text c="dimmed">No hay cuentas bancarias registradas para esta empresa.</Text>
+            <Text c="dimmed">
+              No hay cuentas bancarias registradas para esta empresa.
+            </Text>
           </Center>
         ) : (
-          <Table verticalSpacing="sm" striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Entidad Financiera</Table.Th>
-                <Table.Th>Tipo de Cuenta</Table.Th>
-                <Table.Th>Moneda</Table.Th>
-                <Table.Th>Número de Cuenta</Table.Th>
-                <Table.Th>Código Interbancario (CCI)</Table.Th>
-                <Table.Th>Alias / Descripción</Table.Th>
-                <Table.Th>En PDF</Table.Th>
-                <Table.Th>Predeterminada</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>Acciones</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {accounts.map((acc) => (
-                <Table.Tr key={acc.id}>
-                  <Table.Td>
-                    <Group gap="xs">
-                      <Landmark size={18} color="#1E3A8A" />
-                      <div>
-                        <Text size="sm" fw={600} style={{ color: "#0F172A" }}>
-                          {acc.bank?.name || `Banco ID ${acc.bank_id}`}
-                        </Text>
-                        <Text size="xs" c="dimmed">
-                          {acc.bank?.code}
-                        </Text>
-                      </div>
-                    </Group>
-                  </Table.Td>
-                  <Table.Td>
-                    <Badge
-                      size="sm"
-                      variant="light"
-                      color={
-                        acc.account_type === "detraccion"
-                          ? "blue"
-                          : acc.account_type === "corriente"
-                          ? "cyan"
-                          : "violet"
-                      }
-                    >
-                      {acc.account_type === "detraccion"
-                        ? "Detracciones BN"
-                        : acc.account_type === "corriente"
-                        ? "Cta. Corriente"
-                        : "Cta. Ahorros"}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Badge size="xs" color={acc.currency === "PEN" ? "teal" : "orange"}>
-                      {acc.currency}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm" fw={600} style={{ fontFamily: "monospace" }}>
-                      {acc.account_number}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="xs" c="dimmed" style={{ fontFamily: "monospace" }}>
-                      {acc.cci_number || "-"}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="xs" fw={500}>
-                      {acc.alias || "-"}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    {acc.show_in_pdf ? (
-                      <Badge size="xs" color="green" variant="dot">
-                        Visible
-                      </Badge>
-                    ) : (
-                      <Badge size="xs" color="gray" variant="dot">
-                        Oculta
-                      </Badge>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    {acc.is_default && (
-                      <Badge size="xs" color="indigo" variant="filled">
-                        Principal
-                      </Badge>
-                    )}
-                  </Table.Td>
-                  <Table.Td style={{ textAlign: "right" }}>
-                    <Group gap="xs" justify="flex-end">
-                      <Tooltip label="Editar cuenta">
-                        <ActionIcon
-                          color="blue"
-                          variant="subtle"
-                          onClick={() => handleOpenEdit(acc)}
-                        >
-                          <Edit size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                      <Tooltip label="Eliminar cuenta">
-                        <ActionIcon
-                          color="red"
-                          variant="subtle"
-                          onClick={() => handleDeleteAccount(acc.id)}
-                        >
-                          <Trash2 size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                    </Group>
-                  </Table.Td>
+          <Table.ScrollContainer minWidth={720}>
+            <Table verticalSpacing="sm" striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Entidad Financiera</Table.Th>
+                  <Table.Th>Tipo de Cuenta</Table.Th>
+                  <Table.Th>Moneda</Table.Th>
+                  <Table.Th>Número de Cuenta</Table.Th>
+                  <Table.Th>Código Interbancario (CCI)</Table.Th>
+                  <Table.Th>Alias / Descripción</Table.Th>
+                  <Table.Th>En PDF</Table.Th>
+                  <Table.Th>Predeterminada</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>Acciones</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody>
+                {accounts.map((acc) => (
+                  <Table.Tr key={acc.id}>
+                    <Table.Td>
+                      <Group gap="xs">
+                        <Landmark size={18} color="#1E3A8A" />
+                        <div>
+                          <Text size="sm" fw={600} style={{ color: "#0F172A" }}>
+                            {acc.bank?.name || `Banco ID ${acc.bank_id}`}
+                          </Text>
+                          <Text size="xs" c="dimmed">
+                            {acc.bank?.code}
+                          </Text>
+                        </div>
+                      </Group>
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge
+                        size="sm"
+                        variant="light"
+                        color={
+                          acc.account_type === "detraccion"
+                            ? "blue"
+                            : acc.account_type === "corriente"
+                              ? "cyan"
+                              : "violet"
+                        }
+                      >
+                        {acc.account_type === "detraccion"
+                          ? "Detracciones BN"
+                          : acc.account_type === "corriente"
+                            ? "Cta. Corriente"
+                            : "Cta. Ahorros"}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge
+                        size="xs"
+                        color={acc.currency === "PEN" ? "teal" : "orange"}
+                      >
+                        {acc.currency}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text
+                        size="sm"
+                        fw={600}
+                        style={{ fontFamily: "monospace" }}
+                      >
+                        {acc.account_number}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text
+                        size="xs"
+                        c="dimmed"
+                        style={{ fontFamily: "monospace" }}
+                      >
+                        {acc.cci_number || "-"}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="xs" fw={500}>
+                        {acc.alias || "-"}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Switch
+                        size="xs"
+                        color="teal"
+                        checked={Boolean(acc.show_in_pdf)}
+                        onChange={(e) =>
+                          handleToggleShowInPdf(acc, e.currentTarget.checked)
+                        }
+                        label={acc.show_in_pdf ? "Visible" : "Oculta"}
+                      />
+                    </Table.Td>
+                    <Table.Td>
+                      {acc.is_default && (
+                        <Badge size="xs" color="indigo" variant="filled">
+                          Principal
+                        </Badge>
+                      )}
+                    </Table.Td>
+                    <Table.Td style={{ textAlign: "right" }}>
+                      <Group gap="xs" justify="flex-end">
+                        <Tooltip label="Editar cuenta">
+                          <ActionIcon
+                            color="blue"
+                            variant="subtle"
+                            onClick={() => handleOpenEdit(acc)}
+                          >
+                            <Edit size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label="Eliminar cuenta">
+                          <ActionIcon
+                            color="red"
+                            variant="subtle"
+                            onClick={() => handleDeleteAccount(acc.id)}
+                          >
+                            <Trash2 size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Paper>
 
@@ -425,7 +494,9 @@ export const BankAccountsPage: React.FC = () => {
           <Group gap="xs">
             <Landmark size={20} color="#1E3A8A" />
             <Text fw={700}>
-              {editingAccount ? "Editar Cuenta Bancaria" : "Registrar Nueva Cuenta Bancaria"}
+              {editingAccount
+                ? "Editar Cuenta Bancaria"
+                : "Registrar Nueva Cuenta Bancaria"}
             </Text>
           </Group>
         }
@@ -474,7 +545,9 @@ export const BankAccountsPage: React.FC = () => {
             label="Número de Cuenta"
             placeholder="Ej. 191-2345678-0-12"
             value={accountNumber}
-            onChange={(e) => setAccountNumber(e.currentTarget.value)}
+            onChange={(e) =>
+              setAccountNumber(e.currentTarget.value.toUpperCase())
+            }
             required
             mb="sm"
           />
@@ -483,7 +556,7 @@ export const BankAccountsPage: React.FC = () => {
             label="Código de Cuenta Interbancaria (CCI)"
             placeholder="Ej. 002-191-002345678012-54 (20 dígitos)"
             value={cciNumber}
-            onChange={(e) => setCciNumber(e.currentTarget.value)}
+            onChange={(e) => setCciNumber(e.currentTarget.value.toUpperCase())}
             mb="sm"
           />
 
@@ -491,7 +564,7 @@ export const BankAccountsPage: React.FC = () => {
             label="Alias / Descripción Descriptiva"
             placeholder="Ej. Cuenta Recaudadora Principal BCP"
             value={alias}
-            onChange={(e) => setAlias(e.currentTarget.value)}
+            onChange={(e) => setAlias(e.currentTarget.value.toUpperCase())}
             mb="md"
           />
 
@@ -511,6 +584,23 @@ export const BankAccountsPage: React.FC = () => {
               disabled={!canBeDetraction}
               onChange={(e) => setIsDetraction(e.currentTarget.checked)}
               color="orange"
+            />
+          </Group>
+
+          <Group justify="space-between" mb="lg">
+            <div>
+              <Text size="sm" fw={500}>
+                Mostrar en Comprobantes (PDF)
+              </Text>
+              <Text size="xs" c="dimmed">
+                Incluye esta cuenta en el pie de página de facturas y boletas
+                emitidas
+              </Text>
+            </div>
+            <Switch
+              checked={showInPdf}
+              onChange={(e) => setShowInPdf(e.currentTarget.checked)}
+              color="teal"
             />
           </Group>
 

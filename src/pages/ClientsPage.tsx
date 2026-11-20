@@ -20,7 +20,18 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { Plus, Search, Trash2, Users, Building, ShieldCheck, Phone, Mail, Edit, MapPin } from "lucide-react";
+import {
+  Plus,
+  Search,
+  Trash2,
+  Users,
+  Building,
+  ShieldCheck,
+  Phone,
+  Mail,
+  Edit,
+  MapPin,
+} from "lucide-react";
 import { apiRequest } from "../api/client";
 import { EstablishmentsModal } from "../components/EstablishmentsModal";
 import { UbigeoSelector } from "../components/UbigeoSelector";
@@ -120,7 +131,8 @@ export const ClientsPage: React.FC = () => {
       } else {
         const res = await apiRequest(`/services/dni/${docNumber.trim()}`);
         if (res.data) {
-          const fullName = `${res.data.nombres || ""} ${res.data.apellido_paterno || ""} ${res.data.apellido_materno || ""}`.trim();
+          const fullName =
+            `${res.data.nombres || ""} ${res.data.apellido_paterno || ""} ${res.data.apellido_materno || ""}`.trim();
           setName(fullName);
           notifications.show({
             title: "DNI Encontrado en RENIEC",
@@ -130,7 +142,11 @@ export const ClientsPage: React.FC = () => {
         }
       }
     } catch (err: any) {
-      notifications.show({ title: "No encontrado", message: err.message, color: "orange" });
+      notifications.show({
+        title: "No encontrado",
+        message: err.message,
+        color: "orange",
+      });
     } finally {
       setIsSearching(false);
     }
@@ -138,7 +154,11 @@ export const ClientsPage: React.FC = () => {
 
   const handleSave = async () => {
     if (!docNumber.trim() || !name.trim()) {
-      notifications.show({ title: "Atención", message: "Documento y razón social/nombre son requeridos", color: "orange" });
+      notifications.show({
+        title: "Atención",
+        message: "Documento y razón social/nombre son requeridos",
+        color: "orange",
+      });
       return;
     }
     setIsSaving(true);
@@ -165,13 +185,21 @@ export const ClientsPage: React.FC = () => {
           method: "PUT",
           body: JSON.stringify(payload),
         });
-        notifications.show({ title: "Cliente Actualizado", message: "Datos del cliente actualizados con éxito", color: "teal" });
+        notifications.show({
+          title: "Cliente Actualizado",
+          message: "Datos del cliente actualizados con éxito",
+          color: "teal",
+        });
       } else {
         await apiRequest("/clients", {
           method: "POST",
           body: JSON.stringify(payload),
         });
-        notifications.show({ title: "Cliente Guardado", message: "Registrado con éxito para facturación rápida", color: "teal" });
+        notifications.show({
+          title: "Cliente Guardado",
+          message: "Registrado con éxito para facturación rápida",
+          color: "teal",
+        });
       }
 
       setOpened(false);
@@ -179,7 +207,11 @@ export const ClientsPage: React.FC = () => {
       resetForm();
       loadClients();
     } catch (err: any) {
-      notifications.show({ title: "Error", message: err.message, color: "red" });
+      notifications.show({
+        title: "Error",
+        message: err.message,
+        color: "red",
+      });
     } finally {
       setIsSaving(false);
     }
@@ -198,7 +230,11 @@ export const ClientsPage: React.FC = () => {
       setClientToDelete(null);
       loadClients();
     } catch (err: any) {
-      notifications.show({ title: "Error", message: err.message, color: "red" });
+      notifications.show({
+        title: "Error",
+        message: err.message,
+        color: "red",
+      });
     } finally {
       setIsDeleting(false);
     }
@@ -241,7 +277,8 @@ export const ClientsPage: React.FC = () => {
             Directorio de Clientes
           </Title>
           <Text size="sm" c="dimmed">
-            Maestro corporativo de clientes compartido entre todas las empresas • Datos tributarios SUNAT
+            Maestro corporativo de clientes compartido entre todas las empresas
+            • Datos tributarios SUNAT
           </Text>
         </div>
         <Button
@@ -256,7 +293,12 @@ export const ClientsPage: React.FC = () => {
 
       {/* Tarjetas de Resumen */}
       <SimpleGrid cols={{ base: 1, sm: 3 }} mb="xl">
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               TOTAL DE CLIENTES REGISTRADOS
@@ -271,7 +313,12 @@ export const ClientsPage: React.FC = () => {
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               EMPRESAS Y ENTIDADES (RUC)
@@ -286,7 +333,12 @@ export const ClientsPage: React.FC = () => {
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               PERSONAS NATURALES (DNI)
@@ -303,17 +355,28 @@ export const ClientsPage: React.FC = () => {
       </SimpleGrid>
 
       {/* Búsqueda */}
-      <Paper withBorder p="md" radius="md" mb="lg" style={{ backgroundColor: "#FFFFFF" }}>
+      <Paper
+        withBorder
+        p="md"
+        radius="md"
+        mb="lg"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
         <TextInput
           placeholder="Buscar cliente por RUC, DNI o razón social / nombre..."
           leftSection={<Search size={16} />}
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.currentTarget.value)}
+          onChange={(e) => setSearchQuery(e.currentTarget.value.toUpperCase())}
         />
       </Paper>
 
       {/* Tabla de Clientes */}
-      <Paper withBorder radius="md" p="md" style={{ backgroundColor: "#FFFFFF" }}>
+      <Paper
+        withBorder
+        radius="md"
+        p="md"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
         {loading ? (
           <Center p="xl">
             <Loader color="indigo" />
@@ -323,117 +386,127 @@ export const ClientsPage: React.FC = () => {
             <Text c="dimmed">No se encontraron clientes registrados</Text>
           </Center>
         ) : (
-          <Table verticalSpacing="sm" striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>DOCUMENTO</Table.Th>
-                <Table.Th>RAZÓN SOCIAL / NOMBRE</Table.Th>
-                <Table.Th>DIRECCIÓN FISCAL</Table.Th>
-                <Table.Th>CONTACTO</Table.Th>
-                <Table.Th style={{ textAlign: "center" }}>CRÉDITO</Table.Th>
-                <Table.Th style={{ textAlign: "center" }}>ESTADO SUNAT</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {filteredClients.map((c) => (
-                <Table.Tr key={c.id}>
-                  <Table.Td>
-                    <Badge variant="outline" color={c.doc_type === "6" ? "blue" : "teal"} size="sm">
-                      {c.doc_type === "6" ? "RUC" : "DNI"}: {c.doc_number}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text fw={600} size="sm" c="blue.9">
-                      {c.name}
-                    </Text>
-                    {c.contact_name && (
-                      <Text size="xs" c="dimmed">
-                        Contacto: {c.contact_name}
-                      </Text>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="xs" lineClamp={2}>
-                      {c.address || "Sin dirección registrada"}
-                    </Text>
-                    {c.department && (
-                      <Text size="xs" c="dimmed">
-                        {c.department} - {c.province}
-                      </Text>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    {c.phone && (
-                      <Group gap={4}>
-                        <Phone size={12} color="#6B7280" />
-                        <Text size="xs">{c.phone}</Text>
-                      </Group>
-                    )}
-                    {c.email && (
-                      <Group gap={4}>
-                        <Mail size={12} color="#6B7280" />
-                        <Text size="xs" c="dimmed">
-                          {c.email}
-                        </Text>
-                      </Group>
-                    )}
-                  </Table.Td>
-                  <Table.Td style={{ textAlign: "center" }}>
-                    {c.credit_days_default && c.credit_days_default > 0 ? (
-                      <Badge color="cyan" size="sm" variant="light">
-                        {c.credit_days_default} días
-                      </Badge>
-                    ) : (
-                      <Badge color="gray" size="sm" variant="outline">
-                        Contado
-                      </Badge>
-                    )}
-                  </Table.Td>
-                  <Table.Td style={{ textAlign: "center" }}>
-                    <Badge
-                      color={c.state_sunat === "ACTIVO" ? "green" : "red"}
-                      size="sm"
-                      variant="light"
-                    >
-                      {c.condition_sunat === "HABIDO" ? "HABIDO" : c.condition_sunat || "ACTIVO"}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td style={{ textAlign: "right" }}>
-                    <Group gap="xs" justify="flex-end">
-                      <Tooltip label="Gestionar Establecimientos / Locales Anexos">
-                        <ActionIcon
-                          color="amber"
-                          variant="light"
-                          onClick={() => setClientForEst(c)}
-                        >
-                          <MapPin size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                      <Tooltip label="Editar datos del cliente">
-                        <ActionIcon
-                          color="blue"
-                          variant="subtle"
-                          onClick={() => handleOpenEdit(c)}
-                        >
-                          <Edit size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                      <Tooltip label="Desactivar cliente">
-                        <ActionIcon
-                          color="red"
-                          variant="subtle"
-                          onClick={() => setClientToDelete(c)}
-                        >
-                          <Trash2 size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                    </Group>
-                  </Table.Td>
+          <Table.ScrollContainer minWidth={720}>
+            <Table verticalSpacing="sm" striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>DOCUMENTO</Table.Th>
+                  <Table.Th>RAZÓN SOCIAL / NOMBRE</Table.Th>
+                  <Table.Th>DIRECCIÓN FISCAL</Table.Th>
+                  <Table.Th>CONTACTO</Table.Th>
+                  <Table.Th style={{ textAlign: "center" }}>CRÉDITO</Table.Th>
+                  <Table.Th style={{ textAlign: "center" }}>
+                    ESTADO SUNAT
+                  </Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody>
+                {filteredClients.map((c) => (
+                  <Table.Tr key={c.id}>
+                    <Table.Td>
+                      <Badge
+                        variant="outline"
+                        color={c.doc_type === "6" ? "blue" : "teal"}
+                        size="sm"
+                      >
+                        {c.doc_type === "6" ? "RUC" : "DNI"}: {c.doc_number}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text fw={600} size="sm" c="blue.9">
+                        {c.name}
+                      </Text>
+                      {c.contact_name && (
+                        <Text size="xs" c="dimmed">
+                          Contacto: {c.contact_name}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="xs" lineClamp={2}>
+                        {c.address || "Sin dirección registrada"}
+                      </Text>
+                      {c.department && (
+                        <Text size="xs" c="dimmed">
+                          {c.department} - {c.province}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      {c.phone && (
+                        <Group gap={4}>
+                          <Phone size={12} color="#6B7280" />
+                          <Text size="xs">{c.phone}</Text>
+                        </Group>
+                      )}
+                      {c.email && (
+                        <Group gap={4}>
+                          <Mail size={12} color="#6B7280" />
+                          <Text size="xs" c="dimmed">
+                            {c.email}
+                          </Text>
+                        </Group>
+                      )}
+                    </Table.Td>
+                    <Table.Td style={{ textAlign: "center" }}>
+                      {c.credit_days_default && c.credit_days_default > 0 ? (
+                        <Badge color="cyan" size="sm" variant="light">
+                          {c.credit_days_default} días
+                        </Badge>
+                      ) : (
+                        <Badge color="gray" size="sm" variant="outline">
+                          Contado
+                        </Badge>
+                      )}
+                    </Table.Td>
+                    <Table.Td style={{ textAlign: "center" }}>
+                      <Badge
+                        color={c.state_sunat === "ACTIVO" ? "green" : "red"}
+                        size="sm"
+                        variant="light"
+                      >
+                        {c.condition_sunat === "HABIDO"
+                          ? "HABIDO"
+                          : c.condition_sunat || "ACTIVO"}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td style={{ textAlign: "right" }}>
+                      <Group gap="xs" justify="flex-end">
+                        <Tooltip label="Gestionar Establecimientos / Locales Anexos">
+                          <ActionIcon
+                            color="amber"
+                            variant="light"
+                            onClick={() => setClientForEst(c)}
+                          >
+                            <MapPin size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label="Editar datos del cliente">
+                          <ActionIcon
+                            color="blue"
+                            variant="subtle"
+                            onClick={() => handleOpenEdit(c)}
+                          >
+                            <Edit size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label="Desactivar cliente">
+                          <ActionIcon
+                            color="red"
+                            variant="subtle"
+                            onClick={() => setClientToDelete(c)}
+                          >
+                            <Trash2 size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Paper>
 
@@ -470,7 +543,9 @@ export const ClientsPage: React.FC = () => {
               label="Número de Documento"
               placeholder={docType === "6" ? "Ej. 20612955990" : "Ej. 45892144"}
               value={docNumber}
-              onChange={(e) => setDocNumber(e.currentTarget.value)}
+              onChange={(e) =>
+                setDocNumber(e.currentTarget.value.toUpperCase())
+              }
               rightSection={
                 <ActionIcon
                   variant="subtle"
@@ -490,7 +565,7 @@ export const ClientsPage: React.FC = () => {
             label="Razón Social o Nombre Completo"
             placeholder="Ej. CORPORACION ACEROS AREQUIPA S.A."
             value={name}
-            onChange={(e) => setName(e.currentTarget.value)}
+            onChange={(e) => setName(e.currentTarget.value.toUpperCase())}
             mb="sm"
             required
           />
@@ -499,7 +574,7 @@ export const ClientsPage: React.FC = () => {
             label="Dirección Fiscal"
             placeholder="Ej. AV. SANTIAGO ANTUNEZ DE MAYOLO S/N"
             value={address}
-            onChange={(e) => setAddress(e.currentTarget.value)}
+            onChange={(e) => setAddress(e.currentTarget.value.toUpperCase())}
             mb="sm"
           />
 
@@ -529,7 +604,7 @@ export const ClientsPage: React.FC = () => {
               label="Teléfono / Celular"
               placeholder="Ej. 01-3176000 / 987654321"
               value={phone}
-              onChange={(e) => setPhone(e.currentTarget.value)}
+              onChange={(e) => setPhone(e.currentTarget.value.toUpperCase())}
             />
           </Group>
 
@@ -538,7 +613,9 @@ export const ClientsPage: React.FC = () => {
               label="Persona de Contacto"
               placeholder="Ej. Lic. Claudia Valdivia"
               value={contactName}
-              onChange={(e) => setContactName(e.currentTarget.value)}
+              onChange={(e) =>
+                setContactName(e.currentTarget.value.toUpperCase())
+              }
             />
             <NumberInput
               label="Días de Crédito Habituales"
@@ -592,7 +669,11 @@ export const ClientsPage: React.FC = () => {
           <Button variant="default" onClick={() => setClientToDelete(null)}>
             Cancelar
           </Button>
-          <Button color="red" loading={isDeleting} onClick={handleConfirmDelete}>
+          <Button
+            color="red"
+            loading={isDeleting}
+            onClick={handleConfirmDelete}
+          >
             Desactivar
           </Button>
         </Group>

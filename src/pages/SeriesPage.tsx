@@ -207,7 +207,12 @@ export const SeriesPage: React.FC = () => {
 
       {/* Resumen por tipo de comprobante */}
       <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} mb="xl">
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="blue.8">
               FACTURAS (01)
@@ -218,11 +223,18 @@ export const SeriesPage: React.FC = () => {
             {seriesList.find((s) => s.document_type === "01")?.series || "F001"}
           </Text>
           <Text size="xs" c="dimmed">
-            Último N°: {seriesList.find((s) => s.document_type === "01")?.correlative_current || 0}
+            Último N°:{" "}
+            {seriesList.find((s) => s.document_type === "01")
+              ?.correlative_current || 0}
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="green.8">
               BOLETAS (03)
@@ -233,11 +245,18 @@ export const SeriesPage: React.FC = () => {
             {seriesList.find((s) => s.document_type === "03")?.series || "B001"}
           </Text>
           <Text size="xs" c="dimmed">
-            Último N°: {seriesList.find((s) => s.document_type === "03")?.correlative_current || 0}
+            Último N°:{" "}
+            {seriesList.find((s) => s.document_type === "03")
+              ?.correlative_current || 0}
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="orange.8">
               NOTAS DE CRÉDITO (07)
@@ -245,14 +264,22 @@ export const SeriesPage: React.FC = () => {
             <Layers size={18} color="#D97706" />
           </Group>
           <Text size="xl" fw={700}>
-            {seriesList.filter((s) => s.document_type === "07").map((s) => s.series).join(", ") || "FC01"}
+            {seriesList
+              .filter((s) => s.document_type === "07")
+              .map((s) => s.series)
+              .join(", ") || "FC01"}
           </Text>
           <Text size="xs" c="dimmed">
             Series para Facturas y Boletas
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="teal.8">
               GUÍAS DE REMISIÓN (09)
@@ -263,13 +290,20 @@ export const SeriesPage: React.FC = () => {
             {seriesList.find((s) => s.document_type === "09")?.series || "T001"}
           </Text>
           <Text size="xs" c="dimmed">
-            Último N°: {seriesList.find((s) => s.document_type === "09")?.correlative_current || 0}
+            Último N°:{" "}
+            {seriesList.find((s) => s.document_type === "09")
+              ?.correlative_current || 0}
           </Text>
         </Card>
       </SimpleGrid>
 
       {/* Tabla de Series */}
-      <Paper withBorder radius="md" p="md" style={{ backgroundColor: "#FFFFFF" }}>
+      <Paper
+        withBorder
+        radius="md"
+        p="md"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
         <Group justify="space-between" mb="md">
           <Title order={4} style={{ color: "#1E293B" }}>
             Listado de Series Autorizadas
@@ -284,93 +318,103 @@ export const SeriesPage: React.FC = () => {
             <Loader size="md" color="amber" />
           </Center>
         ) : (
-          <Table verticalSpacing="sm" striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Tipo de Comprobante</Table.Th>
-                <Table.Th>Código Serie</Table.Th>
-                <Table.Th>Último Correlativo Emitido</Table.Th>
-                <Table.Th>Próximo Correlativo</Table.Th>
-                <Table.Th>Descripción / Uso</Table.Th>
-                <Table.Th>Estado</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>Acciones</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {seriesList.map((ser) => {
-                const typeMeta = docTypeLabels[ser.document_type] || {
-                  label: `Tipo ${ser.document_type}`,
-                  color: "gray",
-                };
-                const nextCorr = (ser.correlative_current || 0) + 1;
-                return (
-                  <Table.Tr key={ser.id}>
-                    <Table.Td>
-                      <Badge color={typeMeta.color} variant="light" size="sm">
-                        {typeMeta.label} ({ser.document_type})
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      <Group gap="xs">
-                        <Hash size={16} color="#475569" />
-                        <Text fw={700} size="md" style={{ fontFamily: "monospace" }}>
-                          {ser.series}
+          <Table.ScrollContainer minWidth={680}>
+            <Table verticalSpacing="sm" striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Tipo de Comprobante</Table.Th>
+                  <Table.Th>Código Serie</Table.Th>
+                  <Table.Th>Último Correlativo Emitido</Table.Th>
+                  <Table.Th>Próximo Correlativo</Table.Th>
+                  <Table.Th>Descripción / Uso</Table.Th>
+                  <Table.Th>Estado</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>Acciones</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {seriesList.map((ser) => {
+                  const typeMeta = docTypeLabels[ser.document_type] || {
+                    label: `Tipo ${ser.document_type}`,
+                    color: "gray",
+                  };
+                  const nextCorr = (ser.correlative_current || 0) + 1;
+                  return (
+                    <Table.Tr key={ser.id}>
+                      <Table.Td>
+                        <Badge color={typeMeta.color} variant="light" size="sm">
+                          {typeMeta.label} ({ser.document_type})
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>
+                        <Group gap="xs">
+                          <Hash size={16} color="#475569" />
+                          <Text
+                            fw={700}
+                            size="md"
+                            style={{ fontFamily: "monospace" }}
+                          >
+                            {ser.series}
+                          </Text>
+                        </Group>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text
+                          size="sm"
+                          fw={600}
+                          style={{ fontFamily: "monospace" }}
+                        >
+                          {ser.correlative_current}
                         </Text>
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" fw={600} style={{ fontFamily: "monospace" }}>
-                        {ser.correlative_current}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge color="teal" variant="filled" size="sm">
-                        {ser.series}-{String(nextCorr).padStart(8, "0")}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="xs" c="dimmed">
-                        {ser.description || "Serie estándar"}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      {ser.is_active ? (
-                        <Badge color="green" size="xs">
-                          Activa
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge color="teal" variant="filled" size="sm">
+                          {ser.series}-{String(nextCorr).padStart(8, "0")}
                         </Badge>
-                      ) : (
-                        <Badge color="gray" size="xs">
-                          Inactiva
-                        </Badge>
-                      )}
-                    </Table.Td>
-                    <Table.Td style={{ textAlign: "right" }}>
-                      <Group gap="xs" justify="flex-end">
-                        <Tooltip label="Editar serie o correlativo">
-                          <ActionIcon
-                            color="blue"
-                            variant="subtle"
-                            onClick={() => handleOpenEdit(ser)}
-                          >
-                            <Edit size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="Desactivar serie">
-                          <ActionIcon
-                            color="red"
-                            variant="subtle"
-                            onClick={() => handleDeleteSeries(ser.id)}
-                          >
-                            <Trash2 size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs" c="dimmed">
+                          {ser.description || "Serie estándar"}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        {ser.is_active ? (
+                          <Badge color="green" size="xs">
+                            Activa
+                          </Badge>
+                        ) : (
+                          <Badge color="gray" size="xs">
+                            Inactiva
+                          </Badge>
+                        )}
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: "right" }}>
+                        <Group gap="xs" justify="flex-end">
+                          <Tooltip label="Editar serie o correlativo">
+                            <ActionIcon
+                              color="blue"
+                              variant="subtle"
+                              onClick={() => handleOpenEdit(ser)}
+                            >
+                              <Edit size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                          <Tooltip label="Desactivar serie">
+                            <ActionIcon
+                              color="red"
+                              variant="subtle"
+                              onClick={() => handleDeleteSeries(ser.id)}
+                            >
+                              <Trash2 size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Paper>
 
@@ -382,7 +426,9 @@ export const SeriesPage: React.FC = () => {
           <Group gap="xs">
             <Hash size={20} color="#D97706" />
             <Text fw={700}>
-              {editingSeries ? "Editar Serie de Comprobante" : "Crear Nueva Serie de Comprobante"}
+              {editingSeries
+                ? "Editar Serie de Comprobante"
+                : "Crear Nueva Serie de Comprobante"}
             </Text>
           </Group>
         }
@@ -410,7 +456,7 @@ export const SeriesPage: React.FC = () => {
             placeholder="Ej. F002, B002, T002"
             description="Debe iniciar con F (Factura), B (Boleta), FC/BC (Notas), T (Guía)"
             value={seriesCode}
-            onChange={(e) => setSeriesCode(e.currentTarget.value)}
+            onChange={(e) => setSeriesCode(e.currentTarget.value.toUpperCase())}
             maxLength={4}
             required
             mb="sm"
@@ -429,7 +475,9 @@ export const SeriesPage: React.FC = () => {
             label="Descripción / Sucursal"
             placeholder="Ej. Serie para Sucursal Callao o Punto de Venta 2"
             value={description}
-            onChange={(e) => setDescription(e.currentTarget.value)}
+            onChange={(e) =>
+              setDescription(e.currentTarget.value.toUpperCase())
+            }
             mb="lg"
           />
 

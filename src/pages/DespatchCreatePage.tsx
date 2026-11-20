@@ -19,6 +19,7 @@ import {
   Badge,
   Divider,
   Tooltip,
+  Modal,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
@@ -30,10 +31,90 @@ import {
   Info,
   RefreshCw,
   FilePlus,
+  MapPin,
+  UserPlus,
+  Building2,
+  ArrowLeft,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
-import { UbigeoSelector, resolveUbigeoFromEntity } from "../components/UbigeoSelector";
+import {
+  UbigeoSelector,
+  resolveUbigeoFromEntity,
+  type UbigeoDetails,
+} from "../components/UbigeoSelector";
+import { EstablishmentsModal } from "../components/EstablishmentsModal";
+
+const COMMON_ORIGIN_POINTS = [
+  {
+    id: "shahuindo",
+    label: "SHAHUINDO (060202 - Cajabamba, Cachachi)",
+    ubigeo: "060202",
+    address:
+      "OTR. MINERA SHAHUINDO CODIGO UNICO 010000411L NRO. S/N OTR. SHAHUINDO CAJAMARCA - CAJABAMBA - CACHACHI",
+  },
+  {
+    id: "sayapullo",
+    label: "SAYAPULLO (131104 - Gran Chimú, Sayapullo)",
+    ubigeo: "131104",
+    address: "KM. 0 LOTE. 0 OTR. CATEDRAL LA LIBERTAD - GRAN CHIMU - SAYAPULLO",
+  },
+];
+
+const DEFAULT_MILLS = [
+  {
+    id: -1,
+    ruc: "20606320648",
+    name: "IOLITE BUSINESS OF PERU S.A.C.",
+    ubigeo: "130105",
+    department: "LA LIBERTAD",
+    province: "TRUJILLO",
+    district: "LA ESPERANZA",
+    address:
+      "AV. 02 MZA. C13 LOTE. 2-3 URB. PARQUE INDUSTRIAL LA LIBERTAD - TRUJILLO - LA ESPERANZA",
+  },
+  {
+    id: -2,
+    ruc: "20482453237",
+    name: "INVERSIONES ACEVEDO Y ABANTO S.A.C.",
+    ubigeo: "130105",
+    department: "LA LIBERTAD",
+    province: "TRUJILLO",
+    district: "LA ESPERANZA",
+    address:
+      "PARQUE INDUSTRIAL MZA. D' LOTE. 2 A.H. SOL NACIENTE (RECTA OFICINAS DE CHAVIMOCHIC) LA LIBERTAD - TRUJILLO - LA ESPERANZA",
+  },
+  {
+    id: -3,
+    ruc: "20600034660",
+    name: "CORPORACION SERVATEC E.I.R.L.",
+    ubigeo: "130105",
+    department: "LA LIBERTAD",
+    province: "TRUJILLO",
+    district: "LA ESPERANZA",
+    address:
+      "MZA. C16 LOTE. 22 A.H. SOL NACIENTE LA LIBERTAD - TRUJILLO - LA ESPERANZA",
+  },
+  {
+    id: -4,
+    ruc: "20615853691",
+    name: "CONSORCIO D ROMERO",
+    ubigeo: "130104",
+    department: "LA LIBERTAD",
+    province: "TRUJILLO",
+    district: "HUANCHACO",
+    address:
+      "CAL. 3 LOTE. 01 C.P. SECTOR SOL NACIENTE II EL MILAGRO HUANCHACO - TRUJILLO - LA LIBERTAD",
+  },
+];
+
+const RELATED_DOC_TYPES = [
+  { value: "01", label: "01 - Factura" },
+  { value: "03", label: "03 - Boleta de Venta" },
+  { value: "09", label: "09 - Guía Remisión Remitente" },
+  { value: "31", label: "31 - Guía Remisión Transportista" },
+  { value: "50", label: "50 - Declaración Aduanera (DAM)" },
+];
 
 export const DespatchCreatePage: React.FC = () => {
   const { activeCompany, isTestMode, setIsTestMode } = useApp();
@@ -41,7 +122,9 @@ export const DespatchCreatePage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const editGreId = searchParams.get("editGreId");
 
-  const [replacingGreNumber, setReplacingGreNumber] = useState<string | null>(null);
+  const [replacingGreNumber, setReplacingGreNumber] = useState<string | null>(
+    null,
+  );
 
   const [typeCode, setTypeCode] = useState<string>("09"); // 09=GRE Remitente, 31=GRE Transportista
   const [series, setSeries] = useState<string>("T001");
@@ -61,44 +144,82 @@ export const DespatchCreatePage: React.FC = () => {
   // Peso, peso referencial y observaciones
   const [totalWeight, setTotalWeight] = useState<number>(30);
   const [weightUnit, setWeightUnit] = useState<string>("TNE");
-  const [isReferentialWeight, setIsReferentialWeight] = useState<boolean>(false);
+  const [isReferentialWeight, setIsReferentialWeight] =
+    useState<boolean>(false);
   const [observations, setObservations] = useState<string>("");
 
   // Destinatario
   const [recipientRuc, setRecipientRuc] = useState<string>("");
   const [recipientName, setRecipientName] = useState<string>("");
   const [recipientAddress, setRecipientAddress] = useState<string>("");
-  const [isSearchingRecipient, setIsSearchingRecipient] = useState<boolean>(false);
+  const [isSearchingRecipient, setIsSearchingRecipient] =
+    useState<boolean>(false);
 
-  // Proveedor y Facturas de Compra Sustentatorias (cuando motivo = 02 Compra u otros)
+  // Proveedor y Documentos Relacionados a la Guía
   const [supplierRuc, setSupplierRuc] = useState<string>("");
   const [supplierName, setSupplierName] = useState<string>("");
-  const [isSearchingSupplier, setIsSearchingSupplier] = useState<boolean>(false);
+  const [isSearchingSupplier, setIsSearchingSupplier] =
+    useState<boolean>(false);
   const [availablePurchases, setAvailablePurchases] = useState<any[]>([]);
   const [syncingPurchases, setSyncingPurchases] = useState<boolean>(false);
   const [relatedDocuments, setRelatedDocuments] = useState<any[]>([]);
+  const [manualDocType, setManualDocType] = useState<string>("01");
   const [manualDocSeries, setManualDocSeries] = useState<string>("F001");
   const [manualDocCorr, setManualDocCorr] = useState<string>("");
+  const [manualDocIssuerRuc, setManualDocIssuerRuc] = useState<string>("");
 
-  // Partida y Llegada + Establecimientos
+  // Partida y Llegada + Establecimientos + Molinos (Punto de llegada VACÍO por defecto)
   const [originUbigeo, setOriginUbigeo] = useState<string>(() =>
     resolveUbigeoFromEntity(activeCompany),
   );
   const [originAddress, setOriginAddress] = useState<string>(
     () => activeCompany?.address || "",
   );
-  const [destUbigeo, setDestUbigeo] = useState<string>("150101");
+  const [destUbigeo, setDestUbigeo] = useState<string>("");
   const [destAddress, setDestAddress] = useState<string>("");
 
   const [companyEstablishments, setCompanyEstablishments] = useState<any[]>([]);
-  const [clientEstablishments, setClientEstablishments] = useState<any[]>([]);
+  const [establishmentsModalOpened, setEstablishmentsModalOpened] =
+    useState<boolean>(false);
+
+  // Catálogo independiente de Destinatarios y Catálogo de Molinos
+  const [recipients, setRecipients] = useState<any[]>([]);
+  const [selectedRecipientId, setSelectedRecipientId] = useState<string | null>(
+    null,
+  );
+  const [mills, setMills] = useState<any[]>(DEFAULT_MILLS);
+  const [selectedMillId, setSelectedMillId] = useState<string | null>(null);
+
+  // Modal rápido: Nuevo Destinatario
+  const [newRecipientModal, setNewRecipientModal] = useState<boolean>(false);
+  const [nrRuc, setNrRuc] = useState<string>("");
+  const [nrName, setNrName] = useState<string>("");
+  const [nrAddress, setNrAddress] = useState<string>("");
+  const [nrUbigeo, setNrUbigeo] = useState<string>("");
+  const [nrUbigeoDetails, setNrUbigeoDetails] = useState<UbigeoDetails | null>(
+    null,
+  );
+  const [nrSaving, setNrSaving] = useState<boolean>(false);
+
+  // Modal rápido: Nuevo Molino
+  const [newMillModal, setNewMillModal] = useState<boolean>(false);
+  const [nmRuc, setNmRuc] = useState<string>("");
+  const [nmName, setNmName] = useState<string>("");
+  const [nmAddress, setNmAddress] = useState<string>("");
+  const [nmUbigeo, setNmUbigeo] = useState<string>("");
+  const [nmUbigeoDetails, setNmUbigeoDetails] = useState<UbigeoDetails | null>(
+    null,
+  );
+  const [nmSaving, setNmSaving] = useState<boolean>(false);
 
   // Datos Transporte Público (Transportista)
   const [carrierRuc, setCarrierRuc] = useState<string>("");
   const [carrierName, setCarrierName] = useState<string>("");
   const [carrierMtc, setCarrierMtc] = useState<string>("");
   const [isSearchingCarrier, setIsSearchingCarrier] = useState<boolean>(false);
-  const [selectedCarrierId, setSelectedCarrierId] = useState<string | null>(null);
+  const [selectedCarrierId, setSelectedCarrierId] = useState<string | null>(
+    null,
+  );
 
   // Datos Vehículo y Conductor (Obligatorio en Privado 02, Opcional en Público 01)
   const [driverDni, setDriverDni] = useState<string>("");
@@ -113,10 +234,12 @@ export const DespatchCreatePage: React.FC = () => {
   const [clients, setClients] = useState<any[]>([]);
   const [drivers, setDrivers] = useState<any[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [selectedDriverId, setSelectedDriverId] = useState<string | null>(null);
-  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
-  const [nextCorrelativePreview, setNextCorrelativePreview] = useState<string>("");
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(
+    null,
+  );
+  const [nextCorrelativePreview, setNextCorrelativePreview] =
+    useState<string>("");
 
   // Ítems trasladados (por defecto: "Mineral en bruto sin procesar")
   const [items, setItems] = useState<any[]>([
@@ -130,15 +253,21 @@ export const DespatchCreatePage: React.FC = () => {
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  // Cargar maestros generales (clientes, choferes, vehículos)
+  // Cargar maestros generales (destinatarios independientes, molinos, transportistas, choferes, vehículos)
   useEffect(() => {
     async function loadMasterCatalogs() {
       try {
-        const [cList, eList, vList] = await Promise.all([
+        const [rList, mList, cList, eList, vList] = await Promise.all([
+          apiRequest("/recipients").catch(() => []),
+          apiRequest("/mills").catch(() => []),
           apiRequest("/clients").catch(() => []),
           apiRequest("/employees").catch(() => []),
           apiRequest("/vehicles").catch(() => []),
         ]);
+        setRecipients(Array.isArray(rList) ? rList : []);
+        setMills(
+          Array.isArray(mList) && mList.length > 0 ? mList : DEFAULT_MILLS,
+        );
         setClients(cList || []);
         setDrivers(eList || []);
         setVehicles(vList || []);
@@ -187,34 +316,38 @@ export const DespatchCreatePage: React.FC = () => {
       .catch(() => setNextCorrelativePreview(""));
   }, [activeCompany?.id, typeCode, series]);
 
-  // Cargar establecimientos de la empresa activa y prellenar partida
+  const loadCompanyEstablishments = async (companyId: number) => {
+    try {
+      const ests = await apiRequest(
+        `/establishments?entity_type=company&entity_id=${companyId}`,
+      );
+      setCompanyEstablishments(Array.isArray(ests) ? ests : []);
+    } catch {
+      setCompanyEstablishments([]);
+    }
+  };
+
+  // Cargar establecimientos de la empresa activa y prellenar destinatario + punto de partida con su domicilio fiscal
   useEffect(() => {
     if (!activeCompany) return;
     if (!editGreId) {
+      setRecipientRuc(activeCompany.ruc || "");
+      setRecipientName(activeCompany.business_name || "");
+      setRecipientAddress(activeCompany.address || "");
+      setSelectedRecipientId("__company__");
       setOriginUbigeo(resolveUbigeoFromEntity(activeCompany));
-      if (activeCompany.address) setOriginAddress(activeCompany.address);
+      setOriginAddress(activeCompany.address || "");
     }
-    apiRequest(
-      `/establishments?entity_type=company&entity_id=${activeCompany.id}`,
-    )
-      .then((ests) => {
-        if (Array.isArray(ests)) {
-          setCompanyEstablishments(ests);
-          const primary = ests.find((e) => e.is_primary) || ests[0];
-          if (primary && !editGreId) {
-            if (primary.address) setOriginAddress(primary.address);
-            setOriginUbigeo(resolveUbigeoFromEntity(primary));
-          }
-        }
-      })
-      .catch(() => setCompanyEstablishments([]));
+    loadCompanyEstablishments(activeCompany.id);
   }, [activeCompany, editGreId]);
 
-  // Si el motivo es traslado entre establecimientos de la misma empresa (04), autocompletar destinatario con la misma empresa
+  // Si el motivo es traslado entre establecimientos de la misma empresa (04), asegurar destinatario = empresa emisora
   useEffect(() => {
     if (transferReason === "04" && activeCompany && !editGreId) {
       setRecipientRuc(activeCompany.ruc);
       setRecipientName(activeCompany.business_name);
+      setRecipientAddress(activeCompany.address || "");
+      setSelectedRecipientId("__company__");
     }
   }, [transferReason, activeCompany, editGreId]);
 
@@ -222,7 +355,9 @@ export const DespatchCreatePage: React.FC = () => {
   const loadPurchases = async () => {
     if (!activeCompany) return;
     try {
-      const list = await apiRequest(`/purchases?company_id=${activeCompany.id}`);
+      const list = await apiRequest(
+        `/purchases?company_id=${activeCompany.id}`,
+      );
       setAvailablePurchases(Array.isArray(list) ? list : []);
     } catch {
       setAvailablePurchases([]);
@@ -282,7 +417,10 @@ export const DespatchCreatePage: React.FC = () => {
           setVehiclePlate(gre.vehicle.plate || "");
           setSecondaryPlate(gre.vehicle.secondary_plate || "");
           setVehicleCertificate(
-            gre.vehicle_certificate || gre.vehicle.tuce || gre.vehicle.certificate || "",
+            gre.vehicle_certificate ||
+              gre.vehicle.tuce ||
+              gre.vehicle.certificate ||
+              "",
           );
         } else if (gre.vehicle_certificate) {
           setVehicleCertificate(gre.vehicle_certificate);
@@ -336,42 +474,146 @@ export const DespatchCreatePage: React.FC = () => {
     }
   };
 
-  // Jalar destinatario y sus establecimientos
-  const handleSelectRecipient = async (clientId: string | null) => {
-    setSelectedClientId(clientId);
-    if (!clientId) {
+  // Seleccionar destinatario independiente (o la misma empresa emisora) y llenar punto de partida con su domicilio fiscal
+  const handleSelectRecipient = (recipientVal: string | null) => {
+    setSelectedRecipientId(recipientVal);
+    if (!recipientVal) {
       setRecipientRuc("");
       setRecipientName("");
       setRecipientAddress("");
-      setClientEstablishments([]);
       return;
     }
-    const c = clients.find((x) => x.id.toString() === clientId);
-    if (!c) return;
-    setRecipientRuc(c.doc_number);
-    setRecipientName(c.name);
-    if (c.address) {
-      setRecipientAddress(c.address);
-      setDestAddress(c.address);
+    if (recipientVal === "__company__" && activeCompany) {
+      setRecipientRuc(activeCompany.ruc || "");
+      setRecipientName(activeCompany.business_name || "");
+      setRecipientAddress(activeCompany.address || "");
+      if (activeCompany.address) setOriginAddress(activeCompany.address);
+      setOriginUbigeo(resolveUbigeoFromEntity(activeCompany));
+      return;
     }
-    setDestUbigeo(resolveUbigeoFromEntity(c));
+    const r = recipients.find((x) => x.id.toString() === recipientVal);
+    if (!r) return;
+    setRecipientRuc(r.doc_number);
+    setRecipientName(r.name);
+    setRecipientAddress(r.address || "");
+    if (r.address) {
+      setOriginAddress(r.address);
+    }
+    const ub = resolveUbigeoFromEntity(r);
+    if (ub) {
+      setOriginUbigeo(ub);
+    }
+  };
 
+  // Guardar nuevo destinatario independiente
+  const handleSaveNewRecipient = async () => {
+    if (!nrRuc.trim() || !nrName.trim()) {
+      notifications.show({
+        title: "Datos requeridos",
+        message: "Ingrese RUC/DNI y Razón Social del destinatario",
+        color: "orange",
+      });
+      return;
+    }
+    setNrSaving(true);
     try {
-      const ests = await apiRequest(
-        `/establishments?entity_type=client&entity_id=${c.id}`,
-      );
-      if (Array.isArray(ests) && ests.length > 0) {
-        setClientEstablishments(ests);
-        const primary = ests.find((e) => e.is_primary) || ests[0];
-        if (primary) {
-          setDestAddress(primary.address);
-          setDestUbigeo(resolveUbigeoFromEntity(primary));
-        }
-      } else {
-        setClientEstablishments([]);
-      }
-    } catch {
-      setClientEstablishments([]);
+      const saved = await apiRequest("/recipients", {
+        method: "POST",
+        body: JSON.stringify({
+          doc_type: nrRuc.trim().length === 8 ? "1" : "6",
+          doc_number: nrRuc.trim(),
+          name: nrName.trim(),
+          address: nrAddress.trim() || undefined,
+          ubigeo: nrUbigeo.trim() || undefined,
+          department: nrUbigeoDetails?.department,
+          province: nrUbigeoDetails?.province,
+          district: nrUbigeoDetails?.district,
+        }),
+      });
+      setRecipients((prev) => {
+        const filtered = prev.filter((x) => x.id !== saved.id);
+        return [...filtered, saved];
+      });
+      setSelectedRecipientId(String(saved.id));
+      setRecipientRuc(saved.doc_number);
+      setRecipientName(saved.name);
+      setRecipientAddress(saved.address || "");
+      if (saved.address) setOriginAddress(saved.address);
+      if (saved.ubigeo && saved.ubigeo.length === 6)
+        setOriginUbigeo(saved.ubigeo);
+      setNewRecipientModal(false);
+      setNrRuc("");
+      setNrName("");
+      setNrAddress("");
+      setNrUbigeo("");
+      notifications.show({
+        title: "Destinatario registrado",
+        message: `${saved.name} agregado al catálogo de destinatarios`,
+        color: "teal",
+      });
+    } catch (err: any) {
+      notifications.show({
+        title: "Error",
+        message: err.message || "No se pudo guardar el destinatario",
+        color: "red",
+      });
+    } finally {
+      setNrSaving(false);
+    }
+  };
+
+  // Guardar nuevo molino en catálogo
+  const handleSaveNewMill = async () => {
+    if (
+      !nmRuc.trim() ||
+      !nmName.trim() ||
+      !nmAddress.trim() ||
+      nmUbigeo.trim().length !== 6
+    ) {
+      notifications.show({
+        title: "Datos incompletos",
+        message:
+          "Complete RUC, Razón Social, Ubigeo (6 dígitos) y Dirección del molino",
+        color: "orange",
+      });
+      return;
+    }
+    setNmSaving(true);
+    try {
+      const saved = await apiRequest("/mills", {
+        method: "POST",
+        body: JSON.stringify({
+          ruc: nmRuc.trim(),
+          name: nmName.trim(),
+          address: nmAddress.trim(),
+          ubigeo: nmUbigeo.trim(),
+          department: nmUbigeoDetails?.department,
+          province: nmUbigeoDetails?.province,
+          district: nmUbigeoDetails?.district,
+        }),
+      });
+      setMills((prev) => [...prev, saved]);
+      setSelectedMillId(String(saved.id));
+      setDestUbigeo(saved.ubigeo);
+      setDestAddress(saved.address);
+      setNewMillModal(false);
+      setNmRuc("");
+      setNmName("");
+      setNmAddress("");
+      setNmUbigeo("");
+      notifications.show({
+        title: "Molino registrado",
+        message: `${saved.name} agregado al catálogo de molinos`,
+        color: "teal",
+      });
+    } catch (err: any) {
+      notifications.show({
+        title: "Error",
+        message: err.message || "No se pudo guardar el molino",
+        color: "red",
+      });
+    } finally {
+      setNmSaving(false);
     }
   };
 
@@ -482,9 +724,9 @@ export const DespatchCreatePage: React.FC = () => {
       });
       return;
     }
-    const localClient = clients.find((c) => c.doc_number === ruc);
-    if (localClient) {
-      await handleSelectRecipient(localClient.id.toString());
+    const localRecipient = recipients.find((r) => r.doc_number === ruc);
+    if (localRecipient) {
+      handleSelectRecipient(localRecipient.id.toString());
     }
     setIsSearchingRecipient(true);
     try {
@@ -493,8 +735,8 @@ export const DespatchCreatePage: React.FC = () => {
       if (d) {
         setRecipientName(d.razon_social || "");
         setRecipientAddress(d.direccion || "");
-        if (d.direccion && !destAddress) setDestAddress(d.direccion);
-        if (d.ubigeo && d.ubigeo.length === 6) setDestUbigeo(d.ubigeo);
+        if (d.direccion) setOriginAddress(d.direccion);
+        if (d.ubigeo && d.ubigeo.length === 6) setOriginUbigeo(d.ubigeo);
         notifications.show({
           title: "SUNAT",
           message: `Destinatario verificado: ${d.razon_social || ruc}`,
@@ -502,7 +744,7 @@ export const DespatchCreatePage: React.FC = () => {
         });
       }
     } catch (err: any) {
-      if (!localClient) {
+      if (!localRecipient) {
         notifications.show({
           title: "No encontrado",
           message: err.message,
@@ -589,9 +831,12 @@ export const DespatchCreatePage: React.FC = () => {
     if (!activeCompany) return;
     setSyncingPurchases(true);
     try {
-      await apiRequest(`/purchases/sync-factos?company_id=${activeCompany.id}`, {
-        method: "POST",
-      });
+      await apiRequest(
+        `/purchases/sync-factos?company_id=${activeCompany.id}`,
+        {
+          method: "POST",
+        },
+      );
       await loadPurchases();
       notifications.show({
         title: "Compras Sincronizadas",
@@ -637,7 +882,10 @@ export const DespatchCreatePage: React.FC = () => {
     if (Array.isArray(rawItems) && rawItems.length > 0) {
       const mappedItems = rawItems.map((it: any) => ({
         internal_code: it.internal_code || docNum,
-        description: it.description || p.goods_description || "Mineral en bruto sin procesar",
+        description:
+          it.description ||
+          p.goods_description ||
+          "Mineral en bruto sin procesar",
         unit_code: it.unit_code || "TNE",
         quantity: Number(it.quantity) || 1,
       }));
@@ -661,25 +909,37 @@ export const DespatchCreatePage: React.FC = () => {
     }
   };
 
-  const handleAddManualPurchaseDoc = () => {
+  const handleAddRelatedDoc = () => {
     if (!manualDocSeries.trim() || !manualDocCorr.trim()) {
       notifications.show({
         title: "Datos incompletos",
-        message: "Ingrese serie y correlativo de la factura del proveedor",
+        message: "Ingrese serie y correlativo del documento a asociar",
         color: "orange",
       });
       return;
     }
-    const num = `${manualDocSeries.trim().toUpperCase()}-${manualDocCorr.trim()}`;
+    const cleanSeries = manualDocSeries.trim().toUpperCase();
+    const cleanCorr = manualDocCorr.trim();
+    const num = `${cleanSeries}-${cleanCorr}`;
+    const typeObj = RELATED_DOC_TYPES.find((t) => t.value === manualDocType);
+    const issuerRuc =
+      manualDocIssuerRuc.trim() ||
+      (transferReason === "02" ? supplierRuc.trim() : activeCompany?.ruc || "");
     setRelatedDocuments([
       ...relatedDocuments,
       {
-        type_code: "01",
-        series: manualDocSeries.trim().toUpperCase(),
-        correlative: manualDocCorr.trim(),
+        type_code: manualDocType,
+        type_name: typeObj
+          ? typeObj.label.replace(/^\d+\s*-\s*/, "")
+          : "Documento",
+        series: cleanSeries,
+        correlative: cleanCorr,
         number: num,
-        supplier_ruc: supplierRuc.trim() || undefined,
-        supplier_name: supplierName.trim() || undefined,
+        supplier_ruc: issuerRuc || undefined,
+        supplier_name:
+          transferReason === "02" && supplierName.trim()
+            ? supplierName.trim()
+            : undefined,
       },
     ]);
     setManualDocCorr("");
@@ -714,7 +974,8 @@ export const DespatchCreatePage: React.FC = () => {
     if (!originUbigeo || !originAddress || !destUbigeo || !destAddress) {
       notifications.show({
         title: "Ruta incompleta",
-        message: "Complete el Ubigeo y Dirección tanto de Partida como de Llegada",
+        message:
+          "Complete el Ubigeo y Dirección tanto de Partida como de Llegada",
         color: "red",
       });
       return;
@@ -821,7 +1082,7 @@ export const DespatchCreatePage: React.FC = () => {
         pdfTab.close();
       }
 
-      navigate("/guias-remision");
+      navigate("/guias");
     } catch (err: any) {
       if (pdfTab) {
         pdfTab.close();
@@ -839,15 +1100,24 @@ export const DespatchCreatePage: React.FC = () => {
   return (
     <Box>
       <Group justify="space-between" mb="md">
-        <div>
-          <Title order={2} style={{ color: "#0F172A", fontWeight: 700 }}>
-            {editGreId
-              ? `Corregir / Reemplazar Guía (${replacingGreNumber || ""})`
-              : typeCode === "31"
-                ? "Guía Electrónica — Transportista"
-                : "Guía Electrónica — Remitente"}
-          </Title>
-        </div>
+        <Group wrap="wrap">
+          <Button
+            variant="subtle"
+            leftSection={<ArrowLeft size={16} />}
+            onClick={() => navigate("/guias")}
+          >
+            Volver al Historial
+          </Button>
+          <div>
+            <Title order={2} style={{ color: "#0F172A", fontWeight: 700 }}>
+              {editGreId
+                ? `Corregir / Reemplazar Guía (${replacingGreNumber || ""})`
+                : typeCode === "31"
+                  ? "Guía Electrónica — Transportista"
+                  : "Guía Electrónica — Remitente"}
+            </Title>
+          </div>
+        </Group>
 
         <Box
           p="xs"
@@ -942,15 +1212,19 @@ export const DespatchCreatePage: React.FC = () => {
               label="Fecha Emisión"
               type="date"
               value={issueDate}
-              onChange={(e) => setIssueDate(e.currentTarget.value)}
+              onChange={(e) =>
+                setIssueDate(e.currentTarget.value.toUpperCase())
+              }
             />
           </Grid.Col>
           <Grid.Col span={{ base: 6, sm: 3 }}>
             <TextInput
-              label="Fecha Entrega al Transportista"
+              label="Fecha Entrega de Bienes al Transportista"
               type="date"
               value={deliveryDate}
-              onChange={(e) => setDeliveryDate(e.currentTarget.value)}
+              onChange={(e) =>
+                setDeliveryDate(e.currentTarget.value.toUpperCase())
+              }
             />
           </Grid.Col>
           <Grid.Col span={{ base: 6, sm: 3 }}>
@@ -958,7 +1232,9 @@ export const DespatchCreatePage: React.FC = () => {
               label="Fecha Inicio de Traslado"
               type="date"
               value={transferDate}
-              onChange={(e) => setTransferDate(e.currentTarget.value)}
+              onChange={(e) =>
+                setTransferDate(e.currentTarget.value.toUpperCase())
+              }
             />
           </Grid.Col>
           <Grid.Col span={{ base: 12, sm: 4 }}>
@@ -1004,24 +1280,36 @@ export const DespatchCreatePage: React.FC = () => {
         </Grid>
       </Paper>
 
-      {/* Sección especial cuando Motivo = 02 (Compra): Proveedor y Facturas Sustentatorias */}
-      {transferReason === "02" && (
-        <Paper
-          withBorder
-          p="md"
-          radius="md"
-          mb="md"
-          style={{ backgroundColor: "#F0F9FF", borderColor: "#BAE6FD" }}
-        >
-          <Group justify="space-between" mb="xs">
-            <div>
-              <Title order={5} style={{ color: "#0369A1" }}>
-                Datos del Proveedor y Facturas de Compra que Sustentan la Carga
-              </Title>
-              <Text size="xs" c="dimmed">
-                Identifique al proveedor y asocie una o varias facturas de compra para recuperar sus datos e ítems
-              </Text>
-            </div>
+      {/* Sección de Documentos Relacionados (disponible para todos los motivos; en Compra 02 incluye Proveedor y Compras) */}
+      <Paper
+        withBorder
+        p="md"
+        radius="md"
+        mb="md"
+        style={{
+          backgroundColor: transferReason === "02" ? "#F0F9FF" : "#FFFFFF",
+          borderColor: transferReason === "02" ? "#BAE6FD" : undefined,
+        }}
+      >
+        <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
+          <div>
+            <Title
+              order={5}
+              style={{
+                color: transferReason === "02" ? "#0369A1" : "#0F172A",
+              }}
+            >
+              {transferReason === "02"
+                ? "Datos del Proveedor y Documentos Relacionados (Compra)"
+                : "Documentos Relacionados a la Guía (Opcional)"}
+            </Title>
+            <Text size="xs" c="dimmed">
+              {transferReason === "02"
+                ? "Identifique al proveedor y asocie facturas u otros documentos que sustentan la carga"
+                : "Puede asociar facturas, boletas, guías u otros documentos relacionados al traslado"}
+            </Text>
+          </div>
+          {transferReason === "02" && (
             <Button
               size="xs"
               variant="light"
@@ -1032,8 +1320,10 @@ export const DespatchCreatePage: React.FC = () => {
             >
               Sincronizar Compras desde Factos
             </Button>
-          </Group>
+          )}
+        </Group>
 
+        {transferReason === "02" && (
           <Grid mb="sm">
             <Grid.Col span={{ base: 12, sm: 3.5 }}>
               <TextInput
@@ -1041,7 +1331,9 @@ export const DespatchCreatePage: React.FC = () => {
                 size="xs"
                 placeholder="20XXXXXXXXX"
                 value={supplierRuc}
-                onChange={(e) => setSupplierRuc(e.currentTarget.value)}
+                onChange={(e) =>
+                  setSupplierRuc(e.currentTarget.value.toUpperCase())
+                }
                 rightSection={
                   <ActionIcon
                     size="sm"
@@ -1061,7 +1353,9 @@ export const DespatchCreatePage: React.FC = () => {
                 size="xs"
                 placeholder="Nombre del proveedor"
                 value={supplierName}
-                onChange={(e) => setSupplierName(e.currentTarget.value)}
+                onChange={(e) =>
+                  setSupplierName(e.currentTarget.value.toUpperCase())
+                }
               />
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 4 }}>
@@ -1079,71 +1373,93 @@ export const DespatchCreatePage: React.FC = () => {
               />
             </Grid.Col>
           </Grid>
+        )}
 
-          <Group align="flex-end" gap="xs" mb="xs">
-            <TextInput
-              label="Serie Factura Proveedor"
-              size="xs"
-              placeholder="F001"
-              value={manualDocSeries}
-              onChange={(e) =>
-                setManualDocSeries(e.currentTarget.value.toUpperCase())
-              }
-              style={{ width: 120 }}
-            />
-            <TextInput
-              label="Correlativo"
-              size="xs"
-              placeholder="00001234"
-              value={manualDocCorr}
-              onChange={(e) => setManualDocCorr(e.currentTarget.value)}
-              style={{ width: 140 }}
-            />
-            <Button
-              size="xs"
-              variant="outline"
-              color="blue"
-              leftSection={<FilePlus size={14} />}
-              onClick={handleAddManualPurchaseDoc}
-            >
-              Asociar Factura Sustentatoria
-            </Button>
+        <Group align="flex-end" gap="xs" mb="xs" wrap="wrap">
+          <Select
+            label="Tipo Documento"
+            size="xs"
+            value={manualDocType}
+            onChange={(val) => val && setManualDocType(val)}
+            data={RELATED_DOC_TYPES}
+            w={{ base: "100%", sm: 200 }}
+            allowDeselect={false}
+          />
+          <TextInput
+            label="Serie"
+            size="xs"
+            placeholder="F001"
+            value={manualDocSeries}
+            onChange={(e) =>
+              setManualDocSeries(e.currentTarget.value.toUpperCase())
+            }
+            w={{ base: "45%", sm: 100 }}
+          />
+          <TextInput
+            label="Número"
+            size="xs"
+            placeholder="00001234"
+            value={manualDocCorr}
+            onChange={(e) =>
+              setManualDocCorr(e.currentTarget.value.toUpperCase())
+            }
+            w={{ base: "48%", sm: 130 }}
+          />
+          <TextInput
+            label="RUC Emisor (Opc.)"
+            size="xs"
+            placeholder={activeCompany?.ruc || "20XXXXXXXXX"}
+            value={manualDocIssuerRuc}
+            onChange={(e) =>
+              setManualDocIssuerRuc(e.currentTarget.value.toUpperCase())
+            }
+            w={{ base: "100%", sm: 140 }}
+          />
+          <Button
+            size="xs"
+            variant="outline"
+            color="blue"
+            leftSection={<FilePlus size={14} />}
+            onClick={handleAddRelatedDoc}
+          >
+            Agregar Documento
+          </Button>
+        </Group>
+
+        {relatedDocuments.length > 0 && (
+          <Group gap="xs" mt="xs" wrap="wrap">
+            <Text size="xs" fw={700} c="blue.9">
+              Documentos asociados:
+            </Text>
+            {relatedDocuments.map((rd, idx) => (
+              <Badge
+                key={idx}
+                color="blue"
+                variant="filled"
+                rightSection={
+                  <ActionIcon
+                    size="xs"
+                    color="white"
+                    variant="transparent"
+                    onClick={() =>
+                      setRelatedDocuments(
+                        relatedDocuments.filter((_, i) => i !== idx),
+                      )
+                    }
+                  >
+                    ×
+                  </ActionIcon>
+                }
+              >
+                {rd.type_name || "Doc"}{" "}
+                {rd.number || `${rd.series}-${rd.correlative}`}
+              </Badge>
+            ))}
           </Group>
+        )}
+      </Paper>
 
-          {relatedDocuments.length > 0 && (
-            <Group gap="xs" mt="xs">
-              <Text size="xs" fw={700} c="blue.9">
-                Facturas asociadas a la guía:
-              </Text>
-              {relatedDocuments.map((rd, idx) => (
-                <Badge
-                  key={idx}
-                  color="blue"
-                  variant="filled"
-                  rightSection={
-                    <ActionIcon
-                      size="xs"
-                      color="blue"
-                      variant="transparent"
-                      onClick={() =>
-                        setRelatedDocuments(
-                          relatedDocuments.filter((_, i) => i !== idx),
-                        )
-                      }
-                    >
-                      ×
-                    </ActionIcon>
-                  }
-                >
-                  Factura {rd.number || `${rd.series}-${rd.correlative}`}
-                </Badge>
-              ))}
-            </Group>
-          )}
-        </Paper>
-      )}
-
-      {/* 2. Destinatario */}
+      {/* 2. Destinatario (Lista independiente de clientes, por defecto empresa emisora) */}
       <Paper
         withBorder
         p="md"
@@ -1151,24 +1467,51 @@ export const DespatchCreatePage: React.FC = () => {
         mb="md"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Group justify="space-between" mb="sm">
-          <Title order={5} style={{ color: "#0F172A" }}>
-            2. Datos del Destinatario
-          </Title>
-          <Select
-            placeholder="Seleccionar destinatario registrado..."
-            size="xs"
-            clearable
-            searchable
-            nothingFoundMessage="No se encontraron clientes"
-            data={clients.map((c) => ({
-              value: c.id.toString(),
-              label: `${c.doc_number} - ${c.name}`,
-            }))}
-            value={selectedClientId}
-            onChange={handleSelectRecipient}
-            style={{ width: 340 }}
-          />
+        <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
+          <div>
+            <Title order={5} style={{ color: "#0F172A" }}>
+              2. Datos del Destinatario
+            </Title>
+            <Text size="xs" c="dimmed">
+              Por defecto es la empresa emisora. Catálogo independiente de
+              clientes.
+            </Text>
+          </div>
+          <Group gap="xs" wrap="wrap">
+            <Select
+              placeholder="Seleccionar destinatario..."
+              size="xs"
+              clearable
+              searchable
+              nothingFoundMessage="No se encontraron destinatarios"
+              data={[
+                ...(activeCompany
+                  ? [
+                      {
+                        value: "__company__",
+                        label: `${activeCompany.ruc} - ${activeCompany.business_name} (Empresa emisora)`,
+                      },
+                    ]
+                  : []),
+                ...recipients.map((r) => ({
+                  value: r.id.toString(),
+                  label: `${r.doc_number} - ${r.name}`,
+                })),
+              ]}
+              value={selectedRecipientId}
+              onChange={handleSelectRecipient}
+              w={{ base: "100%", sm: 340 }}
+            />
+            <Button
+              size="xs"
+              variant="light"
+              color="teal"
+              leftSection={<UserPlus size={14} />}
+              onClick={() => setNewRecipientModal(true)}
+            >
+              + Nuevo Destinatario
+            </Button>
+          </Group>
         </Group>
         <Grid>
           <Grid.Col span={{ base: 12, sm: 4 }}>
@@ -1176,7 +1519,9 @@ export const DespatchCreatePage: React.FC = () => {
               label="RUC Destinatario"
               placeholder="Ej. 20100070970"
               value={recipientRuc}
-              onChange={(e) => setRecipientRuc(e.currentTarget.value)}
+              onChange={(e) =>
+                setRecipientRuc(e.currentTarget.value.toUpperCase())
+              }
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -1204,13 +1549,15 @@ export const DespatchCreatePage: React.FC = () => {
               label="Razón Social Destinatario"
               placeholder="Nombre o Razón Social del destinatario"
               value={recipientName}
-              onChange={(e) => setRecipientName(e.currentTarget.value)}
+              onChange={(e) =>
+                setRecipientName(e.currentTarget.value.toUpperCase())
+              }
             />
           </Grid.Col>
         </Grid>
       </Paper>
 
-      {/* 3. Puntos de Partida y Llegada con Ubigeo Asistido y Establecimientos */}
+      {/* 3. Puntos de Partida y Llegada con Ubigeo Asistido, Puntos Comunes, Molinos y Establecimientos */}
       <Paper
         withBorder
         p="md"
@@ -1218,9 +1565,22 @@ export const DespatchCreatePage: React.FC = () => {
         mb="md"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Title order={5} mb="sm" style={{ color: "#0F172A" }}>
-          3. Puntos de Partida y Llegada
-        </Title>
+        <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
+          <Title order={5} style={{ color: "#0F172A" }}>
+            3. Puntos de Partida y Llegada
+          </Title>
+          {activeCompany && (
+            <Button
+              size="xs"
+              variant="light"
+              color="cyan"
+              leftSection={<Building2 size={14} />}
+              onClick={() => setEstablishmentsModalOpened(true)}
+            >
+              Catálogo de Establecimientos ({companyEstablishments.length})
+            </Button>
+          )}
+        </Group>
 
         {/* Punto de Partida */}
         <Box
@@ -1232,30 +1592,50 @@ export const DespatchCreatePage: React.FC = () => {
             border: "1px solid #E2E8F0",
           }}
         >
-          <Group justify="space-between" mb="xs">
+          <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
             <Text size="xs" fw={700} c="dark.8">
               PUNTO DE PARTIDA
             </Text>
-            {companyEstablishments.length > 0 && (
+            <Group gap="xs" wrap="wrap">
               <Select
                 size="xs"
-                placeholder="Autocompletar con establecimiento de la empresa..."
-                data={companyEstablishments.map((est) => ({
-                  value: String(est.id),
-                  label: `${est.description || est.code} - ${est.address} (${resolveUbigeoFromEntity(est)})`,
+                clearable
+                placeholder="Punto de partida común (Shahuindo / Sayapullo)..."
+                data={COMMON_ORIGIN_POINTS.map((p) => ({
+                  value: p.id,
+                  label: p.label,
                 }))}
                 onChange={(val) => {
-                  const found = companyEstablishments.find(
-                    (e) => String(e.id) === val,
-                  );
+                  const found = COMMON_ORIGIN_POINTS.find((p) => p.id === val);
                   if (found) {
+                    setOriginUbigeo(found.ubigeo);
                     setOriginAddress(found.address);
-                    setOriginUbigeo(resolveUbigeoFromEntity(found));
                   }
                 }}
-                style={{ width: 360 }}
+                w={{ base: "100%", sm: 290 }}
               />
-            )}
+              {companyEstablishments.length > 0 && (
+                <Select
+                  size="xs"
+                  clearable
+                  placeholder="Establecimiento de la empresa..."
+                  data={companyEstablishments.map((est) => ({
+                    value: String(est.id),
+                    label: `${est.description || est.code} - ${est.address} (${resolveUbigeoFromEntity(est)})`,
+                  }))}
+                  onChange={(val) => {
+                    const found = companyEstablishments.find(
+                      (e) => String(e.id) === val,
+                    );
+                    if (found) {
+                      setOriginAddress(found.address);
+                      setOriginUbigeo(resolveUbigeoFromEntity(found));
+                    }
+                  }}
+                  w={{ base: "100%", sm: 280 }}
+                />
+              )}
+            </Group>
           </Group>
           <UbigeoSelector
             value={originUbigeo}
@@ -1265,14 +1645,16 @@ export const DespatchCreatePage: React.FC = () => {
           <TextInput
             mt="xs"
             size="xs"
-            label="Punto de Partida"
+            label="Dirección de Partida"
             value={originAddress}
-            onChange={(e) => setOriginAddress(e.currentTarget.value)}
-            placeholder="Ej. SECTOR CHagapampa Km. 18 Carabamba - Julcán"
+            onChange={(e) =>
+              setOriginAddress(e.currentTarget.value.toUpperCase())
+            }
+            placeholder="Dirección exacta del punto de partida"
           />
         </Box>
 
-        {/* Punto de Llegada */}
+        {/* Punto de Llegada (vacío por defecto; selector de Molinos + Establecimientos en Compra 02 o Entre establecimientos 04) */}
         <Box
           p="sm"
           style={{
@@ -1281,36 +1663,65 @@ export const DespatchCreatePage: React.FC = () => {
             border: "1px solid #E2E8F0",
           }}
         >
-          <Group justify="space-between" mb="xs">
+          <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
             <Text size="xs" fw={700} c="dark.8">
               PUNTO DE LLEGADA
             </Text>
-            {(clientEstablishments.length > 0 ||
-              (transferReason === "04" && companyEstablishments.length > 0)) && (
+            <Group gap="xs" wrap="wrap">
               <Select
                 size="xs"
-                placeholder="Autocompletar con establecimiento de destino..."
-                data={(transferReason === "04"
-                  ? companyEstablishments
-                  : clientEstablishments
-                ).map((est) => ({
-                  value: String(est.id),
-                  label: `${est.description || est.code} - ${est.address} (${resolveUbigeoFromEntity(est)})`,
+                clearable
+                searchable
+                placeholder="Seleccionar Molino (Catálogo)..."
+                value={selectedMillId}
+                data={mills.map((m) => ({
+                  value: String(m.id),
+                  label: `${m.name} (${m.ruc}) - ${m.ubigeo}`,
                 }))}
                 onChange={(val) => {
-                  const source =
-                    transferReason === "04"
-                      ? companyEstablishments
-                      : clientEstablishments;
-                  const found = source.find((e) => String(e.id) === val);
+                  setSelectedMillId(val);
+                  if (!val) return;
+                  const found = mills.find((m) => String(m.id) === val);
                   if (found) {
+                    setDestUbigeo(found.ubigeo);
                     setDestAddress(found.address);
-                    setDestUbigeo(resolveUbigeoFromEntity(found));
                   }
                 }}
-                style={{ width: 360 }}
+                w={{ base: "100%", sm: 300 }}
               />
-            )}
+              <Button
+                size="xs"
+                variant="light"
+                color="indigo"
+                leftSection={<MapPin size={13} />}
+                onClick={() => setNewMillModal(true)}
+              >
+                + Nuevo Molino
+              </Button>
+              {(transferReason === "02" || transferReason === "04") &&
+                companyEstablishments.length > 0 && (
+                  <Select
+                    size="xs"
+                    clearable
+                    placeholder="Establecimiento de la empresa..."
+                    data={companyEstablishments.map((est) => ({
+                      value: String(est.id),
+                      label: `${est.description || est.code} - ${est.address} (${resolveUbigeoFromEntity(est)})`,
+                    }))}
+                    onChange={(val) => {
+                      const found = companyEstablishments.find(
+                        (e) => String(e.id) === val,
+                      );
+                      if (found) {
+                        setSelectedMillId(null);
+                        setDestAddress(found.address);
+                        setDestUbigeo(resolveUbigeoFromEntity(found));
+                      }
+                    }}
+                    w={{ base: "100%", sm: 280 }}
+                  />
+                )}
+            </Group>
           </Group>
           <UbigeoSelector
             value={destUbigeo}
@@ -1320,10 +1731,12 @@ export const DespatchCreatePage: React.FC = () => {
           <TextInput
             mt="xs"
             size="xs"
-            label="Punto de Llegada"
+            label="Dirección de Llegada"
             value={destAddress}
-            onChange={(e) => setDestAddress(e.currentTarget.value)}
-            placeholder="Ej. CAR. PANAMERICANA NORTE KM. 558"
+            onChange={(e) =>
+              setDestAddress(e.currentTarget.value.toUpperCase())
+            }
+            placeholder="Seleccione un molino/establecimiento o ingrese la dirección de llegada"
           />
         </Box>
       </Paper>
@@ -1358,14 +1771,18 @@ export const DespatchCreatePage: React.FC = () => {
               searchable
               nothingFoundMessage="No se encontraron empresas"
               data={clients
-                .filter((c) => c.doc_type === "6" || String(c.doc_number || "").length === 11)
+                .filter(
+                  (c) =>
+                    c.doc_type === "6" ||
+                    String(c.doc_number || "").length === 11,
+                )
                 .map((c) => ({
                   value: c.id.toString(),
                   label: `${c.doc_number} - ${c.name}`,
                 }))}
               value={selectedCarrierId}
               onChange={handleSelectCarrier}
-              style={{ width: 340 }}
+              w={{ base: "100%", sm: 340 }}
             />
           )}
         </Group>
@@ -1377,7 +1794,9 @@ export const DespatchCreatePage: React.FC = () => {
                 <TextInput
                   label="RUC Empresa Transportista"
                   value={carrierRuc}
-                  onChange={(e) => setCarrierRuc(e.currentTarget.value)}
+                  onChange={(e) =>
+                    setCarrierRuc(e.currentTarget.value.toUpperCase())
+                  }
                   placeholder="20XXXXXXXXX"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -1405,7 +1824,9 @@ export const DespatchCreatePage: React.FC = () => {
                 <TextInput
                   label="Razón Social del Transportista"
                   value={carrierName}
-                  onChange={(e) => setCarrierName(e.currentTarget.value)}
+                  onChange={(e) =>
+                    setCarrierName(e.currentTarget.value.toUpperCase())
+                  }
                   placeholder="Ej. EMPRESA DE TRANSPORTES ..."
                 />
               </Grid.Col>
@@ -1413,7 +1834,9 @@ export const DespatchCreatePage: React.FC = () => {
                 <TextInput
                   label="N° Registro MTC"
                   value={carrierMtc}
-                  onChange={(e) => setCarrierMtc(e.currentTarget.value)}
+                  onChange={(e) =>
+                    setCarrierMtc(e.currentTarget.value.toUpperCase())
+                  }
                   placeholder="Ej. 1518229CNG"
                 />
               </Grid.Col>
@@ -1439,7 +1862,7 @@ export const DespatchCreatePage: React.FC = () => {
             }))}
             value={selectedDriverId}
             onChange={handleSelectDriver}
-            style={{ width: 300 }}
+            w={{ base: "100%", sm: 300 }}
           />
           <Select
             placeholder="Seleccionar vehículo registrado..."
@@ -1453,7 +1876,7 @@ export const DespatchCreatePage: React.FC = () => {
             }))}
             value={selectedVehicleId}
             onChange={handleSelectVehicle}
-            style={{ width: 240 }}
+            w={{ base: "100%", sm: 240 }}
           />
         </Group>
 
@@ -1492,7 +1915,9 @@ export const DespatchCreatePage: React.FC = () => {
             <TextInput
               label="DNI Conductor"
               value={driverDni}
-              onChange={(e) => setDriverDni(e.currentTarget.value)}
+              onChange={(e) =>
+                setDriverDni(e.currentTarget.value.toUpperCase())
+              }
               placeholder="8 dígitos"
               maxLength={8}
               onKeyDown={(e) => {
@@ -1531,7 +1956,9 @@ export const DespatchCreatePage: React.FC = () => {
             <TextInput
               label="Nombres y Apellidos del Conductor"
               value={driverName}
-              onChange={(e) => setDriverName(e.currentTarget.value)}
+              onChange={(e) =>
+                setDriverName(e.currentTarget.value.toUpperCase())
+              }
               placeholder="Nombre completo del chofer"
             />
           </Grid.Col>
@@ -1552,7 +1979,8 @@ export const DespatchCreatePage: React.FC = () => {
               5. Bienes Transportados y Peso de la Carga
             </Title>
             <Text size="xs" c="dimmed">
-              El bien por defecto es «Mineral en bruto sin procesar». Puede agregar múltiples ítems con código opcional.
+              El bien por defecto es «Mineral en bruto sin procesar». Puede
+              agregar múltiples ítems con código opcional.
             </Text>
           </div>
           <Group align="flex-end">
@@ -1598,94 +2026,102 @@ export const DespatchCreatePage: React.FC = () => {
           </Group>
         </Group>
 
-        <Table verticalSpacing="xs" striped withTableBorder withColumnBorders mb="md">
-          <Table.Thead>
-            <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
-              <Table.Th style={{ width: "18%" }}>Código (Opc)</Table.Th>
-              <Table.Th style={{ width: "47%" }}>Descripción</Table.Th>
-              <Table.Th style={{ width: "15%" }}>Unidad</Table.Th>
-              <Table.Th style={{ width: "15%" }}>Cantidad</Table.Th>
-              <Table.Th style={{ width: "5%" }}></Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {items.map((it, idx) => (
-              <Table.Tr key={idx}>
-                <Table.Td>
-                  <TextInput
-                    size="xs"
-                    placeholder="Cód. / Factura"
-                    value={it.internal_code || ""}
-                    onChange={(e) => {
-                      const updated = [...items];
-                      updated[idx].internal_code = e.currentTarget.value;
-                      setItems(updated);
-                    }}
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <TextInput
-                    size="xs"
-                    value={it.description}
-                    onChange={(e) => {
-                      const updated = [...items];
-                      updated[idx].description = e.currentTarget.value;
-                      setItems(updated);
-                    }}
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <Select
-                    size="xs"
-                    value={it.unit_code}
-                    onChange={(val) => {
-                      const updated = [...items];
-                      updated[idx].unit_code = val || "TNE";
-                      setItems(updated);
-                    }}
-                    data={[
-                      { value: "TNE", label: "TNE (Toneladas)" },
-                      { value: "KGM", label: "KGM (Kilos)" },
-                      { value: "NIU", label: "NIU (Unidades)" },
-                    ]}
-                    allowDeselect={false}
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <NumberInput
-                    size="xs"
-                    min={0.001}
-                    decimalScale={3}
-                    value={it.quantity}
-                    onChange={(val) => {
-                      const updated = [...items];
-                      updated[idx].quantity = Number(val);
-                      setItems(updated);
-                    }}
-                  />
-                </Table.Td>
-                <Table.Td>
-                  <ActionIcon
-                    color="red"
-                    variant="subtle"
-                    size="sm"
-                    onClick={() => handleRemoveItem(idx)}
-                    disabled={items.length === 1}
-                  >
-                    <Trash2 size={14} />
-                  </ActionIcon>
-                </Table.Td>
+        <Table.ScrollContainer minWidth={680}>
+          <Table
+            verticalSpacing="xs"
+            striped
+            withTableBorder
+            withColumnBorders
+            mb="md"
+          >
+            <Table.Thead>
+              <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
+                <Table.Th style={{ width: "18%" }}>Código (Opc)</Table.Th>
+                <Table.Th style={{ width: "47%" }}>Descripción</Table.Th>
+                <Table.Th style={{ width: "15%" }}>Unidad</Table.Th>
+                <Table.Th style={{ width: "15%" }}>Cantidad</Table.Th>
+                <Table.Th style={{ width: "5%" }}></Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+            </Table.Thead>
+            <Table.Tbody>
+              {items.map((it, idx) => (
+                <Table.Tr key={idx}>
+                  <Table.Td>
+                    <TextInput
+                      size="xs"
+                      placeholder="Cód. / Factura"
+                      value={it.internal_code || ""}
+                      onChange={(e) => {
+                        const updated = [...items];
+                        updated[idx].internal_code = e.currentTarget.value;
+                        setItems(updated);
+                      }}
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <TextInput
+                      size="xs"
+                      value={it.description}
+                      onChange={(e) => {
+                        const updated = [...items];
+                        updated[idx].description = e.currentTarget.value;
+                        setItems(updated);
+                      }}
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <Select
+                      size="xs"
+                      value={it.unit_code}
+                      onChange={(val) => {
+                        const updated = [...items];
+                        updated[idx].unit_code = val || "TNE";
+                        setItems(updated);
+                      }}
+                      data={[
+                        { value: "TNE", label: "TNE (Toneladas)" },
+                        { value: "KGM", label: "KGM (Kilos)" },
+                        { value: "NIU", label: "NIU (Unidades)" },
+                      ]}
+                      allowDeselect={false}
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <NumberInput
+                      size="xs"
+                      min={0.001}
+                      decimalScale={3}
+                      value={it.quantity}
+                      onChange={(val) => {
+                        const updated = [...items];
+                        updated[idx].quantity = Number(val);
+                        setItems(updated);
+                      }}
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <ActionIcon
+                      color="red"
+                      variant="subtle"
+                      size="sm"
+                      onClick={() => handleRemoveItem(idx)}
+                      disabled={items.length === 1}
+                    >
+                      <Trash2 size={14} />
+                    </ActionIcon>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
 
         <Textarea
           label="Observaciones de la Guía de Remisión"
           placeholder="Observaciones adicionales del traslado (Si el peso es referencial, se consigna 'EL PESO ES REFERENCIAL')"
           rows={2}
           value={observations}
-          onChange={(e) => setObservations(e.currentTarget.value)}
+          onChange={(e) => setObservations(e.currentTarget.value.toUpperCase())}
         />
       </Paper>
 
@@ -1704,6 +2140,141 @@ export const DespatchCreatePage: React.FC = () => {
             : "Emitir Guía de Remisión Electrónica (GRE)"}
         </Button>
       </Group>
+
+      {/* Modal: Catálogo de Establecimientos de la Empresa */}
+      {activeCompany && (
+        <EstablishmentsModal
+          opened={establishmentsModalOpened}
+          onClose={() => {
+            setEstablishmentsModalOpened(false);
+            loadCompanyEstablishments(activeCompany.id);
+          }}
+          entityType="company"
+          entityId={activeCompany.id}
+          entityName={activeCompany.business_name}
+        />
+      )}
+
+      {/* Modal: Nuevo Destinatario (Catálogo independiente de clientes) */}
+      <Modal
+        opened={newRecipientModal}
+        onClose={() => setNewRecipientModal(false)}
+        title="Registrar Nuevo Destinatario"
+        size="lg"
+        centered
+      >
+        <Grid>
+          <Grid.Col span={{ base: 12, sm: 4 }}>
+            <TextInput
+              label="RUC / DNI"
+              placeholder="20XXXXXXXXX"
+              value={nrRuc}
+              onChange={(e) => setNrRuc(e.currentTarget.value.toUpperCase())}
+              required
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 8 }}>
+            <TextInput
+              label="Razón Social / Nombre"
+              placeholder="Nombre completo o razón social"
+              value={nrName}
+              onChange={(e) => setNrName(e.currentTarget.value.toUpperCase())}
+              required
+            />
+          </Grid.Col>
+          <Grid.Col span={12}>
+            <UbigeoSelector
+              value={nrUbigeo}
+              onChange={(code, details) => {
+                setNrUbigeo(code);
+                setNrUbigeoDetails(details || null);
+              }}
+              size="xs"
+            />
+          </Grid.Col>
+          <Grid.Col span={12}>
+            <TextInput
+              label="Domicilio Fiscal / Dirección"
+              placeholder="Dirección fiscal del destinatario"
+              value={nrAddress}
+              onChange={(e) =>
+                setNrAddress(e.currentTarget.value.toUpperCase())
+              }
+            />
+          </Grid.Col>
+        </Grid>
+        <Group justify="flex-end" mt="md">
+          <Button variant="default" onClick={() => setNewRecipientModal(false)}>
+            Cancelar
+          </Button>
+          <Button
+            color="teal"
+            loading={nrSaving}
+            onClick={handleSaveNewRecipient}
+          >
+            Guardar Destinatario
+          </Button>
+        </Group>
+      </Modal>
+
+      {/* Modal: Nuevo Molino (Catálogo de Molinos) */}
+      <Modal
+        opened={newMillModal}
+        onClose={() => setNewMillModal(false)}
+        title="Registrar Nuevo Molino"
+        size="lg"
+        centered
+      >
+        <Grid>
+          <Grid.Col span={{ base: 12, sm: 4 }}>
+            <TextInput
+              label="RUC del Molino"
+              placeholder="20XXXXXXXXX"
+              value={nmRuc}
+              onChange={(e) => setNmRuc(e.currentTarget.value.toUpperCase())}
+              required
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 8 }}>
+            <TextInput
+              label="Razón Social del Molino"
+              placeholder="Nombre o razón social del molino"
+              value={nmName}
+              onChange={(e) => setNmName(e.currentTarget.value.toUpperCase())}
+              required
+            />
+          </Grid.Col>
+          <Grid.Col span={12}>
+            <UbigeoSelector
+              value={nmUbigeo}
+              onChange={(code, details) => {
+                setNmUbigeo(code);
+                setNmUbigeoDetails(details || null);
+              }}
+              size="xs"
+            />
+          </Grid.Col>
+          <Grid.Col span={12}>
+            <TextInput
+              label="Dirección del Molino"
+              placeholder="Dirección exacta de llegada"
+              value={nmAddress}
+              onChange={(e) =>
+                setNmAddress(e.currentTarget.value.toUpperCase())
+              }
+              required
+            />
+          </Grid.Col>
+        </Grid>
+        <Group justify="flex-end" mt="md">
+          <Button variant="default" onClick={() => setNewMillModal(false)}>
+            Cancelar
+          </Button>
+          <Button color="indigo" loading={nmSaving} onClick={handleSaveNewMill}>
+            Guardar Molino
+          </Button>
+        </Group>
+      </Modal>
     </Box>
   );
 };

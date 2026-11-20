@@ -27,7 +27,6 @@ import {
   CheckSquare,
   Ban,
   FileSpreadsheet,
-  Download,
   FileDiff,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
@@ -51,58 +50,58 @@ export const DocumentsListPage: React.FC = () => {
   // Modal de Eliminación Lógica
   const [docToDelete, setDocToDelete] = useState<any | null>(null);
   const [isDeletingDoc, setIsDeletingDoc] = useState(false);
-  const [isDownloadingExcel, setIsDownloadingExcel] = useState(false);
+  // const [isDownloadingExcel, setIsDownloadingExcel] = useState(false);
 
-  const handleDownloadExcel = async () => {
-    if (!activeCompany) return;
-    setIsDownloadingExcel(true);
-    try {
-      const q = new URLSearchParams({
-        company_id: activeCompany.id.toString(),
-        include_test: isTestMode ? "true" : "false",
-      });
-      if (typeCode) q.set("type_code", typeCode);
-      if (status) q.set("status", status);
-      if (startDate) q.set("start_date", startDate);
-      if (endDate) q.set("end_date", endDate);
+  // const handleDownloadExcel = async () => {
+  //   if (!activeCompany) return;
+  //   setIsDownloadingExcel(true);
+  //   try {
+  //     const q = new URLSearchParams({
+  //       company_id: activeCompany.id.toString(),
+  //       include_test: isTestMode ? "true" : "false",
+  //     });
+  //     if (typeCode) q.set("type_code", typeCode);
+  //     if (status) q.set("status", status);
+  //     if (startDate) q.set("start_date", startDate);
+  //     if (endDate) q.set("end_date", endDate);
 
-      const token = localStorage.getItem("hania_token");
-      const baseUrl =
-        import.meta.env.VITE_API_URL || "http://localhost:8000/api";
-      const res = await fetch(
-        `${baseUrl}/reports/sales-excel?${q.toString()}`,
-        {
-          headers: { Authorization: token ? `Bearer ${token}` : "" },
-        },
-      );
-      if (!res.ok) throw new Error("Fallo al generar el reporte en Excel");
+  //     const token = localStorage.getItem("hania_token");
+  //     const baseUrl =
+  //       import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+  //     const res = await fetch(
+  //       `${baseUrl}/reports/sales-excel?${q.toString()}`,
+  //       {
+  //         headers: { Authorization: token ? `Bearer ${token}` : "" },
+  //       },
+  //     );
+  //     if (!res.ok) throw new Error("Fallo al generar el reporte en Excel");
 
-      const blob = await res.blob();
-      const blobUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = `Registro_Ventas_${activeCompany.ruc}_${new Date().toISOString().split("T")[0]}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(blobUrl);
+  //     const blob = await res.blob();
+  //     const blobUrl = window.URL.createObjectURL(blob);
+  //     const a = document.createElement("a");
+  //     a.href = blobUrl;
+  //     a.download = `Registro_Ventas_${activeCompany.ruc}_${new Date().toISOString().split("T")[0]}.xlsx`;
+  //     document.body.appendChild(a);
+  //     a.click();
+  //     document.body.removeChild(a);
+  //     window.URL.revokeObjectURL(blobUrl);
 
-      notifications.show({
-        title: "Excel Descargado",
-        message:
-          "El Registro de Ventas ha sido descargado en formato oficial .xlsx",
-        color: "teal",
-      });
-    } catch (err: any) {
-      notifications.show({
-        title: "Error",
-        message: err.message || "No se pudo descargar el archivo Excel",
-        color: "red",
-      });
-    } finally {
-      setIsDownloadingExcel(false);
-    }
-  };
+  //     notifications.show({
+  //       title: "Excel Descargado",
+  //       message:
+  //         "El Registro de Ventas ha sido descargado en formato oficial .xlsx",
+  //       color: "teal",
+  //     });
+  //   } catch (err: any) {
+  //     notifications.show({
+  //       title: "Error",
+  //       message: err.message || "No se pudo descargar el archivo Excel",
+  //       color: "red",
+  //     });
+  //   } finally {
+  //     setIsDownloadingExcel(false);
+  //   }
+  // };
 
   const loadDocs = async () => {
     if (!activeCompany) return;
@@ -242,12 +241,12 @@ export const DocumentsListPage: React.FC = () => {
       <Group justify="space-between" mb="lg">
         <div>
           <Title order={2} style={{ color: "#0F172A", fontWeight: 700 }}>
-            Historial de Comprobantes
+            Facturas / Boletas
           </Title>
         </div>
 
         <Group>
-          <Button
+          {/* <Button
             leftSection={<Download size={16} />}
             color="teal"
             style={{ backgroundColor: "#059669" }}
@@ -255,7 +254,7 @@ export const DocumentsListPage: React.FC = () => {
             loading={isDownloadingExcel}
           >
             Exportar Excel
-          </Button>
+          </Button> */}
 
           <Button
             component={Link}
@@ -278,14 +277,14 @@ export const DocumentsListPage: React.FC = () => {
         style={{ backgroundColor: "#FFFFFF" }}
       >
         <form onSubmit={handleSearchSubmit}>
-          <Group justify="space-between">
-            <Group style={{ flex: 1 }}>
+          <Group justify="space-between" wrap="wrap" gap="xs">
+            <Group style={{ flex: 1 }} wrap="wrap" gap="xs">
               <TextInput
                 placeholder="Buscar por cliente, RUC o número de comprobante..."
                 value={search}
-                onChange={(e) => setSearch(e.currentTarget.value)}
+                onChange={(e) => setSearch(e.currentTarget.value.toUpperCase())}
                 leftSection={<Search size={14} />}
-                style={{ width: 340 }}
+                w={{ base: "100%", sm: 260, md: 320 }}
               />
               <Select
                 placeholder="Tipo de documento"
@@ -298,7 +297,7 @@ export const DocumentsListPage: React.FC = () => {
                   { value: "07", label: "Notas de Crédito (07)" },
                   { value: "08", label: "Notas de Débito (08)" },
                 ]}
-                style={{ width: 180 }}
+                w={{ base: "100%", sm: 170 }}
               />
               <Select
                 placeholder="Estado SUNAT"
@@ -313,7 +312,7 @@ export const DocumentsListPage: React.FC = () => {
                   { value: "error", label: "Error de comunicación" },
                   { value: "voided", label: "Anulados / Baja" },
                 ]}
-                style={{ width: 200 }}
+                w={{ base: "100%", sm: 190 }}
               />
               <Button type="submit" variant="default">
                 Filtrar
@@ -343,199 +342,201 @@ export const DocumentsListPage: React.FC = () => {
             </Box>
           </Center>
         ) : (
-          <Table verticalSpacing="sm" striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
-                <Table.Th>Comprobante</Table.Th>
-                <Table.Th>Fecha Emisión</Table.Th>
-                <Table.Th>Cliente / Destinatario</Table.Th>
-                <Table.Th>Importe Total</Table.Th>
-                <Table.Th>Estado SUNAT</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>
-                  Descargas & Acciones
-                </Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {documents.map((doc) => {
-                const badgeInfo = getStatusBadgeInfo(doc.status);
-                return (
-                  <Table.Tr key={doc.id}>
-                    <Table.Td>
-                      <Group gap={6}>
-                        <Badge
-                          size="xs"
-                          variant="light"
-                          color={
-                            doc.type_code === "01"
-                              ? "blue"
-                              : doc.type_code === "03"
-                                ? "green"
-                                : "orange"
-                          }
-                        >
-                          {typeLabels[doc.type_code] || doc.type_code}
+          <Table.ScrollContainer minWidth={820}>
+            <Table verticalSpacing="sm" striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
+                  <Table.Th>Comprobante</Table.Th>
+                  <Table.Th>Fecha Emisión</Table.Th>
+                  <Table.Th>Cliente / Destinatario</Table.Th>
+                  <Table.Th>Importe Total</Table.Th>
+                  <Table.Th>Estado SUNAT</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>
+                    Descargas & Acciones
+                  </Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {documents.map((doc) => {
+                  const badgeInfo = getStatusBadgeInfo(doc.status);
+                  return (
+                    <Table.Tr key={doc.id}>
+                      <Table.Td>
+                        <Group gap={6}>
+                          <Badge
+                            size="xs"
+                            variant="light"
+                            color={
+                              doc.type_code === "01"
+                                ? "blue"
+                                : doc.type_code === "03"
+                                  ? "green"
+                                  : "orange"
+                            }
+                          >
+                            {typeLabels[doc.type_code] || doc.type_code}
+                          </Badge>
+                          <Text
+                            size="sm"
+                            fw={700}
+                            style={{ fontFamily: "monospace" }}
+                          >
+                            {doc.document_number}
+                          </Text>
+                        </Group>
+                        <Group gap={4} mt={2}>
+                          {doc.is_test_mode && (
+                            <Badge size="xs" color="yellow" variant="filled">
+                              Modo Prueba
+                            </Badge>
+                          )}
+                          {doc.is_advance && (
+                            <Badge size="xs" color="teal" variant="light">
+                              Anticipo • Saldo:{" "}
+                              {doc.currency === "PEN" ? "S/" : "$"}{" "}
+                              {Number(doc.advance_balance ?? 0).toFixed(2)}
+                            </Badge>
+                          )}
+                          {doc.has_deductions && (
+                            <Badge size="xs" color="indigo" variant="light">
+                              Deduce Anticipo
+                            </Badge>
+                          )}
+                        </Group>
+                      </Table.Td>
+
+                      <Table.Td>
+                        <Text size="xs">{doc.issue_date}</Text>
+                        <Text size="10px" c="dimmed">
+                          {doc.payment_method === "credito"
+                            ? "Al Crédito"
+                            : "Contado"}
+                        </Text>
+                      </Table.Td>
+
+                      <Table.Td>
+                        <Text size="xs" fw={600} lineClamp={1}>
+                          {doc.client_name}
+                        </Text>
+                        <Text size="11px" c="dimmed">
+                          RUC/DNI: {doc.client_doc_number}
+                        </Text>
+                      </Table.Td>
+
+                      <Table.Td>
+                        <Text size="sm" fw={700}>
+                          {doc.currency === "PEN" ? "S/" : "$"}{" "}
+                          {Number(doc.total).toLocaleString("es-PE", {
+                            minimumFractionDigits: 2,
+                          })}
+                        </Text>
+                        {doc.detraction && (
+                          <Text size="10px" c="orange.8">
+                            Detracción: {doc.currency === "PEN" ? "S/" : "$"}{" "}
+                            {Number(doc.detraction.amount || 0).toFixed(2)}
+                          </Text>
+                        )}
+                      </Table.Td>
+
+                      <Table.Td>
+                        <Badge size="sm" color={badgeInfo.color}>
+                          {badgeInfo.label}
                         </Badge>
-                        <Text
-                          size="sm"
-                          fw={700}
-                          style={{ fontFamily: "monospace" }}
-                        >
-                          {doc.document_number}
-                        </Text>
-                      </Group>
-                      <Group gap={4} mt={2}>
-                        {doc.is_test_mode && (
-                          <Badge size="xs" color="yellow" variant="filled">
-                            Modo Prueba
-                          </Badge>
-                        )}
-                        {doc.is_advance && (
-                          <Badge size="xs" color="teal" variant="light">
-                            Anticipo • Saldo:{" "}
-                            {doc.currency === "PEN" ? "S/" : "$"}{" "}
-                            {Number(doc.advance_balance ?? 0).toFixed(2)}
-                          </Badge>
-                        )}
-                        {doc.has_deductions && (
-                          <Badge size="xs" color="indigo" variant="light">
-                            Deduce Anticipo
-                          </Badge>
-                        )}
-                      </Group>
-                    </Table.Td>
-
-                    <Table.Td>
-                      <Text size="xs">{doc.issue_date}</Text>
-                      <Text size="10px" c="dimmed">
-                        {doc.payment_method === "credito"
-                          ? "Al Crédito"
-                          : "Contado"}
-                      </Text>
-                    </Table.Td>
-
-                    <Table.Td>
-                      <Text size="xs" fw={600} lineClamp={1}>
-                        {doc.client_name}
-                      </Text>
-                      <Text size="11px" c="dimmed">
-                        RUC/DNI: {doc.client_doc_number}
-                      </Text>
-                    </Table.Td>
-
-                    <Table.Td>
-                      <Text size="sm" fw={700}>
-                        {doc.currency === "PEN" ? "S/" : "$"}{" "}
-                        {Number(doc.total).toLocaleString("es-PE", {
-                          minimumFractionDigits: 2,
-                        })}
-                      </Text>
-                      {doc.detraction && (
-                        <Text size="10px" c="orange.8">
-                          Detracción: {doc.currency === "PEN" ? "S/" : "$"}{" "}
-                          {Number(doc.detraction.amount || 0).toFixed(2)}
-                        </Text>
-                      )}
-                    </Table.Td>
-
-                    <Table.Td>
-                      <Badge size="sm" color={badgeInfo.color}>
-                        {badgeInfo.label}
-                      </Badge>
-                      {/* {doc.sunat_description && (
+                        {/* {doc.sunat_description && (
                         <Text size="10px" c="dimmed" lineClamp={1} mt={2}>
                           {doc.sunat_description}
                         </Text>
                       )} */}
-                    </Table.Td>
+                      </Table.Td>
 
-                    <Table.Td style={{ textAlign: "right" }}>
-                      <Group gap="xs" justify="flex-end">
-                        {doc.pdf_url && (
-                          <Tooltip label="Ver / Imprimir PDF">
-                            <ActionIcon
-                              component="a"
-                              href={doc.pdf_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              variant="light"
-                              color="blue"
-                              size="sm"
-                            >
-                              <FileText size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                        )}
-
-                        {doc.xml_url && doc.status !== "failed" && (
-                          <Tooltip label="Descargar XML">
-                            <ActionIcon
-                              component="a"
-                              href={doc.xml_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              variant="light"
-                              color="teal"
-                              size="sm"
-                            >
-                              <FileCode size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                        )}
-
-                        {doc.cdr_url && doc.status === "accepted" && (
-                          <Tooltip label="Descargar CDR">
-                            <ActionIcon
-                              component="a"
-                              href={doc.cdr_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              variant="light"
-                              color="grape"
-                              size="sm"
-                            >
-                              <CheckSquare size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                        )}
-
-                        {doc.status !== "voided" && (
-                          <Tooltip label="Dar de Baja">
-                            <ActionIcon
-                              variant="light"
-                              color="red"
-                              size="sm"
-                              onClick={() => {
-                                setVoidDoc(doc);
-                                setVoidReason("");
-                              }}
-                            >
-                              <Ban size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                        )}
-
-                        {(doc.type_code === "01" || doc.type_code === "03") &&
-                          doc.status !== "voided" && (
-                            <Tooltip label="Emitir Nota de Crédito / Débito">
+                      <Table.Td style={{ textAlign: "right" }}>
+                        <Group gap="xs" justify="flex-end">
+                          {doc.pdf_url && (
+                            <Tooltip label="Ver / Imprimir PDF">
                               <ActionIcon
-                                component={Link}
-                                to={`/notas-credito-debito?docId=${doc.id}&affectedType=${doc.type_code}&affectedSeries=${doc.series}&affectedCorr=${doc.correlative}&clientDoc=${doc.client_doc_number}&clientName=${encodeURIComponent(doc.client_name)}&amount=${doc.total_taxable}&currency=${doc.currency}`}
+                                component="a"
+                                href={doc.pdf_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 variant="light"
-                                color="orange"
+                                color="blue"
                                 size="sm"
                               >
-                                <FileDiff size={14} />
+                                <FileText size={14} />
                               </ActionIcon>
                             </Tooltip>
                           )}
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
+
+                          {doc.xml_url && doc.status !== "failed" && (
+                            <Tooltip label="Descargar XML">
+                              <ActionIcon
+                                component="a"
+                                href={doc.xml_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                variant="light"
+                                color="teal"
+                                size="sm"
+                              >
+                                <FileCode size={14} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
+
+                          {doc.cdr_url && doc.status === "accepted" && (
+                            <Tooltip label="Descargar CDR">
+                              <ActionIcon
+                                component="a"
+                                href={doc.cdr_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                variant="light"
+                                color="grape"
+                                size="sm"
+                              >
+                                <CheckSquare size={14} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
+
+                          {doc.status !== "voided" && (
+                            <Tooltip label="Dar de Baja">
+                              <ActionIcon
+                                variant="light"
+                                color="red"
+                                size="sm"
+                                onClick={() => {
+                                  setVoidDoc(doc);
+                                  setVoidReason("");
+                                }}
+                              >
+                                <Ban size={14} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
+
+                          {(doc.type_code === "01" || doc.type_code === "03") &&
+                            doc.status !== "voided" && (
+                              <Tooltip label="Emitir Nota de Crédito / Débito">
+                                <ActionIcon
+                                  component={Link}
+                                  to={`/notas-credito-debito?docId=${doc.id}&affectedType=${doc.type_code}&affectedSeries=${doc.series}&affectedCorr=${doc.correlative}&clientDoc=${doc.client_doc_number}&clientName=${encodeURIComponent(doc.client_name)}&amount=${doc.total_taxable}&currency=${doc.currency}`}
+                                  variant="light"
+                                  color="orange"
+                                  size="sm"
+                                >
+                                  <FileDiff size={14} />
+                                </ActionIcon>
+                              </Tooltip>
+                            )}
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Paper>
 
@@ -561,7 +562,7 @@ export const DocumentsListPage: React.FC = () => {
             required
             minRows={3}
             value={voidReason}
-            onChange={(e) => setVoidReason(e.currentTarget.value)}
+            onChange={(e) => setVoidReason(e.currentTarget.value.toUpperCase())}
             mb="md"
           />
 

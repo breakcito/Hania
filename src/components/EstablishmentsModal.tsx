@@ -16,9 +16,13 @@ import {
   Grid,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { MapPin, Plus, Trash2 } from "lucide-react";
+import { Edit, MapPin, Plus, Save, Trash2, X } from "lucide-react";
 import { apiRequest } from "../api/client";
-import { UbigeoSelector, type UbigeoDetails, resolveUbigeoCode } from "./UbigeoSelector";
+import {
+  UbigeoSelector,
+  type UbigeoDetails,
+  resolveUbigeoCode,
+} from "./UbigeoSelector";
 
 interface EstablishmentsModalProps {
   opened: boolean;
@@ -38,6 +42,7 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
   const [establishments, setEstablishments] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const [code, setCode] = useState<string>("0000");
   const [description, setDescription] = useState<string>("Sede Principal");
@@ -48,6 +53,20 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
   const [district, setDistrict] = useState<string>("LIMA");
   const [isPrimary, setIsPrimary] = useState<boolean>(true);
 
+  const resetForm = (listLength = establishments.length) => {
+    setEditingId(null);
+    setCode(listLength === 0 ? "0000" : String(listLength).padStart(4, "0"));
+    setDescription(
+      listLength === 0 ? "Sede Principal" : "Planta / Local Anexo",
+    );
+    setAddress("");
+    setUbigeo("150101");
+    setDepartment("LIMA");
+    setProvince("LIMA");
+    setDistrict("LIMA");
+    setIsPrimary(listLength === 0);
+  };
+
   const loadEstablishments = async () => {
     if (!entityId) return;
     setLoading(true);
@@ -57,8 +76,12 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
       );
       const list = Array.isArray(data) ? data : [];
       setEstablishments(list);
-      setIsPrimary(list.length === 0);
-      setCode(list.length === 0 ? "0000" : String(list.length).padStart(4, "0"));
+      if (editingId === null) {
+        setIsPrimary(list.length === 0);
+        setCode(
+          list.length === 0 ? "0000" : String(list.length).padStart(4, "0"),
+        );
+      }
     } catch (err) {
       console.error("Error loading establishments:", err);
     } finally {
@@ -68,9 +91,22 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
 
   useEffect(() => {
     if (opened && entityId) {
+      setEditingId(null);
       loadEstablishments();
     }
   }, [opened, entityId, entityType]);
+
+  const handleStartEdit = (est: any) => {
+    setEditingId(est.id);
+    setCode(est.code || "0000");
+    setDescription(est.description || "");
+    setAddress(est.address || "");
+    setUbigeo(est.ubigeo || "150101");
+    setDepartment(est.department || "");
+    setProvince(est.province || "");
+    setDistrict(est.district || "");
+    setIsPrimary(Boolean(est.is_primary));
+  };
 
   const handleUbigeoChange = (newCode: string, details?: UbigeoDetails) => {
     setUbigeo(newCode);
@@ -88,11 +124,12 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
     }
   };
 
-  const handleCreate = async () => {
-    if (!address.trim() || !ubigeo.trim()) {
+  const handleSave = async () => {
+    if (!address.trim() || ubigeo.trim().length !== 6) {
       notifications.show({
         title: "Datos incompletos",
-        message: "Ingrese la dirección y seleccione el Ubigeo del establecimiento",
+        message:
+          "Ingrese la dirección y seleccione un Ubigeo válido de 6 dígitos",
         color: "orange",
       });
       return;
@@ -100,28 +137,45 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
 
     setSaving(true);
     try {
-      await apiRequest("/establishments", {
-        method: "POST",
-        body: JSON.stringify({
-          entity_type: entityType,
-          entity_id: entityId,
-          code: code.trim() || "0000",
-          description: description.trim() || "Establecimiento",
-          address: address.trim(),
-          ubigeo: ubigeo.trim(),
-          department,
-          province,
-          district,
-          is_primary: isPrimary,
-        }),
-      });
-      notifications.show({
-        title: "Establecimiento registrado",
-        message: "Se guardó correctamente para reutilizarlo en comprobantes y guías",
-        color: "teal",
-      });
-      setAddress("");
-      setDescription("Planta / Local Anexo");
+      const body = {
+        entity_type: entityType,
+        entity_id: entityId,
+        code: code.trim() || "0000",
+        description: description.trim() || "Establecimiento",
+        address: address.trim(),
+        ubigeo: ubigeo.trim(),
+        department,
+        province,
+        district,
+        is_primary: isPrimary,
+      };
+
+      if (editingId !== null) {
+        await apiRequest(`/establishments/${editingId}`, {
+          method: "PUT",
+          body: JSON.stringify(body),
+        });
+        notifications.show({
+          title: "Establecimiento actualizado",
+          message: "Los cambios del establecimiento se guardaron correctamente",
+          color: "teal",
+        });
+      } else {
+        await apiRequest("/establishments", {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+        notifications.show({
+          title: "Establecimiento registrado",
+          message:
+            "Se guardó correctamente para reutilizarlo en comprobantes y guías",
+          color: "teal",
+        });
+      }
+
+      resetForm(
+        editingId !== null ? establishments.length : establishments.length + 1,
+      );
       loadEstablishments();
     } catch (err: any) {
       notifications.show({
@@ -137,6 +191,9 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
   const handleDelete = async (id: number) => {
     try {
       await apiRequest(`/establishments/${id}`, { method: "DELETE" });
+      if (editingId === id) {
+        resetForm();
+      }
       notifications.show({
         title: "Establecimiento eliminado",
         message: "Se desactivó el establecimiento",
@@ -173,18 +230,40 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
           p="sm"
           radius="md"
           mb="md"
-          style={{ backgroundColor: "#F8FAFC" }}
+          style={{
+            backgroundColor: editingId !== null ? "#EFF6FF" : "#F8FAFC",
+            borderColor: editingId !== null ? "#93C5FD" : undefined,
+          }}
         >
-          <Text size="xs" fw={700} mb="xs" c="dark.8">
-            Registrar Nuevo Establecimiento (Domicilio Fiscal, Planta, Almacén, Mina, etc.)
-          </Text>
+          <Group justify="space-between" mb="xs">
+            <Text
+              size="xs"
+              fw={700}
+              c={editingId !== null ? "blue.9" : "dark.8"}
+            >
+              {editingId !== null
+                ? "Editando Establecimiento Seleccionado"
+                : "Registrar Nuevo Establecimiento (Domicilio Fiscal, Planta, Almacén, Mina, etc.)"}
+            </Text>
+            {editingId !== null && (
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                color="gray"
+                leftSection={<X size={12} />}
+                onClick={() => resetForm()}
+              >
+                Cancelar edición
+              </Button>
+            )}
+          </Group>
           <Grid mb="xs">
             <Grid.Col span={{ base: 6, sm: 2.5 }}>
               <TextInput
                 label="Cód. SUNAT"
                 size="xs"
                 value={code}
-                onChange={(e) => setCode(e.currentTarget.value)}
+                onChange={(e) => setCode(e.currentTarget.value.toUpperCase())}
                 placeholder="0000"
               />
             </Grid.Col>
@@ -193,7 +272,9 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
                 label="Nombre / Referencia"
                 size="xs"
                 value={description}
-                onChange={(e) => setDescription(e.currentTarget.value)}
+                onChange={(e) =>
+                  setDescription(e.currentTarget.value.toUpperCase())
+                }
                 placeholder="Ej. Planta Chimbote / Almacén 1"
               />
             </Grid.Col>
@@ -202,7 +283,9 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
                 label="Dirección Completa"
                 size="xs"
                 value={address}
-                onChange={(e) => setAddress(e.currentTarget.value)}
+                onChange={(e) =>
+                  setAddress(e.currentTarget.value.toUpperCase())
+                }
                 placeholder="Av. / Carretera / Km / Sector"
                 required
               />
@@ -215,7 +298,7 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
             size="xs"
           />
 
-          <Group justify="space-between" mt="sm">
+          <Group justify="space-between" mt="sm" wrap="wrap" gap="xs">
             <Switch
               size="xs"
               label="Establecer como Sede Principal por defecto"
@@ -225,13 +308,19 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
             />
             <Button
               size="xs"
-              color="amber"
-              leftSection={<Plus size={14} />}
+              color={editingId !== null ? "blue" : "amber"}
+              leftSection={
+                editingId !== null ? <Save size={14} /> : <Plus size={14} />
+              }
               loading={saving}
-              onClick={handleCreate}
-              style={{ backgroundColor: "#D97706" }}
+              onClick={handleSave}
+              style={{
+                backgroundColor: editingId !== null ? "#2563EB" : "#D97706",
+              }}
             >
-              Guardar Establecimiento
+              {editingId !== null
+                ? "Actualizar Establecimiento"
+                : "Guardar Establecimiento"}
             </Button>
           </Group>
         </Paper>
@@ -245,68 +334,88 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
             Aún no hay establecimientos registrados para {entityName}.
           </Text>
         ) : (
-          <Table verticalSpacing="xs" striped withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Código</Table.Th>
-                <Table.Th>Referencia</Table.Th>
-                <Table.Th>Dirección</Table.Th>
-                <Table.Th>Ubigeo</Table.Th>
-                <Table.Th>Tipo</Table.Th>
-                <Table.Th></Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {establishments.map((est) => (
-                <Table.Tr key={est.id}>
-                  <Table.Td>
-                    <Badge size="xs" variant="outline" color="dark">
-                      {est.code || "0000"}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="xs" fw={600}>
-                      {est.description}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="xs">{est.address}</Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="xs" fw={600}>
-                      {est.ubigeo}
-                    </Text>
-                    <Text size="10px" c="dimmed">
-                      {[est.department, est.province, est.district]
-                        .filter(Boolean)
-                        .join(" - ")}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    {est.is_primary ? (
-                      <Badge size="xs" color="teal">
-                        Principal
-                      </Badge>
-                    ) : (
-                      <Badge size="xs" color="gray" variant="light">
-                        Anexo
-                      </Badge>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    <ActionIcon
-                      color="red"
-                      variant="subtle"
-                      size="sm"
-                      onClick={() => handleDelete(est.id)}
-                    >
-                      <Trash2 size={14} />
-                    </ActionIcon>
-                  </Table.Td>
+          <Table.ScrollContainer minWidth={560}>
+            <Table verticalSpacing="xs" striped withTableBorder>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Código</Table.Th>
+                  <Table.Th>Referencia</Table.Th>
+                  <Table.Th>Dirección</Table.Th>
+                  <Table.Th>Ubigeo</Table.Th>
+                  <Table.Th>Tipo</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>Acciones</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody>
+                {establishments.map((est) => (
+                  <Table.Tr
+                    key={est.id}
+                    style={{
+                      backgroundColor:
+                        editingId === est.id ? "#EFF6FF" : undefined,
+                    }}
+                  >
+                    <Table.Td>
+                      <Badge size="xs" variant="outline" color="dark">
+                        {est.code || "0000"}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="xs" fw={600}>
+                        {est.description}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="xs">{est.address}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="xs" fw={600}>
+                        {est.ubigeo}
+                      </Text>
+                      <Text size="10px" c="dimmed">
+                        {[est.department, est.province, est.district]
+                          .filter(Boolean)
+                          .join(" - ")}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      {est.is_primary ? (
+                        <Badge size="xs" color="teal">
+                          Principal
+                        </Badge>
+                      ) : (
+                        <Badge size="xs" color="gray" variant="light">
+                          Anexo
+                        </Badge>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap={4} justify="flex-end" wrap="nowrap">
+                        <ActionIcon
+                          color="blue"
+                          variant="subtle"
+                          size="sm"
+                          title="Editar establecimiento"
+                          onClick={() => handleStartEdit(est)}
+                        >
+                          <Edit size={14} />
+                        </ActionIcon>
+                        <ActionIcon
+                          color="red"
+                          variant="subtle"
+                          size="sm"
+                          title="Eliminar establecimiento"
+                          onClick={() => handleDelete(est.id)}
+                        >
+                          <Trash2 size={14} />
+                        </ActionIcon>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Box>
     </Modal>

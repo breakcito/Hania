@@ -165,7 +165,8 @@ export const VehiclesPage: React.FC = () => {
             Flota Vehicular y Transporte
           </Title>
           <Text size="sm" c="dimmed">
-            Flota vehicular corporativa compartida entre todas las empresas para Guías de Remisión Electrónica
+            Flota vehicular corporativa compartida entre todas las empresas para
+            Guías de Remisión Electrónica
           </Text>
         </div>
         <Button
@@ -180,7 +181,12 @@ export const VehiclesPage: React.FC = () => {
 
       {/* Resumen */}
       <SimpleGrid cols={{ base: 1, sm: 3 }} mb="xl">
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               VEHÍCULOS ACTIVOS
@@ -195,7 +201,12 @@ export const VehiclesPage: React.FC = () => {
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               CON AUTORIZACIÓN MTC
@@ -210,7 +221,12 @@ export const VehiclesPage: React.FC = () => {
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               CON SEMIRREMOLQUE / CARRETA
@@ -227,17 +243,28 @@ export const VehiclesPage: React.FC = () => {
       </SimpleGrid>
 
       {/* Búsqueda */}
-      <Paper withBorder p="md" radius="md" mb="lg" style={{ backgroundColor: "#FFFFFF" }}>
+      <Paper
+        withBorder
+        p="md"
+        radius="md"
+        mb="lg"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
         <TextInput
           placeholder="Buscar vehículo por placa o marca..."
           leftSection={<Search size={16} />}
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.currentTarget.value)}
+          onChange={(e) => setSearchQuery(e.currentTarget.value.toUpperCase())}
         />
       </Paper>
 
       {/* Tabla */}
-      <Paper withBorder radius="md" p="md" style={{ backgroundColor: "#FFFFFF" }}>
+      <Paper
+        withBorder
+        radius="md"
+        p="md"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
         {loading ? (
           <Center p="xl">
             <Loader color="indigo" />
@@ -247,77 +274,89 @@ export const VehiclesPage: React.FC = () => {
             <Text c="dimmed">No se encontraron vehículos registrados</Text>
           </Center>
         ) : (
-          <Table verticalSpacing="sm" striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>PLACA PRINCIPAL</Table.Th>
-                <Table.Th>PLACA SECUNDARIA (CARRETA)</Table.Th>
-                <Table.Th>MARCA / MODELO</Table.Th>
-                <Table.Th>HABILITACIÓN MTC</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {filteredVehicles.map((veh) => (
-                <Table.Tr key={veh.id}>
-                  <Table.Td>
-                    <Badge color="blue" size="md" variant="filled" style={{ fontFamily: "monospace" }}>
-                      {veh.plate_number}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    {veh.secondary_plate ? (
-                      <Badge color="cyan" size="sm" variant="outline" style={{ fontFamily: "monospace" }}>
-                        {veh.secondary_plate}
-                      </Badge>
-                    ) : (
-                      <Text size="xs" c="dimmed">
-                        Sin carreta
-                      </Text>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm" fw={600}>
-                      {veh.brand || "Genérico"} {veh.model || ""}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    {veh.mtc_authorization ? (
-                      <Badge color="teal" variant="light" size="sm">
-                        {veh.mtc_authorization}
-                      </Badge>
-                    ) : (
-                      <Text size="xs" c="dimmed">
-                        Opcional
-                      </Text>
-                    )}
-                  </Table.Td>
-                  <Table.Td style={{ textAlign: "right" }}>
-                    <Group gap="xs" justify="flex-end">
-                      <Tooltip label="Editar vehículo">
-                        <ActionIcon
-                          color="blue"
-                          variant="subtle"
-                          onClick={() => handleOpenEdit(veh)}
-                        >
-                          <Edit size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                      <Tooltip label="Desactivar vehículo">
-                        <ActionIcon
-                          color="red"
-                          variant="subtle"
-                          onClick={() => setVehicleToDelete(veh)}
-                        >
-                          <Trash2 size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                    </Group>
-                  </Table.Td>
+          <Table.ScrollContainer minWidth={680}>
+            <Table verticalSpacing="sm" striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>PLACA PRINCIPAL</Table.Th>
+                  <Table.Th>PLACA SECUNDARIA (CARRETA)</Table.Th>
+                  <Table.Th>MARCA / MODELO</Table.Th>
+                  <Table.Th>HABILITACIÓN MTC</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody>
+                {filteredVehicles.map((veh) => (
+                  <Table.Tr key={veh.id}>
+                    <Table.Td>
+                      <Badge
+                        color="blue"
+                        size="md"
+                        variant="filled"
+                        style={{ fontFamily: "monospace" }}
+                      >
+                        {veh.plate_number}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      {veh.secondary_plate ? (
+                        <Badge
+                          color="cyan"
+                          size="sm"
+                          variant="outline"
+                          style={{ fontFamily: "monospace" }}
+                        >
+                          {veh.secondary_plate}
+                        </Badge>
+                      ) : (
+                        <Text size="xs" c="dimmed">
+                          Sin carreta
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" fw={600}>
+                        {veh.brand || "Genérico"} {veh.model || ""}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      {veh.mtc_authorization ? (
+                        <Badge color="teal" variant="light" size="sm">
+                          {veh.mtc_authorization}
+                        </Badge>
+                      ) : (
+                        <Text size="xs" c="dimmed">
+                          Opcional
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td style={{ textAlign: "right" }}>
+                      <Group gap="xs" justify="flex-end">
+                        <Tooltip label="Editar vehículo">
+                          <ActionIcon
+                            color="blue"
+                            variant="subtle"
+                            onClick={() => handleOpenEdit(veh)}
+                          >
+                            <Edit size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label="Desactivar vehículo">
+                          <ActionIcon
+                            color="red"
+                            variant="subtle"
+                            onClick={() => setVehicleToDelete(veh)}
+                          >
+                            <Trash2 size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Paper>
 
@@ -329,7 +368,9 @@ export const VehiclesPage: React.FC = () => {
           <Group>
             <Truck size={20} color="#1E3A8A" />
             <Text fw={700} size="md">
-              {editingVehicle ? "Editar Vehículo de Carga" : "Registrar Vehículo de Carga"}
+              {editingVehicle
+                ? "Editar Vehículo de Carga"
+                : "Registrar Vehículo de Carga"}
             </Text>
           </Group>
         }
@@ -341,14 +382,18 @@ export const VehiclesPage: React.FC = () => {
               label="Placa Principal"
               placeholder="Ej. T3B-892"
               value={plateNumber}
-              onChange={(e) => setPlateNumber(e.currentTarget.value.toUpperCase())}
+              onChange={(e) =>
+                setPlateNumber(e.currentTarget.value.toUpperCase())
+              }
               required
             />
             <TextInput
               label="Placa Secundaria (Semirremolque)"
               placeholder="Ej. BC4-110 (Opcional)"
               value={secondaryPlate}
-              onChange={(e) => setSecondaryPlate(e.currentTarget.value.toUpperCase())}
+              onChange={(e) =>
+                setSecondaryPlate(e.currentTarget.value.toUpperCase())
+              }
             />
           </Group>
 
@@ -357,13 +402,13 @@ export const VehiclesPage: React.FC = () => {
               label="Marca"
               placeholder="Ej. Volvo, Scania, Mercedes-Benz"
               value={brand}
-              onChange={(e) => setBrand(e.currentTarget.value)}
+              onChange={(e) => setBrand(e.currentTarget.value.toUpperCase())}
             />
             <TextInput
               label="Modelo"
               placeholder="Ej. FH540 Tolva"
               value={model}
-              onChange={(e) => setModel(e.currentTarget.value)}
+              onChange={(e) => setModel(e.currentTarget.value.toUpperCase())}
             />
           </Group>
 
@@ -371,7 +416,9 @@ export const VehiclesPage: React.FC = () => {
             label="Habilitación Vehicular MTC"
             placeholder="Ej. MTC-154879-PE"
             value={mtcAuthorization}
-            onChange={(e) => setMtcAuthorization(e.currentTarget.value)}
+            onChange={(e) =>
+              setMtcAuthorization(e.currentTarget.value.toUpperCase())
+            }
             mb="lg"
           />
 
@@ -406,7 +453,11 @@ export const VehiclesPage: React.FC = () => {
           <Button variant="default" onClick={() => setVehicleToDelete(null)}>
             Cancelar
           </Button>
-          <Button color="red" loading={isDeleting} onClick={handleConfirmDelete}>
+          <Button
+            color="red"
+            loading={isDeleting}
+            onClick={handleConfirmDelete}
+          >
             Desactivar
           </Button>
         </Group>

@@ -161,7 +161,6 @@ export const ExchangeRateWidget: React.FC = () => {
               {source.toUpperCase()}
             </Badge>
           </Group>
-
         </Box>
 
         <Box mb="xs">
@@ -205,7 +204,9 @@ export const ExchangeRateWidget: React.FC = () => {
             type="date"
             leftSection={<Calendar size={14} />}
             value={selectedDate}
-            onChange={(e) => setSelectedDate(e.currentTarget.value)}
+            onChange={(e) =>
+              setSelectedDate(e.currentTarget.value.toUpperCase())
+            }
           />
         </Box>
 

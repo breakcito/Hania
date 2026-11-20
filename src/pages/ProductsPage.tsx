@@ -206,7 +206,8 @@ export const ProductsPage: React.FC = () => {
             Catálogo de Productos y Servicios
           </Title>
           <Text size="sm" c="dimmed">
-            Maestro corporativo compartido entre todas las empresas • Precios y reglas tributarias SUNAT
+            Maestro corporativo compartido entre todas las empresas • Precios y
+            reglas tributarias SUNAT
           </Text>
         </div>
         <Group>
@@ -223,7 +224,12 @@ export const ProductsPage: React.FC = () => {
 
       {/* Tarjetas de Resumen */}
       <SimpleGrid cols={{ base: 1, sm: 2 }} mb="xl">
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               TOTAL ÍTEMS ACTIVOS
@@ -238,7 +244,12 @@ export const ProductsPage: React.FC = () => {
           </Text>
         </Card>
 
-        <Card withBorder padding="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Card
+          withBorder
+          padding="md"
+          radius="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="dimmed">
               CON DETRACCIÓN SUNAT
@@ -255,14 +266,22 @@ export const ProductsPage: React.FC = () => {
       </SimpleGrid>
 
       {/* Filtros y Búsqueda */}
-      <Paper withBorder p="md" radius="md" mb="lg" style={{ backgroundColor: "#FFFFFF" }}>
-        <Group>
+      <Paper
+        withBorder
+        p="md"
+        radius="md"
+        mb="lg"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
+        <Group wrap="wrap" gap="xs">
           <TextInput
             placeholder="Buscar por descripción..."
             leftSection={<Search size={16} />}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.currentTarget.value)}
-            style={{ flex: 1 }}
+            onChange={(e) =>
+              setSearchQuery(e.currentTarget.value.toUpperCase())
+            }
+            style={{ flex: "1 1 220px" }}
           />
           <Select
             placeholder="Tipo de Ítem"
@@ -273,13 +292,18 @@ export const ProductsPage: React.FC = () => {
             ]}
             value={filterType}
             onChange={setFilterType}
-            style={{ width: 170 }}
+            w={{ base: "100%", sm: 170 }}
           />
         </Group>
       </Paper>
 
       {/* Tabla de Productos */}
-      <Paper withBorder radius="md" p="md" style={{ backgroundColor: "#FFFFFF" }}>
+      <Paper
+        withBorder
+        radius="md"
+        p="md"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
         {loading ? (
           <Center p="xl">
             <Loader color="indigo" />
@@ -289,86 +313,99 @@ export const ProductsPage: React.FC = () => {
             <Text c="dimmed">No se encontraron productos registrados</Text>
           </Center>
         ) : (
-          <Table verticalSpacing="sm" striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>DESCRIPCIÓN</Table.Th>
-                <Table.Th>UNIDAD</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>VALOR UNIT. (SIN IGV)</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>PRECIO (CON IGV)</Table.Th>
-                <Table.Th style={{ textAlign: "center" }}>DETRACCIÓN</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {filteredProducts.map((p) => {
-                return (
-                  <Table.Tr key={p.id}>
-                    <Table.Td>
-                      <Text fw={600} size="sm" c="blue.9">
-                        {p.description}
-                      </Text>
-                      {p.is_service && (
-                        <Badge size="xs" color="violet" variant="light" mt={2}>
-                          Servicio Intangible
-                        </Badge>
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge variant="light" color="blue" size="sm">
-                        {p.unit_code}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td style={{ textAlign: "right" }}>
-                      <Text size="sm" fw={600} c="dark.7">
-                        {p.currency === "USD" ? "$ " : "S/ "}
-                        {Number(p.unit_value || 0).toFixed(2)}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td style={{ textAlign: "right" }}>
-                      <Text size="sm" fw={700} c="green.9">
-                        {p.currency === "USD" ? "$ " : "S/ "}
-                        {Number(p.unit_price).toFixed(2)}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td style={{ textAlign: "center" }}>
-                      {p.has_detraction ? (
-                        <Badge color="orange" size="xs" variant="filled">
-                          {p.detraction_percent}% (Cod {p.detraction_code})
-                        </Badge>
-                      ) : (
-                        <Text size="xs" c="dimmed">
-                          No
+          <Table.ScrollContainer minWidth={720}>
+            <Table verticalSpacing="sm" striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>DESCRIPCIÓN</Table.Th>
+                  <Table.Th>UNIDAD</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>
+                    VALOR UNIT. (SIN IGV)
+                  </Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>
+                    PRECIO (CON IGV)
+                  </Table.Th>
+                  <Table.Th style={{ textAlign: "center" }}>
+                    DETRACCIÓN
+                  </Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {filteredProducts.map((p) => {
+                  return (
+                    <Table.Tr key={p.id}>
+                      <Table.Td>
+                        <Text fw={600} size="sm" c="blue.9">
+                          {p.description}
                         </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td style={{ textAlign: "right" }}>
-                      <Group gap="xs" justify="flex-end">
-                        <Tooltip label="Editar producto o servicio">
-                          <ActionIcon
-                            color="blue"
-                            variant="subtle"
-                            onClick={() => handleOpenEdit(p)}
+                        {p.is_service && (
+                          <Badge
+                            size="xs"
+                            color="violet"
+                            variant="light"
+                            mt={2}
                           >
-                            <Edit size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="Desactivar producto">
-                          <ActionIcon
-                            color="red"
-                            variant="subtle"
-                            onClick={() => setProductToDelete(p)}
-                          >
-                            <Trash2 size={16} />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
+                            Servicio Intangible
+                          </Badge>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge variant="light" color="blue" size="sm">
+                          {p.unit_code}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: "right" }}>
+                        <Text size="sm" fw={600} c="dark.7">
+                          {p.currency === "USD" ? "$ " : "S/ "}
+                          {Number(p.unit_value || 0).toFixed(2)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: "right" }}>
+                        <Text size="sm" fw={700} c="green.9">
+                          {p.currency === "USD" ? "$ " : "S/ "}
+                          {Number(p.unit_price).toFixed(2)}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: "center" }}>
+                        {p.has_detraction ? (
+                          <Badge color="orange" size="xs" variant="filled">
+                            {p.detraction_percent}% (Cod {p.detraction_code})
+                          </Badge>
+                        ) : (
+                          <Text size="xs" c="dimmed">
+                            No
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: "right" }}>
+                        <Group gap="xs" justify="flex-end">
+                          <Tooltip label="Editar producto o servicio">
+                            <ActionIcon
+                              color="blue"
+                              variant="subtle"
+                              onClick={() => handleOpenEdit(p)}
+                            >
+                              <Edit size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                          <Tooltip label="Desactivar producto">
+                            <ActionIcon
+                              color="red"
+                              variant="subtle"
+                              onClick={() => setProductToDelete(p)}
+                            >
+                              <Trash2 size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Paper>
 
@@ -380,7 +417,9 @@ export const ProductsPage: React.FC = () => {
           <Group>
             <Package size={20} color="#1E3A8A" />
             <Text fw={700} size="md">
-              {editingProduct ? "Editar Producto o Servicio" : "Registrar Nuevo Producto o Servicio"}
+              {editingProduct
+                ? "Editar Producto o Servicio"
+                : "Registrar Nuevo Producto o Servicio"}
             </Text>
           </Group>
         }
@@ -392,7 +431,9 @@ export const ProductsPage: React.FC = () => {
             label="Descripción del Producto o Servicio"
             placeholder="Ej. Carbón Antracita en Grano Seleccionado"
             value={description}
-            onChange={(e) => setDescription(e.currentTarget.value)}
+            onChange={(e) =>
+              setDescription(e.currentTarget.value.toUpperCase())
+            }
             mb="sm"
             required
           />
@@ -434,7 +475,10 @@ export const ProductsPage: React.FC = () => {
             <Select
               label="Afectación del IGV"
               data={[
-                { value: "10", label: "10 - Gravado - Operación Onerosa (18%)" },
+                {
+                  value: "10",
+                  label: "10 - Gravado - Operación Onerosa (18%)",
+                },
                 { value: "20", label: "20 - Exonerado - Operación Onerosa" },
                 { value: "30", label: "30 - Inafecto - Operación Onerosa" },
               ]}
@@ -481,7 +525,13 @@ export const ProductsPage: React.FC = () => {
           </Group>
 
           {/* Sección de Detracción SUNAT */}
-          <Paper withBorder p="sm" radius="md" mb="md" style={{ backgroundColor: "#F8FAFC" }}>
+          <Paper
+            withBorder
+            p="sm"
+            radius="md"
+            mb="md"
+            style={{ backgroundColor: "#F8FAFC" }}
+          >
             <Switch
               label="¿Este producto o servicio está sujeto a Detracción SUNAT?"
               checked={hasDetraction}
@@ -501,8 +551,13 @@ export const ProductsPage: React.FC = () => {
                   value={detractionCode}
                   onChange={(val) => {
                     setDetractionCode(val || "019");
-                    const found = detractionServices.find((s) => s.code === val);
-                    if (found) setDetractionPercent(found.default_percent || found.percent || 10);
+                    const found = detractionServices.find(
+                      (s) => s.code === val,
+                    );
+                    if (found)
+                      setDetractionPercent(
+                        found.default_percent || found.percent || 10,
+                      );
                   }}
                   required
                 />
@@ -544,14 +599,18 @@ export const ProductsPage: React.FC = () => {
       >
         <Text size="sm" mb="lg">
           ¿Está seguro de que desea desactivar el producto{" "}
-          <strong>{productToDelete?.description}</strong>? Sus emisiones históricas
-          no se verán afectadas.
+          <strong>{productToDelete?.description}</strong>? Sus emisiones
+          históricas no se verán afectadas.
         </Text>
         <Group justify="flex-end">
           <Button variant="default" onClick={() => setProductToDelete(null)}>
             Cancelar
           </Button>
-          <Button color="red" loading={isDeleting} onClick={handleConfirmDelete}>
+          <Button
+            color="red"
+            loading={isDeleting}
+            onClick={handleConfirmDelete}
+          >
             Desactivar
           </Button>
         </Group>

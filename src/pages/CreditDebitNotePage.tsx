@@ -13,13 +13,34 @@ import {
   Button,
   Box,
   Divider,
-  Alert,
   ActionIcon,
+  Table,
+  Checkbox,
+  Badge,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { Send, Info, ArrowLeft, Search } from "lucide-react";
+import { Send, Search, Plus, Trash2 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
+
+interface NoteItemRow {
+  selected: boolean;
+  internal_code: string;
+  description: string;
+  unit_code: string;
+  original_quantity: number;
+  quantity: number;
+  original_unit_value: number;
+  unit_value: number;
+  discount_amount: number;
+  igv_type: string;
+}
+
+interface NoteInstallmentRow {
+  number: number;
+  due_date: string;
+  amount: number;
+}
 
 export const CreditDebitNotePage: React.FC = () => {
   const { activeCompany, isTestMode } = useApp();
@@ -28,7 +49,9 @@ export const CreditDebitNotePage: React.FC = () => {
 
   const [noteType, setNoteType] = useState<string>("07"); // 07=Nota de Crédito, 08=Nota de Débito
   const [series, setSeries] = useState<string>("FC01");
-  const [issueDate, setIssueDate] = useState<string>(new Date().toISOString().split("T")[0]);
+  const [issueDate, setIssueDate] = useState<string>(
+    new Date().toISOString().split("T")[0],
+  );
   const [currency, setCurrency] = useState<string>("PEN");
 
   // Documento afectado
@@ -38,11 +61,36 @@ export const CreditDebitNotePage: React.FC = () => {
   const [affectedSeries, setAffectedSeries] = useState<string>("F001");
   const [affectedCorrelative, setAffectedCorrelative] = useState<number>(1);
   const [reasonCode, setReasonCode] = useState<string>("01");
-  const [reasonDesc, setReasonDesc] = useState<string>("Anulación de la operación");
+  const [reasonDesc, setReasonDesc] = useState<string>(
+    "Anulación de la operación",
+  );
 
   // Campos para motivo 03: Corrección por error en la descripción ("Dice" / "Debe decir")
   const [diceText, setDiceText] = useState<string>("");
   const [debeDecirText, setDebeDecirText] = useState<string>("");
+
+  // Campos para motivo 02: Anulación por error en el RUC (Número de la nueva factura)
+  const [newInvoiceSeries, setNewInvoiceSeries] = useState<string>("");
+  const [newInvoiceCorrelative, setNewInvoiceCorrelative] =
+    useState<string>("");
+
+  // Ítems para motivos 07 (Devolución por ítem), 05 (Descuento por ítem) y 13 (Ajustes)
+  const [noteItems, setNoteItems] = useState<NoteItemRow[]>([]);
+
+  // Cuotas para motivo 13 (Ajustes - montos y/o fechas de pago)
+  const [originalCreditAmount, setOriginalCreditAmount] = useState<number>(0);
+  const [noteInstallments, setNoteInstallments] = useState<
+    NoteInstallmentRow[]
+  >([
+    {
+      number: 1,
+      due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .split("T")[0],
+      amount: 0,
+    },
+  ]);
+
   const [observations, setObservations] = useState<string>("");
 
   // Catálogos SUNAT
@@ -54,12 +102,23 @@ export const CreditDebitNotePage: React.FC = () => {
   const [clientDocNumber, setClientDocNumber] = useState<string>("");
   const [clientName, setClientName] = useState<string>("");
 
-  // Monto ajustado
+  // Monto ajustado (usado en motivos globales: 01, 02, 03, 04, 06, 08, 09, 10, ND)
   const [amount, setAmount] = useState<number>(0);
-  const [description, setDescription] = useState<string>("Por anulación del comprobante");
+  const [description, setDescription] = useState<string>(
+    "Por anulación del comprobante",
+  );
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSearchingClient, setIsSearchingClient] = useState<boolean>(false);
+
+  const isCreditNote = noteType === "07";
+  const isItemReturnMode = isCreditNote && reasonCode === "07";
+  const isItemDiscountMode = isCreditNote && reasonCode === "05";
+  const isValueDecreaseMode = isCreditNote && reasonCode === "09";
+  const isPaymentAdjustMode = isCreditNote && reasonCode === "13";
+  const isRucErrorMode = isCreditNote && reasonCode === "02";
+
+  const currencySymbol = currency === "PEN" ? "S/" : "$";
 
   const handleSearchClient = async () => {
     const doc = clientDocNumber.trim();
@@ -72,26 +131,40 @@ export const CreditDebitNotePage: React.FC = () => {
         if (d && d.razon_social) {
           setClientName(d.razon_social);
           setClientDocType("6");
-          notifications.show({ title: "RUC Encontrado", message: d.razon_social, color: "teal" });
+          notifications.show({
+            title: "RUC Encontrado",
+            message: d.razon_social,
+            color: "teal",
+          });
         }
       } else if (doc.length === 8) {
         const res = await apiRequest(`/services/dni/${doc}`);
         const d = res?.data || res;
-        const fullName = d?.nombre_completo || `${d?.nombres || ""} ${d?.apellido_paterno || ""}`.trim();
+        const fullName =
+          d?.nombre_completo ||
+          `${d?.nombres || ""} ${d?.apellido_paterno || ""}`.trim();
         if (fullName) {
           setClientName(fullName);
           setClientDocType("1");
-          notifications.show({ title: "DNI Encontrado", message: fullName, color: "teal" });
+          notifications.show({
+            title: "DNI Encontrado",
+            message: fullName,
+            color: "teal",
+          });
         }
       }
     } catch (err: any) {
-      notifications.show({ title: "Consulta Fallida", message: err.message || "No se encontraron datos", color: "orange" });
+      notifications.show({
+        title: "Consulta Fallida",
+        message: err.message || "No se encontraron datos",
+        color: "orange",
+      });
     } finally {
       setIsSearchingClient(false);
     }
   };
 
-  // Cargar catálogos SUNAT y comprobantes emitidos
+  // Cargar catálogos SUNAT
   useEffect(() => {
     async function loadCatalogs() {
       try {
@@ -105,6 +178,7 @@ export const CreditDebitNotePage: React.FC = () => {
     loadCatalogs();
   }, []);
 
+  // Cargar comprobantes emitidos
   useEffect(() => {
     async function loadExistingDocs() {
       if (!activeCompany) return;
@@ -135,12 +209,69 @@ export const CreditDebitNotePage: React.FC = () => {
     setAffectedType(doc.type_code);
     setAffectedSeries(doc.series);
     setAffectedCorrelative(Number(doc.correlative));
+    setNewInvoiceSeries(doc.series || "F001");
     setCurrency(doc.currency || "PEN");
-    setClientDocType(doc.client_doc_type || (doc.type_code === "01" ? "6" : "1"));
+    setClientDocType(
+      doc.client_doc_type || (doc.type_code === "01" ? "6" : "1"),
+    );
     setClientDocNumber(doc.client_doc_number || "");
     setClientName(doc.client_name || "");
-    const baseAmt = Number(doc.total_taxable || (Number(doc.total || 0) / 1.18).toFixed(2));
+
+    const baseAmt = Number(
+      doc.total_taxable || (Number(doc.total || 0) / 1.18).toFixed(2),
+    );
     setAmount(baseAmt);
+
+    // Mapear ítems del comprobante original
+    const mappedItems: NoteItemRow[] = Array.isArray(doc.items)
+      ? doc.items.map((it: any) => ({
+          selected: true,
+          internal_code: it.internal_code || "",
+          description: it.description || "",
+          unit_code: it.unit_code || "NIU",
+          original_quantity: Number(it.quantity) || 1,
+          quantity: Number(it.quantity) || 1,
+          original_unit_value: Number(it.unit_value) || 0,
+          unit_value: Number(it.unit_value) || 0,
+          discount_amount: 0,
+          igv_type: it.igv_type || "10",
+        }))
+      : [];
+    setNoteItems(mappedItems);
+
+    // Mapear cuotas del comprobante original para motivo 13
+    if (Array.isArray(doc.installments) && doc.installments.length > 0) {
+      const mappedInsts = doc.installments.map((inst: any, idx: number) => ({
+        number: Number(inst.number) || idx + 1,
+        due_date:
+          inst.due_date ||
+          new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+            .toISOString()
+            .split("T")[0],
+        amount: Number(inst.amount) || 0,
+      }));
+      const sumInsts = mappedInsts.reduce(
+        (acc: number, i: NoteInstallmentRow) => acc + i.amount,
+        0,
+      );
+      setOriginalCreditAmount(Number(sumInsts.toFixed(2)));
+      setNoteInstallments(mappedInsts);
+    } else {
+      const origTotal = Number(doc.total || 0);
+      setOriginalCreditAmount(origTotal);
+      setNoteInstallments([
+        {
+          number: 1,
+          due_date:
+            doc.due_date ||
+            new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+              .toISOString()
+              .split("T")[0],
+          amount: origTotal,
+        },
+      ]);
+    }
+
     const firstItemDesc = doc.items?.[0]?.description || "";
     if (firstItemDesc) {
       setDiceText(firstItemDesc);
@@ -166,16 +297,30 @@ export const CreditDebitNotePage: React.FC = () => {
       setAffectedType(aType);
       setClientDocType(aType === "01" ? "6" : "1");
     }
-    if (aSeries) setAffectedSeries(aSeries);
+    if (aSeries) {
+      setAffectedSeries(aSeries);
+      setNewInvoiceSeries(aSeries);
+    }
     if (aCorr) setAffectedCorrelative(Number(aCorr));
     if (cDoc) setClientDocNumber(cDoc);
     if (cName) setClientName(cName);
     if (curr) setCurrency(curr);
     if (amt) {
       setAmount(Number(amt));
-      setDescription(`Ajuste de operación correspondiente a ${aSeries || 'F001'}-${String(aCorr || '1').padStart(8, '0')}`);
+      setDescription(
+        `Ajuste de operación correspondiente a ${aSeries || "F001"}-${String(aCorr || "1").padStart(8, "0")}`,
+      );
     }
   }, [searchParams]);
+
+  // Si llegó docId por URL y ya cargaron los documentos, aplicar sus ítems y cuotas automáticamente
+  useEffect(() => {
+    const docIdParam = searchParams.get("docId");
+    if (docIdParam && availableDocs.length > 0 && noteItems.length === 0) {
+      const found = availableDocs.find((d) => String(d.id) === docIdParam);
+      if (found) applySelectedDocument(found);
+    }
+  }, [availableDocs, searchParams]);
 
   useEffect(() => {
     if (noteType === "07") {
@@ -194,6 +339,111 @@ export const CreditDebitNotePage: React.FC = () => {
     if (found) setReasonDesc(found.name);
   };
 
+  // Helpers para tabla de ítems (07, 05, 13)
+  const handleAddManualNoteItem = () => {
+    setNoteItems((prev) => [
+      ...prev,
+      {
+        selected: true,
+        internal_code: "",
+        description: "",
+        unit_code: "TNE",
+        original_quantity: 1,
+        quantity: 1,
+        original_unit_value: 0,
+        unit_value: 0,
+        discount_amount: 0,
+        igv_type: "10",
+      },
+    ]);
+  };
+
+  const handleUpdateNoteItem = (
+    idx: number,
+    field: keyof NoteItemRow,
+    value: any,
+  ) => {
+    setNoteItems((prev) => {
+      const next = [...prev];
+      next[idx] = { ...next[idx], [field]: value };
+      return next;
+    });
+  };
+
+  const handleRemoveNoteItem = (idx: number) => {
+    setNoteItems((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  // Helpers para cuotas (motivo 13)
+  const handleAddInstallment = () => {
+    setNoteInstallments((prev) => [
+      ...prev,
+      {
+        number: prev.length + 1,
+        due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .split("T")[0],
+        amount: 0,
+      },
+    ]);
+  };
+
+  const handleUpdateInstallment = (
+    idx: number,
+    field: keyof NoteInstallmentRow,
+    value: any,
+  ) => {
+    setNoteInstallments((prev) => {
+      const next = [...prev];
+      next[idx] = { ...next[idx], [field]: value };
+      return next;
+    });
+  };
+
+  const handleRemoveInstallment = (idx: number) => {
+    setNoteInstallments((prev) =>
+      prev
+        .filter((_, i) => i !== idx)
+        .map((row, i) => ({ ...row, number: i + 1 })),
+    );
+  };
+
+  // Cálculos dinámicos según el motivo de la Nota
+  const computedBaseAmount = (() => {
+    if (isPaymentAdjustMode) {
+      return 0;
+    }
+    if (isItemReturnMode) {
+      return Number(
+        noteItems
+          .filter((it) => it.selected)
+          .reduce(
+            (acc, it) =>
+              acc + (Number(it.quantity) || 0) * (Number(it.unit_value) || 0),
+            0,
+          )
+          .toFixed(2),
+      );
+    }
+    if (isItemDiscountMode) {
+      return Number(
+        noteItems
+          .filter((it) => it.selected)
+          .reduce((acc, it) => acc + (Number(it.discount_amount) || 0), 0)
+          .toFixed(2),
+      );
+    }
+    return Number((amount || 0).toFixed(2));
+  })();
+
+  const computedIgv = Number((computedBaseAmount * 0.18).toFixed(2));
+  const computedTotal = Number((computedBaseAmount + computedIgv).toFixed(2));
+  const adjustedCreditTotal = Number(
+    noteInstallments
+      .reduce((acc, i) => acc + (Number(i.amount) || 0), 0)
+      .toFixed(2),
+  );
+
   const handleSubmit = async () => {
     if (!activeCompany) return;
     if (!clientDocNumber || !clientName) {
@@ -204,17 +454,59 @@ export const CreditDebitNotePage: React.FC = () => {
       });
       return;
     }
-    if (noteType === "07" && reasonCode === "03") {
+
+    if (isCreditNote && reasonCode === "03") {
       if (!diceText.trim() || !debeDecirText.trim()) {
         notifications.show({
           title: "Complete corrección de descripción",
-          message: "Para el motivo 03 (Corrección por error en la descripción), ingrese los textos «DICE» y «DEBE DECIR».",
+          message:
+            "Para el motivo 03 (Corrección por error en la descripción), ingrese los textos «DICE» y «DEBE DECIR».",
           color: "orange",
         });
         return;
       }
     }
-    if (amount <= 0) {
+
+    if (isItemReturnMode) {
+      const chosen = noteItems.filter(
+        (it) => it.selected && it.quantity > 0 && it.unit_value > 0,
+      );
+      if (chosen.length === 0) {
+        notifications.show({
+          title: "Seleccione ítems a devolver",
+          message:
+            "Marque al menos un ítem con cantidad y valor unitario mayor a 0.",
+          color: "orange",
+        });
+        return;
+      }
+    } else if (isItemDiscountMode) {
+      const chosen = noteItems.filter(
+        (it) => it.selected && it.discount_amount > 0,
+      );
+      if (chosen.length === 0) {
+        notifications.show({
+          title: "Ingrese descuento por ítem",
+          message:
+            "Marque al menos un ítem e indique el monto de descuento mayor a 0.",
+          color: "orange",
+        });
+        return;
+      }
+    } else if (isPaymentAdjustMode) {
+      const validInsts = noteInstallments.filter(
+        (i) => i.due_date && Number(i.amount) > 0,
+      );
+      if (validInsts.length === 0) {
+        notifications.show({
+          title: "Cuotas requeridas",
+          message:
+            "Para el motivo 13 (Ajustes - montos y/o fechas de pago), ingrese al menos una cuota con fecha de vencimiento y monto mayor a 0.",
+          color: "orange",
+        });
+        return;
+      }
+    } else if (computedBaseAmount <= 0) {
       notifications.show({
         title: "Monto inválido",
         message: "El monto ajustado debe ser mayor a 0",
@@ -232,13 +524,101 @@ export const CreditDebitNotePage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const igv = Number((amount * 0.18).toFixed(2));
-      const total = Number((amount * 1.18).toFixed(2));
+      let payloadItems: any[] = [];
 
-      const finalItemDescription =
-        noteType === "07" && reasonCode === "03"
-          ? `CORRECCIÓN DE DESCRIPCIÓN — DICE: ${diceText.trim()} | DEBE DECIR: ${debeDecirText.trim()}`
-          : description || reasonDesc;
+      if (isItemReturnMode) {
+        payloadItems = noteItems
+          .filter((it) => it.selected && it.quantity > 0 && it.unit_value > 0)
+          .map((it) => {
+            const base = Number((it.quantity * it.unit_value).toFixed(2));
+            const itemIgv = Number((base * 0.18).toFixed(2));
+            return {
+              internal_code: it.internal_code.trim() || undefined,
+              description: it.description.trim() || "Devolución por ítem",
+              unit_code: it.unit_code || "NIU",
+              quantity: Number(it.quantity),
+              unit_value: Number(it.unit_value),
+              unit_price: Number((it.unit_value * 1.18).toFixed(6)),
+              igv_type: it.igv_type || "10",
+              igv_amount: itemIgv,
+              total: Number((base + itemIgv).toFixed(2)),
+            };
+          });
+      } else if (isItemDiscountMode) {
+        payloadItems = noteItems
+          .filter((it) => it.selected && it.discount_amount > 0)
+          .map((it) => {
+            const disc = Number(Number(it.discount_amount).toFixed(2));
+            const itemIgv = Number((disc * 0.18).toFixed(2));
+            return {
+              internal_code: it.internal_code.trim() || undefined,
+              description: `Descuento por ítem: ${it.description.trim() || "Ítem"}`,
+              unit_code: it.unit_code || "NIU",
+              quantity: 1,
+              unit_value: disc,
+              unit_price: Number((disc * 1.18).toFixed(6)),
+              igv_type: it.igv_type || "10",
+              igv_amount: itemIgv,
+              total: Number((disc + itemIgv).toFixed(2)),
+            };
+          });
+      } else if (isPaymentAdjustMode) {
+        // SUNAT UBL 2.1 Motivo 13: montos tributarios en 0.00 y cuotas actualizadas en installments
+        const refItems =
+          noteItems.length > 0
+            ? noteItems
+            : [
+                {
+                  selected: true,
+                  internal_code: "",
+                  description:
+                    description.trim() || "Ajuste de montos y/o fechas de pago",
+                  unit_code: "ZZ",
+                  original_quantity: 1,
+                  quantity: 1,
+                  original_unit_value: 0,
+                  unit_value: 0,
+                  discount_amount: 0,
+                  igv_type: "10",
+                },
+              ];
+        payloadItems = refItems.map((it) => ({
+          internal_code: it.internal_code.trim() || undefined,
+          description:
+            it.description.trim() || "Ajuste de montos y/o fechas de pago",
+          unit_code: it.unit_code || "ZZ",
+          quantity: Number(it.quantity) || 1,
+          unit_value: 0,
+          unit_price: 0,
+          igv_type: it.igv_type || "10",
+          igv_amount: 0,
+          total: 0,
+        }));
+      } else {
+        const finalItemDescription =
+          isCreditNote && reasonCode === "03"
+            ? `CORRECCIÓN DE DESCRIPCIÓN — DICE: ${diceText.trim()} | DEBE DECIR: ${debeDecirText.trim()}`
+            : description || reasonDesc;
+        payloadItems = [
+          {
+            description: finalItemDescription,
+            unit_code: "ZZ",
+            quantity: 1,
+            unit_value: computedBaseAmount,
+            unit_price: Number((computedBaseAmount * 1.18).toFixed(4)),
+            igv_type: "10",
+            igv_amount: computedIgv,
+            total: computedTotal,
+          },
+        ];
+      }
+
+      const newInvoiceNumber =
+        isRucErrorMode &&
+        newInvoiceSeries.trim() &&
+        newInvoiceCorrelative.trim()
+          ? `${newInvoiceSeries.trim().toUpperCase()}-${newInvoiceCorrelative.trim()}`
+          : undefined;
 
       const payload: any = {
         company_id: activeCompany.id,
@@ -247,7 +627,7 @@ export const CreditDebitNotePage: React.FC = () => {
         series: series,
         issue_date: issueDate,
         currency: currency,
-        payment_method: "contado",
+        payment_method: isPaymentAdjustMode ? "credito" : "contado",
         observations: observations.trim() || undefined,
         note: {
           affected_type: affectedType,
@@ -255,27 +635,31 @@ export const CreditDebitNotePage: React.FC = () => {
           affected_correlative: Number(affectedCorrelative),
           code: reasonCode,
           reason: reasonDesc,
-          dice: noteType === "07" && reasonCode === "03" ? diceText.trim() : undefined,
-          debe_decir: noteType === "07" && reasonCode === "03" ? debeDecirText.trim() : undefined,
+          dice:
+            isCreditNote && reasonCode === "03" ? diceText.trim() : undefined,
+          debe_decir:
+            isCreditNote && reasonCode === "03"
+              ? debeDecirText.trim()
+              : undefined,
+          new_invoice_number: newInvoiceNumber,
         },
         client: {
           doc_type: clientDocType,
           doc_number: clientDocNumber.trim(),
           name: clientName.trim(),
         },
-        items: [
-          {
-            description: finalItemDescription,
-            unit_code: "ZZ",
-            quantity: 1,
-            unit_value: amount,
-            unit_price: Number((amount * 1.18).toFixed(4)),
-            igv_type: "10",
-            igv_amount: igv,
-            total: total,
-          },
-        ],
+        items: payloadItems,
       };
+
+      if (isPaymentAdjustMode) {
+        payload.installments = noteInstallments
+          .filter((i) => i.due_date && Number(i.amount) > 0)
+          .map((i, idx) => ({
+            number: idx + 1,
+            due_date: i.due_date,
+            amount: Number(Number(i.amount).toFixed(2)),
+          }));
+      }
 
       const res = await apiRequest("/documents", {
         method: "POST",
@@ -315,27 +699,24 @@ export const CreditDebitNotePage: React.FC = () => {
 
   return (
     <Box>
-      <Group justify="space-between" mb="lg">
-        <Group>
-          <Button
+      <Group justify="space-between" mb="lg" wrap="wrap" gap="xs">
+        <Group wrap="wrap">
+          {/* <Button
             variant="subtle"
             leftSection={<ArrowLeft size={16} />}
             onClick={() => navigate("/comprobantes")}
           >
             Volver al Historial
-          </Button>
+          </Button> */}
           <div>
             <Title order={2} style={{ color: "#0F172A", fontWeight: 700 }}>
               Emisión de Notas de Crédito / Débito
             </Title>
-            <Text size="sm" c="dimmed">
-              Ajustes, anulaciones (con reversión de anticipos si aplica) y correcciones de descripción («Dice / Debe decir»)
-            </Text>
           </div>
         </Group>
       </Group>
 
-      <Alert
+      {/* <Alert
         icon={<Info size={18} />}
         color="amber"
         title="Normativa SUNAT y Trazabilidad de Comprobantes"
@@ -343,21 +724,28 @@ export const CreditDebitNotePage: React.FC = () => {
         radius="md"
       >
         <Text size="xs">
-          La Nota de Crédito mantiene trazabilidad con el comprobante original. Si anula (código 01) una factura que aplicó anticipos, el saldo del anticipo se restituye automáticamente para volver a utilizarse.
+          La Nota de Crédito mantiene trazabilidad con el comprobante original.
+          Si anula (código 01) una factura que aplicó anticipos, el saldo del
+          anticipo se restituye automáticamente.
         </Text>
-      </Alert>
+      </Alert> */}
 
       <Grid>
         {/* Panel Izquierdo: Configuración de la Nota y Documento Afectado */}
-        <Grid.Col span={{ base: 12, md: 6 }}>
-          <Paper withBorder p="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        <Grid.Col span={{ base: 12, lg: 6 }}>
+          <Paper
+            withBorder
+            p="md"
+            radius="md"
+            style={{ backgroundColor: "#FFFFFF" }}
+          >
             <Title order={4} mb="md" style={{ color: "#1E293B" }}>
               1. Datos de la Nota y Comprobante de Referencia
             </Title>
 
             {availableDocs.length > 0 && (
               <Select
-                label="Seleccionar Comprobante Emitido en el Sistema (Autocompletar)"
+                label="Comprobante emitido en el Sistema"
                 placeholder="Buscar por serie-correlativo o cliente..."
                 searchable
                 clearable
@@ -375,71 +763,91 @@ export const CreditDebitNotePage: React.FC = () => {
               />
             )}
 
-            <Group grow mb="sm">
-              <Select
-                label="Tipo de Nota"
-                data={[
-                  { value: "07", label: "Nota de Crédito Electrónica (07)" },
-                  { value: "08", label: "Nota de Débito Electrónica (08)" },
-                ]}
-                value={noteType}
-                onChange={(val) => setNoteType(val || "07")}
-                required
-              />
-              <TextInput
-                label="Serie Asignada"
-                value={series}
-                readOnly
-                styles={{ input: { fontWeight: 700, backgroundColor: "#F8FAFC" } }}
-              />
-              <Select
-                label="Moneda"
-                value={currency}
-                onChange={(val) => setCurrency(val || "PEN")}
-                data={[
-                  { value: "PEN", label: "Soles (PEN)" },
-                  { value: "USD", label: "Dólares (USD)" },
-                ]}
-                allowDeselect={false}
-              />
-            </Group>
+            <Grid mb="sm">
+              <Grid.Col span={{ base: 12, sm: 5 }}>
+                <Select
+                  label="Tipo de Nota"
+                  data={[
+                    { value: "07", label: "Nota de Crédito Electrónica (07)" },
+                    { value: "08", label: "Nota de Débito Electrónica (08)" },
+                  ]}
+                  value={noteType}
+                  onChange={(val) => setNoteType(val || "07")}
+                  required
+                />
+              </Grid.Col>
+              <Grid.Col span={{ base: 6, sm: 3 }}>
+                <TextInput
+                  label="Serie Asignada"
+                  value={series}
+                  readOnly
+                  styles={{
+                    input: { fontWeight: 700, backgroundColor: "#F8FAFC" },
+                  }}
+                />
+              </Grid.Col>
+              <Grid.Col span={{ base: 6, sm: 4 }}>
+                <Select
+                  label="Moneda"
+                  value={currency}
+                  onChange={(val) => setCurrency(val || "PEN")}
+                  data={[
+                    { value: "PEN", label: "Soles (PEN)" },
+                    { value: "USD", label: "Dólares (USD)" },
+                  ]}
+                  allowDeselect={false}
+                />
+              </Grid.Col>
+            </Grid>
 
-            <Divider my="sm" label="Comprobante que se Modifica" labelPosition="center" />
+            <Divider
+              my="sm"
+              label="Comprobante que se Modifica"
+              labelPosition="center"
+            />
 
-            <Group grow mb="sm">
-              <Select
-                label="Tipo Comprobante Afectado"
-                data={[
-                  { value: "01", label: "Factura (01)" },
-                  { value: "03", label: "Boleta (03)" },
-                ]}
-                value={affectedType}
-                onChange={(val) => {
-                  setAffectedType(val || "01");
-                  setAffectedSeries(val === "01" ? "F001" : "B001");
-                  setClientDocType(val === "01" ? "6" : "1");
-                }}
-                required
-              />
-              <TextInput
-                label="Serie Afectada"
-                placeholder="F001 o B001"
-                value={affectedSeries}
-                onChange={(e) => setAffectedSeries(e.currentTarget.value.toUpperCase())}
-                required
-              />
-              <NumberInput
-                label="Correlativo Afectado"
-                placeholder="Ej. 101"
-                value={affectedCorrelative}
-                onChange={(val) => setAffectedCorrelative(Number(val) || 1)}
-                min={1}
-                required
-              />
-            </Group>
+            <Grid mb="sm">
+              <Grid.Col span={{ base: 12, sm: 4 }}>
+                <Select
+                  label="Tipo"
+                  data={[
+                    { value: "01", label: "Factura (01)" },
+                    { value: "03", label: "Boleta (03)" },
+                  ]}
+                  value={affectedType}
+                  onChange={(val) => {
+                    setAffectedType(val || "01");
+                    setAffectedSeries(val === "01" ? "F001" : "B001");
+                    setClientDocType(val === "01" ? "6" : "1");
+                  }}
+                  required
+                />
+              </Grid.Col>
+              <Grid.Col span={{ base: 6, sm: 4 }}>
+                <TextInput
+                  label="Serie"
+                  placeholder="F001 o B001"
+                  value={affectedSeries}
+                  onChange={(e) =>
+                    setAffectedSeries(e.currentTarget.value.toUpperCase())
+                  }
+                  required
+                />
+              </Grid.Col>
+              <Grid.Col span={{ base: 6, sm: 4 }}>
+                <NumberInput
+                  label="Número"
+                  placeholder="Ej. 101"
+                  value={affectedCorrelative}
+                  onChange={(val) => setAffectedCorrelative(Number(val) || 1)}
+                  min={1}
+                  required
+                />
+              </Grid.Col>
+            </Grid>
 
             <Select
-              label="Motivo SUNAT (Catálogo Oficial)"
+              label="Motivo"
               placeholder="Seleccione el motivo normativo"
               data={currentReasonsList.map((r) => ({
                 value: r.code,
@@ -451,17 +859,72 @@ export const CreditDebitNotePage: React.FC = () => {
               mb="sm"
             />
 
-            {noteType === "07" && reasonCode === "03" && (
-              <Paper withBorder p="xs" radius="sm" mb="sm" style={{ backgroundColor: "#EFF6FF" }}>
+            {/* Motivo 02: Anulación por error en el RUC -> Número de la Nueva Factura */}
+            {isRucErrorMode && (
+              <Paper
+                withBorder
+                p="xs"
+                radius="sm"
+                mb="sm"
+                style={{ backgroundColor: "#FFFBEB", borderColor: "#FDE68A" }}
+              >
+                <Text size="xs" fw={700} c="orange.9" mb={4}>
+                  Número de la Nueva Factura Electrónica (Opcional)
+                </Text>
+                <Text size="11px" c="dimmed" mb="xs">
+                  Consigne la nueva factura solo si ya fue emitida al receptor
+                  (comprador) con el RUC correcto.
+                </Text>
+                <Grid>
+                  <Grid.Col span={{ base: 5, sm: 4 }}>
+                    <TextInput
+                      size="xs"
+                      label="Serie Nueva"
+                      placeholder="F001"
+                      maxLength={4}
+                      value={newInvoiceSeries}
+                      onChange={(e) =>
+                        setNewInvoiceSeries(e.currentTarget.value.toUpperCase())
+                      }
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 7, sm: 8 }}>
+                    <TextInput
+                      size="xs"
+                      label="Correlativo Nuevo"
+                      placeholder="Ej. 600"
+                      value={newInvoiceCorrelative}
+                      onChange={(e) =>
+                        setNewInvoiceCorrelative(
+                          e.currentTarget.value.toUpperCase(),
+                        )
+                      }
+                    />
+                  </Grid.Col>
+                </Grid>
+              </Paper>
+            )}
+
+            {/* Motivo 03: Corrección por error en la descripción (Dice / Debe decir) */}
+            {isCreditNote && reasonCode === "03" && (
+              <Paper
+                withBorder
+                p="xs"
+                radius="sm"
+                mb="sm"
+                style={{ backgroundColor: "#EFF6FF" }}
+              >
                 <Text size="xs" fw={700} c="blue.9" mb={6}>
-                  Corrección por Error en la Descripción (Trazabilidad «Dice» / «Debe decir»)
+                  Corrección por Error en la Descripción («Dice» / «Debe decir»)
                 </Text>
                 <Textarea
                   label="DICE (Descripción original consignada en el comprobante)"
                   placeholder="Ej. Mineral de cobre sin procesar - Liq. E109-430"
                   rows={2}
                   value={diceText}
-                  onChange={(e) => setDiceText(e.currentTarget.value)}
+                  onChange={(e) =>
+                    setDiceText(e.currentTarget.value.toUpperCase())
+                  }
                   mb="xs"
                   required
                 />
@@ -470,7 +933,9 @@ export const CreditDebitNotePage: React.FC = () => {
                   placeholder="Ej. Mineral de cobre sin procesar - Liq. E109-431"
                   rows={2}
                   value={debeDecirText}
-                  onChange={(e) => setDebeDecirText(e.currentTarget.value)}
+                  onChange={(e) =>
+                    setDebeDecirText(e.currentTarget.value.toUpperCase())
+                  }
                   required
                 />
               </Paper>
@@ -480,7 +945,9 @@ export const CreditDebitNotePage: React.FC = () => {
               label="Sustento / Descripción del Motivo"
               placeholder="Detalle la razón de la nota"
               value={reasonDesc}
-              onChange={(e) => setReasonDesc(e.currentTarget.value)}
+              onChange={(e) =>
+                setReasonDesc(e.currentTarget.value.toUpperCase())
+              }
               required
               mb="sm"
             />
@@ -489,7 +956,9 @@ export const CreditDebitNotePage: React.FC = () => {
               label="Fecha de Emisión"
               type="date"
               value={issueDate}
-              onChange={(e) => setIssueDate(e.currentTarget.value)}
+              onChange={(e) =>
+                setIssueDate(e.currentTarget.value.toUpperCase())
+              }
               required
               mb="sm"
             />
@@ -499,105 +968,573 @@ export const CreditDebitNotePage: React.FC = () => {
               placeholder="Observaciones para mostrar en el PDF de la Nota..."
               rows={2}
               value={observations}
-              onChange={(e) => setObservations(e.currentTarget.value)}
+              onChange={(e) =>
+                setObservations(e.currentTarget.value.toUpperCase())
+              }
             />
           </Paper>
         </Grid.Col>
 
-        {/* Panel Derecho: Receptor y Montos */}
-        <Grid.Col span={{ base: 12, md: 6 }}>
-          <Paper withBorder p="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+        {/* Panel Derecho: Receptor y Detalle/Montos según Motivo */}
+        <Grid.Col span={{ base: 12, lg: 6 }}>
+          <Paper
+            withBorder
+            p="md"
+            radius="md"
+            style={{ backgroundColor: "#FFFFFF" }}
+          >
             <Title order={4} mb="md" style={{ color: "#1E293B" }}>
-              2. Cliente Receptor y Monto a Ajustar
+              2. Cliente Receptor y Detalle del Ajuste
             </Title>
 
-            <Group grow mb="sm">
-              <Select
-                label="Doc. Identidad"
-                data={[
-                  { value: "6", label: "RUC (6)" },
-                  { value: "1", label: "DNI (1)" },
-                ]}
-                value={clientDocType}
-                onChange={(val) => setClientDocType(val || "6")}
-                required
-              />
-              <TextInput
-                label="Número de Documento"
-                placeholder="20XXXXXXXXX"
-                value={clientDocNumber}
-                onChange={(e) => setClientDocNumber(e.currentTarget.value)}
-                required
-                rightSection={
-                  <ActionIcon
-                    variant="subtle"
-                    color="amber"
-                    onClick={handleSearchClient}
-                    loading={isSearchingClient}
-                    title="Consultar RUC / DNI"
-                  >
-                    <Search size={16} />
-                  </ActionIcon>
-                }
-              />
-            </Group>
+            <Grid mb="sm">
+              <Grid.Col span={{ base: 12, sm: 4 }}>
+                <Select
+                  label="Doc. Identidad"
+                  data={[
+                    { value: "6", label: "RUC (6)" },
+                    { value: "1", label: "DNI (1)" },
+                  ]}
+                  value={clientDocType}
+                  onChange={(val) => setClientDocType(val || "6")}
+                  required
+                />
+              </Grid.Col>
+              <Grid.Col span={{ base: 12, sm: 8 }}>
+                <TextInput
+                  label="Número de Documento"
+                  placeholder="20XXXXXXXXX"
+                  value={clientDocNumber}
+                  onChange={(e) =>
+                    setClientDocNumber(e.currentTarget.value.toUpperCase())
+                  }
+                  required
+                  rightSection={
+                    <ActionIcon
+                      variant="subtle"
+                      color="amber"
+                      onClick={handleSearchClient}
+                      loading={isSearchingClient}
+                      title="Consultar RUC / DNI"
+                    >
+                      <Search size={16} />
+                    </ActionIcon>
+                  }
+                />
+              </Grid.Col>
+            </Grid>
 
             <TextInput
               label="Razón Social / Nombre Completo"
               placeholder="Nombre del cliente"
               value={clientName}
-              onChange={(e) => setClientName(e.currentTarget.value)}
+              onChange={(e) =>
+                setClientName(e.currentTarget.value.toUpperCase())
+              }
               required
               mb="md"
             />
 
-            <Divider my="sm" label="Valores Monetarios" labelPosition="center" />
-
-            <NumberInput
-              label={`Base Imponible / Monto sin IGV (${currency === "PEN" ? "S/" : "$"})`}
-              placeholder="0.00"
-              value={amount}
-              onChange={(val) => setAmount(Number(val) || 0)}
-              decimalScale={2}
-              min={0}
-              required
-              mb="sm"
+            <Divider
+              my="sm"
+              label={
+                isItemReturnMode
+                  ? "Devolución por Ítem (Elegir ítems, Cantidad y Valor)"
+                  : isItemDiscountMode
+                    ? "Descuento por Ítem (Solo ingresar descuento)"
+                    : isValueDecreaseMode
+                      ? "Disminución en el Valor"
+                      : isPaymentAdjustMode
+                        ? "Ajustes de Montos y/o Fechas de Pago"
+                        : "Valores Monetarios"
+              }
+              labelPosition="center"
             />
 
-            <TextInput
-              label="Descripción del Ítem a Ajustar"
-              placeholder="Ej. Anulación total de la operación"
-              value={description}
-              onChange={(e) => setDescription(e.currentTarget.value)}
-              mb="md"
-            />
+            {/* MODO 07: DEVOLUCIÓN POR ÍTEM */}
+            {isItemReturnMode && (
+              <Box mb="md">
+                <Group justify="space-between" mb="xs">
+                  <Text size="xs" c="dimmed">
+                    Marque los ítems a devolver y edite cantidad y valor
+                    unitario:
+                  </Text>
+                  <Button
+                    size="compact-xs"
+                    variant="light"
+                    leftSection={<Plus size={12} />}
+                    onClick={handleAddManualNoteItem}
+                  >
+                    + Agregar Ítem
+                  </Button>
+                </Group>
+                <Table.ScrollContainer minWidth={560}>
+                  <Table
+                    verticalSpacing="xs"
+                    striped
+                    withTableBorder
+                    withColumnBorders
+                  >
+                    <Table.Thead>
+                      <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
+                        <Table.Th style={{ width: 34 }}></Table.Th>
+                        <Table.Th>Descripción</Table.Th>
+                        <Table.Th style={{ width: 95 }}>Cant. Dev.</Table.Th>
+                        <Table.Th style={{ width: 105 }}>V. Unit.</Table.Th>
+                        <Table.Th style={{ width: 95, textAlign: "right" }}>
+                          Importe
+                        </Table.Th>
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {noteItems.length === 0 ? (
+                        <Table.Tr>
+                          <Table.Td colSpan={5}>
+                            <Text size="xs" c="dimmed" ta="center" py="xs">
+                              Seleccione un comprobante emitido o agregue un
+                              ítem manualmente.
+                            </Text>
+                          </Table.Td>
+                        </Table.Tr>
+                      ) : (
+                        noteItems.map((it, idx) => {
+                          const rowTotal =
+                            (Number(it.quantity) || 0) *
+                            (Number(it.unit_value) || 0) *
+                            1.18;
+                          return (
+                            <Table.Tr key={idx}>
+                              <Table.Td>
+                                <Checkbox
+                                  size="xs"
+                                  checked={it.selected}
+                                  onChange={(e) =>
+                                    handleUpdateNoteItem(
+                                      idx,
+                                      "selected",
+                                      e.currentTarget.checked,
+                                    )
+                                  }
+                                />
+                              </Table.Td>
+                              <Table.Td>
+                                <TextInput
+                                  size="xs"
+                                  value={it.description}
+                                  onChange={(e) =>
+                                    handleUpdateNoteItem(
+                                      idx,
+                                      "description",
+                                      e.currentTarget.value,
+                                    )
+                                  }
+                                />
+                              </Table.Td>
+                              <Table.Td>
+                                <NumberInput
+                                  size="xs"
+                                  min={0.000001}
+                                  decimalScale={6}
+                                  value={it.quantity}
+                                  disabled={!it.selected}
+                                  onChange={(val) =>
+                                    handleUpdateNoteItem(
+                                      idx,
+                                      "quantity",
+                                      Number(val) || 0,
+                                    )
+                                  }
+                                />
+                              </Table.Td>
+                              <Table.Td>
+                                <NumberInput
+                                  size="xs"
+                                  min={0}
+                                  decimalScale={6}
+                                  value={it.unit_value}
+                                  disabled={!it.selected}
+                                  onChange={(val) =>
+                                    handleUpdateNoteItem(
+                                      idx,
+                                      "unit_value",
+                                      Number(val) || 0,
+                                    )
+                                  }
+                                />
+                              </Table.Td>
+                              <Table.Td style={{ textAlign: "right" }}>
+                                <Text size="xs" fw={600}>
+                                  {currencySymbol} {rowTotal.toFixed(2)}
+                                </Text>
+                              </Table.Td>
+                            </Table.Tr>
+                          );
+                        })
+                      )}
+                    </Table.Tbody>
+                  </Table>
+                </Table.ScrollContainer>
+              </Box>
+            )}
 
-            <Paper p="sm" radius="sm" style={{ backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0" }}>
-              <Group justify="space-between" mb={4}>
-                <Text size="xs" c="dimmed">
-                  Base Gravada:
-                </Text>
-                <Text size="sm" fw={600}>
-                  {currency === "PEN" ? "S/" : "$"} {amount.toFixed(2)}
-                </Text>
-              </Group>
-              <Group justify="space-between" mb={4}>
-                <Text size="xs" c="dimmed">
-                  I.G.V. (18%):
-                </Text>
-                <Text size="sm" fw={600}>
-                  {currency === "PEN" ? "S/" : "$"} {(amount * 0.18).toFixed(2)}
-                </Text>
-              </Group>
-              <Divider my={4} />
-              <Group justify="space-between">
-                <Text size="sm" fw={700} c="dark.8">
-                  Importe Total de la Nota:
-                </Text>
-                <Text size="lg" fw={800} c="amber.9">
-                  {currency === "PEN" ? "S/" : "$"} {(amount * 1.18).toFixed(2)}
-                </Text>
-              </Group>
+            {/* MODO 05: DESCUENTO POR ÍTEM */}
+            {isItemDiscountMode && (
+              <Box mb="md">
+                <Group justify="space-between" mb="xs">
+                  <Text size="xs" c="dimmed">
+                    Marque los ítems y digite únicamente el descuento por ítem
+                    (sin IGV):
+                  </Text>
+                  <Button
+                    size="compact-xs"
+                    variant="light"
+                    leftSection={<Plus size={12} />}
+                    onClick={handleAddManualNoteItem}
+                  >
+                    + Agregar Ítem
+                  </Button>
+                </Group>
+                <Table.ScrollContainer minWidth={540}>
+                  <Table
+                    verticalSpacing="xs"
+                    striped
+                    withTableBorder
+                    withColumnBorders
+                  >
+                    <Table.Thead>
+                      <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
+                        <Table.Th style={{ width: 34 }}></Table.Th>
+                        <Table.Th>Descripción (Solo lectura)</Table.Th>
+                        <Table.Th style={{ width: 70 }}>Cant.</Table.Th>
+                        <Table.Th style={{ width: 125 }}>
+                          Descuento ({currencySymbol})
+                        </Table.Th>
+                        <Table.Th style={{ width: 95, textAlign: "right" }}>
+                          c/ IGV
+                        </Table.Th>
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {noteItems.length === 0 ? (
+                        <Table.Tr>
+                          <Table.Td colSpan={5}>
+                            <Text size="xs" c="dimmed" ta="center" py="xs">
+                              Seleccione un comprobante emitido para elegir los
+                              ítems a descontar.
+                            </Text>
+                          </Table.Td>
+                        </Table.Tr>
+                      ) : (
+                        noteItems.map((it, idx) => {
+                          const discWithIgv =
+                            (Number(it.discount_amount) || 0) * 1.18;
+                          return (
+                            <Table.Tr key={idx}>
+                              <Table.Td>
+                                <Checkbox
+                                  size="xs"
+                                  checked={it.selected}
+                                  onChange={(e) =>
+                                    handleUpdateNoteItem(
+                                      idx,
+                                      "selected",
+                                      e.currentTarget.checked,
+                                    )
+                                  }
+                                />
+                              </Table.Td>
+                              <Table.Td>
+                                <Text size="xs" lineClamp={2}>
+                                  {it.description || "Ítem sin descripción"}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <Text size="xs" c="dimmed">
+                                  {it.original_quantity} {it.unit_code}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <NumberInput
+                                  size="xs"
+                                  min={0}
+                                  decimalScale={2}
+                                  value={it.discount_amount}
+                                  disabled={!it.selected}
+                                  onChange={(val) =>
+                                    handleUpdateNoteItem(
+                                      idx,
+                                      "discount_amount",
+                                      Number(val) || 0,
+                                    )
+                                  }
+                                />
+                              </Table.Td>
+                              <Table.Td style={{ textAlign: "right" }}>
+                                <Text size="xs" fw={600}>
+                                  {currencySymbol} {discWithIgv.toFixed(2)}
+                                </Text>
+                              </Table.Td>
+                            </Table.Tr>
+                          );
+                        })
+                      )}
+                    </Table.Tbody>
+                  </Table>
+                </Table.ScrollContainer>
+              </Box>
+            )}
+
+            {/* MODO 13: AJUSTES - MONTOS Y/O FECHAS DE PAGO */}
+            {isPaymentAdjustMode && (
+              <Box mb="md">
+                <Paper
+                  withBorder
+                  p="xs"
+                  radius="sm"
+                  mb="sm"
+                  style={{ backgroundColor: "#F0F9FF", borderColor: "#BAE6FD" }}
+                >
+                  <Group justify="space-between" mb="xs" wrap="wrap">
+                    <Box>
+                      <Text size="xs" fw={700} c="cyan.9">
+                        Información de Crédito (Monto Neto Pendiente de Pago)
+                      </Text>
+                      <Group gap="md" mt={4}>
+                        <Badge color="gray" variant="light">
+                          Dice: {currencySymbol}{" "}
+                          {originalCreditAmount.toFixed(2)}
+                        </Badge>
+                        <Badge color="teal" variant="filled">
+                          Debe Decir: {currencySymbol}{" "}
+                          {adjustedCreditTotal.toFixed(2)}
+                        </Badge>
+                      </Group>
+                    </Box>
+                    <Button
+                      size="compact-xs"
+                      color="cyan"
+                      variant="light"
+                      leftSection={<Plus size={12} />}
+                      onClick={handleAddInstallment}
+                    >
+                      Agregar Cuota
+                    </Button>
+                  </Group>
+
+                  <Table.ScrollContainer minWidth={440}>
+                    <Table
+                      verticalSpacing="xs"
+                      striped
+                      withTableBorder
+                      withColumnBorders
+                    >
+                      <Table.Thead>
+                        <Table.Tr style={{ backgroundColor: "#E0F2FE" }}>
+                          <Table.Th style={{ width: 65 }}>N° Cuota</Table.Th>
+                          <Table.Th>Fecha de Vencimiento</Table.Th>
+                          <Table.Th style={{ width: 130 }}>
+                            Monto Cuota ({currencySymbol})
+                          </Table.Th>
+                          <Table.Th style={{ width: 42 }}></Table.Th>
+                        </Table.Tr>
+                      </Table.Thead>
+                      <Table.Tbody>
+                        {noteInstallments.map((inst, idx) => (
+                          <Table.Tr key={idx}>
+                            <Table.Td>
+                              <Text size="xs" fw={600}>
+                                Cuota {inst.number}
+                              </Text>
+                            </Table.Td>
+                            <Table.Td>
+                              <TextInput
+                                size="xs"
+                                type="date"
+                                value={inst.due_date}
+                                onChange={(e) =>
+                                  handleUpdateInstallment(
+                                    idx,
+                                    "due_date",
+                                    e.currentTarget.value,
+                                  )
+                                }
+                              />
+                            </Table.Td>
+                            <Table.Td>
+                              <NumberInput
+                                size="xs"
+                                min={0.01}
+                                decimalScale={2}
+                                value={inst.amount}
+                                onChange={(val) =>
+                                  handleUpdateInstallment(
+                                    idx,
+                                    "amount",
+                                    Number(val) || 0,
+                                  )
+                                }
+                              />
+                            </Table.Td>
+                            <Table.Td style={{ textAlign: "center" }}>
+                              <ActionIcon
+                                color="red"
+                                variant="subtle"
+                                size="sm"
+                                disabled={noteInstallments.length === 1}
+                                onClick={() => handleRemoveInstallment(idx)}
+                              >
+                                <Trash2 size={14} />
+                              </ActionIcon>
+                            </Table.Td>
+                          </Table.Tr>
+                        ))}
+                      </Table.Tbody>
+                    </Table>
+                  </Table.ScrollContainer>
+                </Paper>
+
+                {noteItems.length > 0 && (
+                  <Box>
+                    <Text size="xs" fw={600} c="dimmed" mb={4}>
+                      Ítems de referencia de la factura (puede eliminar ítems):
+                    </Text>
+                    <Table.ScrollContainer minWidth={420}>
+                      <Table
+                        verticalSpacing="xs"
+                        striped
+                        withTableBorder
+                        withColumnBorders
+                      >
+                        <Table.Thead>
+                          <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
+                            <Table.Th>Descripción</Table.Th>
+                            <Table.Th style={{ width: 80 }}>Cant.</Table.Th>
+                            <Table.Th style={{ width: 42 }}></Table.Th>
+                          </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                          {noteItems.map((it, idx) => (
+                            <Table.Tr key={idx}>
+                              <Table.Td>
+                                <Text size="xs">{it.description}</Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <Text size="xs">
+                                  {it.quantity} {it.unit_code}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td style={{ textAlign: "center" }}>
+                                <ActionIcon
+                                  color="red"
+                                  variant="subtle"
+                                  size="sm"
+                                  onClick={() => handleRemoveNoteItem(idx)}
+                                >
+                                  <Trash2 size={14} />
+                                </ActionIcon>
+                              </Table.Td>
+                            </Table.Tr>
+                          ))}
+                        </Table.Tbody>
+                      </Table>
+                    </Table.ScrollContainer>
+                  </Box>
+                )}
+              </Box>
+            )}
+
+            {/* MODO ESTÁNDAR Y MOTIVO 09 (DISMINUCIÓN EN EL VALOR) */}
+            {!isItemReturnMode &&
+              !isItemDiscountMode &&
+              !isPaymentAdjustMode && (
+                <>
+                  <NumberInput
+                    label={
+                      isValueDecreaseMode
+                        ? `Monto de Disminución sin IGV (${currencySymbol})`
+                        : `Base Imponible / Monto sin IGV (${currencySymbol})`
+                    }
+                    placeholder="0.00"
+                    value={amount}
+                    onChange={(val) => setAmount(Number(val) || 0)}
+                    decimalScale={2}
+                    min={0}
+                    required
+                    mb="sm"
+                  />
+
+                  <TextInput
+                    label="Descripción del Ítem a Ajustar"
+                    placeholder={
+                      isValueDecreaseMode
+                        ? "Ej. Disminución en el valor de la operación"
+                        : "Ej. Anulación total de la operación"
+                    }
+                    value={description}
+                    onChange={(e) =>
+                      setDescription(e.currentTarget.value.toUpperCase())
+                    }
+                    mb="md"
+                  />
+                </>
+              )}
+
+            <Paper
+              p="sm"
+              radius="sm"
+              style={{
+                backgroundColor: "#F8FAFC",
+                border: "1px solid #E2E8F0",
+              }}
+            >
+              {isPaymentAdjustMode ? (
+                <>
+                  <Group justify="space-between" mb={4}>
+                    <Text size="xs" c="dimmed">
+                      Importe Tributario NC (Norma SUNAT Motivo 13):
+                    </Text>
+                    <Text size="sm" fw={600}>
+                      {currencySymbol} 0.00
+                    </Text>
+                  </Group>
+                  <Group justify="space-between">
+                    <Text size="sm" fw={700} c="dark.8">
+                      Nuevo Monto Neto Pendiente (Cuotas):
+                    </Text>
+                    <Text size="lg" fw={800} c="teal.8">
+                      {currencySymbol} {adjustedCreditTotal.toFixed(2)}
+                    </Text>
+                  </Group>
+                </>
+              ) : (
+                <>
+                  <Group justify="space-between" mb={4}>
+                    <Text size="xs" c="dimmed">
+                      Base Gravada:
+                    </Text>
+                    <Text size="sm" fw={600}>
+                      {currencySymbol} {computedBaseAmount.toFixed(2)}
+                    </Text>
+                  </Group>
+                  <Group justify="space-between" mb={4}>
+                    <Text size="xs" c="dimmed">
+                      I.G.V. (18%):
+                    </Text>
+                    <Text size="sm" fw={600}>
+                      {currencySymbol} {computedIgv.toFixed(2)}
+                    </Text>
+                  </Group>
+                  <Divider my={4} />
+                  <Group justify="space-between">
+                    <Text size="sm" fw={700} c="dark.8">
+                      Importe Total de la Nota:
+                    </Text>
+                    <Text size="lg" fw={800} c="amber.9">
+                      {currencySymbol} {computedTotal.toFixed(2)}
+                    </Text>
+                  </Group>
+                </>
+              )}
             </Paper>
 
             <Button

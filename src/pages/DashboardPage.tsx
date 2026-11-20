@@ -50,11 +50,14 @@ export const DashboardPage: React.FC = () => {
       setLoading(true);
       try {
         const queryParams = new URLSearchParams();
-        if (activeCompany) queryParams.set("company_id", activeCompany.id.toString());
+        if (activeCompany)
+          queryParams.set("company_id", activeCompany.id.toString());
         if (isTestMode) queryParams.set("is_test_mode", "true");
         if (startDate) queryParams.set("start_date", startDate);
         if (endDate) queryParams.set("end_date", endDate);
-        const res = await apiRequest(`/dashboard/stats?${queryParams.toString()}`);
+        const res = await apiRequest(
+          `/dashboard/stats?${queryParams.toString()}`,
+        );
         setStats(res);
       } catch (err) {
         console.error("Error loading dashboard stats:", err);
@@ -137,7 +140,7 @@ export const DashboardPage: React.FC = () => {
           </Button>
           <Button
             component={Link}
-            to="/guias-remision"
+            to="/guias"
             leftSection={<Truck size={16} />}
             variant="default"
           >
@@ -152,7 +155,12 @@ export const DashboardPage: React.FC = () => {
           const Icon = kpi.icon;
           return (
             <Grid.Col key={idx} span={{ base: 12, sm: 6, md: 2.4 }}>
-              <Paper withBorder p="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+              <Paper
+                withBorder
+                p="md"
+                radius="md"
+                style={{ backgroundColor: "#FFFFFF" }}
+              >
                 <Group justify="space-between" mb="xs">
                   <Text size="xs" fw={700} c="dimmed" tt="uppercase">
                     {kpi.title}
@@ -175,14 +183,20 @@ export const DashboardPage: React.FC = () => {
       <Grid mb="lg">
         {/* Gráfico 1: Evolución Mensual de Ventas en Soles */}
         <Grid.Col span={{ base: 12, md: 8 }}>
-          <Paper withBorder p="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+          <Paper
+            withBorder
+            p="md"
+            radius="md"
+            style={{ backgroundColor: "#FFFFFF" }}
+          >
             <Group justify="space-between" mb="md">
               <div>
                 <Title order={4} style={{ color: "#0F172A" }}>
                   Evolución Mensual de Facturación (Soles)
                 </Title>
                 <Text size="xs" c="dimmed">
-                  Tendencia de ingresos de los últimos 6 meses en operaciones comerciales
+                  Tendencia de ingresos de los últimos 6 meses en operaciones
+                  comerciales
                 </Text>
               </div>
               <Badge color="orange" variant="light">
@@ -192,20 +206,44 @@ export const DashboardPage: React.FC = () => {
 
             <Box style={{ width: "100%", height: 300 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={stats.monthly_trend} margin={{ top: 10, right: 30, left: 10, bottom: 0 }}>
+                <AreaChart
+                  data={stats.monthly_trend}
+                  margin={{ top: 10, right: 30, left: 10, bottom: 0 }}
+                >
                   <defs>
-                    <linearGradient id="salesPenGradient" x1="0" y1="0" x2="0" y2="1">
+                    <linearGradient
+                      id="salesPenGradient"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
                       <stop offset="5%" stopColor="#D97706" stopOpacity={0.8} />
-                      <stop offset="95%" stopColor="#D97706" stopOpacity={0.0} />
+                      <stop
+                        offset="95%"
+                        stopColor="#D97706"
+                        stopOpacity={0.0}
+                      />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                  <XAxis dataKey="month_name" stroke="#64748B" fontSize={12} tickLine={false} />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="#E2E8F0"
+                  />
+                  <XAxis
+                    dataKey="month_name"
+                    stroke="#64748B"
+                    fontSize={12}
+                    tickLine={false}
+                  />
                   <YAxis
                     stroke="#64748B"
                     fontSize={12}
                     tickLine={false}
-                    tickFormatter={(val) => `S/ ${val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val}`}
+                    tickFormatter={(val) =>
+                      `S/ ${val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val}`
+                    }
                   />
                   <RechartsTooltip
                     formatter={(value: any) => [
@@ -229,7 +267,12 @@ export const DashboardPage: React.FC = () => {
 
         {/* Gráfico 2: Composición de Operaciones y Traslados */}
         <Grid.Col span={{ base: 12, md: 4 }}>
-          <Paper withBorder p="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+          <Paper
+            withBorder
+            p="md"
+            radius="md"
+            style={{ backgroundColor: "#FFFFFF" }}
+          >
             <Title order={4} mb="xs" style={{ color: "#0F172A" }}>
               Actividad Operativa Mensual
             </Title>
@@ -239,14 +282,36 @@ export const DashboardPage: React.FC = () => {
 
             <Box style={{ width: "100%", height: 300 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stats.monthly_trend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                  <XAxis dataKey="month" stroke="#64748B" fontSize={11} tickLine={false} />
+                <BarChart
+                  data={stats.monthly_trend}
+                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="#E2E8F0"
+                  />
+                  <XAxis
+                    dataKey="month"
+                    stroke="#64748B"
+                    fontSize={11}
+                    tickLine={false}
+                  />
                   <YAxis stroke="#64748B" fontSize={11} tickLine={false} />
                   <RechartsTooltip />
                   <Legend />
-                  <Bar dataKey="total_operations" name="Comprobantes" fill="#0F172A" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="total_despatches" name="Guías (GRE)" fill="#D97706" radius={[4, 4, 0, 0]} />
+                  <Bar
+                    dataKey="total_operations"
+                    name="Comprobantes"
+                    fill="#0F172A"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="total_despatches"
+                    name="Guías (GRE)"
+                    fill="#D97706"
+                    radius={[4, 4, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </Box>
@@ -257,7 +322,13 @@ export const DashboardPage: React.FC = () => {
       {/* Distribución por Estado y Tipo + Últimas Operaciones */}
       <Grid>
         <Grid.Col span={{ base: 12, md: 4 }}>
-          <Paper withBorder p="md" radius="md" mb="md" style={{ backgroundColor: "#FFFFFF" }}>
+          <Paper
+            withBorder
+            p="md"
+            radius="md"
+            mb="md"
+            style={{ backgroundColor: "#FFFFFF" }}
+          >
             <Title order={4} mb="sm" style={{ color: "#0F172A" }}>
               Estado ante SUNAT
             </Title>
@@ -270,12 +341,25 @@ export const DashboardPage: React.FC = () => {
               };
               const StatusIcon = icons[st.status] || CheckCircle;
               return (
-                <Group key={idx} justify="space-between" py="xs" style={{ borderBottom: "1px solid #F1F5F9" }}>
+                <Group
+                  key={idx}
+                  justify="space-between"
+                  py="xs"
+                  style={{ borderBottom: "1px solid #F1F5F9" }}
+                >
                   <Group gap="xs">
                     <StatusIcon size={16} color={st.color} />
                     <Text size="sm">{st.label}</Text>
                   </Group>
-                  <Badge color={st.status === "accepted" ? "teal" : st.status === "pending" ? "orange" : "gray"}>
+                  <Badge
+                    color={
+                      st.status === "accepted"
+                        ? "teal"
+                        : st.status === "pending"
+                          ? "orange"
+                          : "gray"
+                    }
+                  >
                     {st.count}
                   </Badge>
                 </Group>
@@ -283,18 +367,31 @@ export const DashboardPage: React.FC = () => {
             })}
           </Paper>
 
-          <Paper withBorder p="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+          <Paper
+            withBorder
+            p="md"
+            radius="md"
+            style={{ backgroundColor: "#FFFFFF" }}
+          >
             <Title order={4} mb="sm" style={{ color: "#0F172A" }}>
               Tipos de Comprobantes Emitidos
             </Title>
             {stats.type_distribution?.map((tp: any, idx: number) => (
-              <Group key={idx} justify="space-between" py="xs" style={{ borderBottom: "1px solid #F1F5F9" }}>
+              <Group
+                key={idx}
+                justify="space-between"
+                py="xs"
+                style={{ borderBottom: "1px solid #F1F5F9" }}
+              >
                 <div>
                   <Text size="sm" fw={600}>
                     {tp.label}
                   </Text>
                   <Text size="xs" c="dimmed">
-                    Total: S/ {Number(tp.total_amount_pen).toLocaleString("es-PE", { minimumFractionDigits: 2 })}
+                    Total: S/{" "}
+                    {Number(tp.total_amount_pen).toLocaleString("es-PE", {
+                      minimumFractionDigits: 2,
+                    })}
                   </Text>
                 </div>
                 <Badge variant="outline" color="dark">
@@ -307,7 +404,12 @@ export const DashboardPage: React.FC = () => {
 
         {/* Tabla de Operaciones Recientes */}
         <Grid.Col span={{ base: 12, md: 8 }}>
-          <Paper withBorder p="md" radius="md" style={{ backgroundColor: "#FFFFFF" }}>
+          <Paper
+            withBorder
+            p="md"
+            radius="md"
+            style={{ backgroundColor: "#FFFFFF" }}
+          >
             <Group justify="space-between" mb="md">
               <div>
                 <Title order={4} style={{ color: "#0F172A" }}>
@@ -329,57 +431,77 @@ export const DashboardPage: React.FC = () => {
               </Button>
             </Group>
 
-            <Table verticalSpacing="sm" striped highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Tipo / Número</Table.Th>
-                  <Table.Th>Fecha</Table.Th>
-                  <Table.Th>Cliente</Table.Th>
-                  <Table.Th>Total</Table.Th>
-                  <Table.Th>Estado</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {stats.recent_operations?.map((op: any) => (
-                  <Table.Tr key={op.id}>
-                    <Table.Td>
-                      <Text size="xs" fw={700}>
-                        {op.type_label}
-                      </Text>
-                      <Text size="11px" c="dimmed" style={{ fontFamily: "monospace" }}>
-                        {op.document_number}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="xs">{op.date}</Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="xs" fw={500} lineClamp={1}>
-                        {op.client_name}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="xs" fw={700}>
-                        {op.currency === "PEN" ? "S/" : "$"} {Number(op.total).toLocaleString("es-PE", { minimumFractionDigits: 2 })}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge
-                        size="xs"
-                        color={op.status === "accepted" ? "teal" : op.status === "pending" ? "orange" : "gray"}
-                      >
-                        {op.status === "accepted" ? "Aceptado" : op.status}
-                      </Badge>
-                      {op.is_test_mode && (
-                        <Badge size="xs" color="yellow" variant="outline" ml={4}>
-                          Test
-                        </Badge>
-                      )}
-                    </Table.Td>
+            <Table.ScrollContainer minWidth={640}>
+              <Table verticalSpacing="sm" striped highlightOnHover>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Tipo / Número</Table.Th>
+                    <Table.Th>Fecha</Table.Th>
+                    <Table.Th>Cliente</Table.Th>
+                    <Table.Th>Total</Table.Th>
+                    <Table.Th>Estado</Table.Th>
                   </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
+                </Table.Thead>
+                <Table.Tbody>
+                  {stats.recent_operations?.map((op: any) => (
+                    <Table.Tr key={op.id}>
+                      <Table.Td>
+                        <Text size="xs" fw={700}>
+                          {op.type_label}
+                        </Text>
+                        <Text
+                          size="11px"
+                          c="dimmed"
+                          style={{ fontFamily: "monospace" }}
+                        >
+                          {op.document_number}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs">{op.date}</Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs" fw={500} lineClamp={1}>
+                          {op.client_name}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs" fw={700}>
+                          {op.currency === "PEN" ? "S/" : "$"}{" "}
+                          {Number(op.total).toLocaleString("es-PE", {
+                            minimumFractionDigits: 2,
+                          })}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge
+                          size="xs"
+                          color={
+                            op.status === "accepted"
+                              ? "teal"
+                              : op.status === "pending"
+                                ? "orange"
+                                : "gray"
+                          }
+                        >
+                          {op.status === "accepted" ? "Aceptado" : op.status}
+                        </Badge>
+                        {op.is_test_mode && (
+                          <Badge
+                            size="xs"
+                            color="yellow"
+                            variant="outline"
+                            ml={4}
+                          >
+                            Test
+                          </Badge>
+                        )}
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
           </Paper>
         </Grid.Col>
       </Grid>

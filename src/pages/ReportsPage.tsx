@@ -83,7 +83,8 @@ export const ReportsPage: React.FC = () => {
   const [downloadingTxt, setDownloadingTxt] = useState<boolean>(false);
 
   // Modal Registrar Factura de Compra
-  const [purchaseModalOpened, setPurchaseModalOpened] = useState<boolean>(false);
+  const [purchaseModalOpened, setPurchaseModalOpened] =
+    useState<boolean>(false);
   const [suppRuc, setSuppRuc] = useState<string>("");
   const [suppName, setSuppName] = useState<string>("");
   const [searchingSupp, setSearchingSupp] = useState<boolean>(false);
@@ -198,10 +199,16 @@ export const ReportsPage: React.FC = () => {
 
   const handleSavePurchase = async () => {
     if (!activeCompany) return;
-    if (!suppRuc.trim() || !suppName.trim() || !pSeries.trim() || !pCorrelative.trim()) {
+    if (
+      !suppRuc.trim() ||
+      !suppName.trim() ||
+      !pSeries.trim() ||
+      !pCorrelative.trim()
+    ) {
       notifications.show({
         title: "Faltan datos",
-        message: "Complete RUC, Razón Social, Serie y Correlativo del comprobante de compra",
+        message:
+          "Complete RUC, Razón Social, Serie y Correlativo del comprobante de compra",
         color: "red",
       });
       return;
@@ -235,8 +242,14 @@ export const ReportsPage: React.FC = () => {
               description: pGoodsDesc.trim() || "Mineral en bruto sin procesar",
               unit_code: pUnitCode,
               quantity: pQuantity,
-              unit_value: pQuantity > 0 ? Number((pTaxableBase / pQuantity).toFixed(4)) : pTaxableBase,
-              unit_price: pQuantity > 0 ? Number((pTotal / pQuantity).toFixed(4)) : pTotal,
+              unit_value:
+                pQuantity > 0
+                  ? Number((pTaxableBase / pQuantity).toFixed(4))
+                  : pTaxableBase,
+              unit_price:
+                pQuantity > 0
+                  ? Number((pTotal / pQuantity).toFixed(4))
+                  : pTotal,
               total: pTotal,
             },
           ],
@@ -303,7 +316,8 @@ export const ReportsPage: React.FC = () => {
 
       notifications.show({
         title: "TXT de Compras Descargado",
-        message: "Archivo estructurado .TXT con desglose de importes y descripción descargado con éxito",
+        message:
+          "Archivo estructurado .TXT con desglose de importes y descripción descargado con éxito",
         color: "teal",
       });
     } catch (err: any) {
@@ -388,7 +402,11 @@ export const ReportsPage: React.FC = () => {
           </Title>
         </div>
 
-        <Badge size="lg" color={isTestMode ? "orange" : "green"} variant="light">
+        <Badge
+          size="lg"
+          color={isTestMode ? "orange" : "green"}
+          variant="light"
+        >
           {isTestMode ? "Reportes Modo Prueba" : "Reportes Modo Real SUNAT"}
         </Badge>
       </Group>
@@ -413,10 +431,13 @@ export const ReportsPage: React.FC = () => {
             </ThemeIcon>
             <div>
               <Title order={4} style={{ color: "#0F172A" }}>
-                Comprobantes de Compra, Comparativa Ventas vs Costos y Exportación .TXT
+                Comprobantes de Compra, Comparativa Ventas vs Costos y
+                Exportación .TXT
               </Title>
               <Text size="xs" c="dimmed">
-                Sincronice las compras desde Factos, previsualice la información completa (con descripción de bienes e importes) y exporte a formato estructurado .TXT
+                Sincronice las compras desde Factos, previsualice la información
+                completa (con descripción de bienes e importes) y exporte a
+                formato estructurado .TXT
               </Text>
             </div>
           </Group>
@@ -462,7 +483,7 @@ export const ReportsPage: React.FC = () => {
             <input
               type="date"
               value={purchStartDate}
-              onChange={(e) => setPurchStartDate(e.target.value)}
+              onChange={(e) => setPurchStartDate(e.target.value.toUpperCase())}
               style={{
                 padding: "6px 10px",
                 borderRadius: 6,
@@ -478,7 +499,7 @@ export const ReportsPage: React.FC = () => {
             <input
               type="date"
               value={purchEndDate}
-              onChange={(e) => setPurchEndDate(e.target.value)}
+              onChange={(e) => setPurchEndDate(e.target.value.toUpperCase())}
               style={{
                 padding: "6px 10px",
                 borderRadius: 6,
@@ -492,48 +513,86 @@ export const ReportsPage: React.FC = () => {
         {/* Tarjetas de Comparativa Ventas vs Costos */}
         {comparison && (
           <SimpleGrid cols={{ base: 1, sm: 4 }} mb="md">
-            <Card withBorder p="sm" radius="md" style={{ backgroundColor: "#F0FDF4" }}>
+            <Card
+              withBorder
+              p="sm"
+              radius="md"
+              style={{ backgroundColor: "#F0FDF4" }}
+            >
               <Text size="xs" fw={700} c="teal.9">
                 VENTAS EMITIDAS ({comparison.sales?.count || 0} comp.)
               </Text>
               <Text size="lg" fw={800} c="teal.9">
-                S/ {Number(comparison.sales?.total || 0).toLocaleString("es-PE", { minimumFractionDigits: 2 })}
+                S/{" "}
+                {Number(comparison.sales?.total || 0).toLocaleString("es-PE", {
+                  minimumFractionDigits: 2,
+                })}
               </Text>
               <Text size="11px" c="dimmed">
-                Base Gravada: S/ {Number(comparison.sales?.taxable_base || 0).toFixed(2)} • IGV: S/ {Number(comparison.sales?.igv || 0).toFixed(2)}
+                Base Gravada: S/{" "}
+                {Number(comparison.sales?.taxable_base || 0).toFixed(2)} • IGV:
+                S/ {Number(comparison.sales?.igv || 0).toFixed(2)}
               </Text>
             </Card>
 
-            <Card withBorder p="sm" radius="md" style={{ backgroundColor: "#FEF2F2" }}>
+            <Card
+              withBorder
+              p="sm"
+              radius="md"
+              style={{ backgroundColor: "#FEF2F2" }}
+            >
               <Text size="xs" fw={700} c="red.9">
                 COSTOS / COMPRAS ({comparison.purchases?.count || 0} comp.)
               </Text>
               <Text size="lg" fw={800} c="red.9">
-                S/ {Number(comparison.purchases?.total || 0).toLocaleString("es-PE", { minimumFractionDigits: 2 })}
+                S/{" "}
+                {Number(comparison.purchases?.total || 0).toLocaleString(
+                  "es-PE",
+                  { minimumFractionDigits: 2 },
+                )}
               </Text>
               <Text size="11px" c="dimmed">
-                Base Gravada: S/ {Number(comparison.purchases?.taxable_base || 0).toFixed(2)} • IGV: S/ {Number(comparison.purchases?.igv || 0).toFixed(2)}
+                Base Gravada: S/{" "}
+                {Number(comparison.purchases?.taxable_base || 0).toFixed(2)} •
+                IGV: S/ {Number(comparison.purchases?.igv || 0).toFixed(2)}
               </Text>
             </Card>
 
-            <Card withBorder p="sm" radius="md" style={{ backgroundColor: "#EFF6FF" }}>
+            <Card
+              withBorder
+              p="sm"
+              radius="md"
+              style={{ backgroundColor: "#EFF6FF" }}
+            >
               <Text size="xs" fw={700} c="blue.9">
                 MARGEN BRUTO IMPONIBLE
               </Text>
               <Text size="lg" fw={800} c="blue.9">
-                S/ {Number(comparison.comparison?.margin_taxable || 0).toLocaleString("es-PE", { minimumFractionDigits: 2 })}
+                S/{" "}
+                {Number(
+                  comparison.comparison?.margin_taxable || 0,
+                ).toLocaleString("es-PE", { minimumFractionDigits: 2 })}
               </Text>
               <Text size="11px" c="dimmed">
-                Rentabilidad sobre ventas: {comparison.comparison?.gross_margin_percentage || 0}%
+                Rentabilidad sobre ventas:{" "}
+                {comparison.comparison?.gross_margin_percentage || 0}%
               </Text>
             </Card>
 
-            <Card withBorder p="sm" radius="md" style={{ backgroundColor: "#FFFBEB" }}>
+            <Card
+              withBorder
+              p="sm"
+              radius="md"
+              style={{ backgroundColor: "#FFFBEB" }}
+            >
               <Text size="xs" fw={700} c="orange.9">
                 IGV NETO DETERMINADO
               </Text>
               <Text size="lg" fw={800} c="orange.9">
-                S/ {Number(comparison.comparison?.net_igv_payable || 0).toLocaleString("es-PE", { minimumFractionDigits: 2 })}
+                S/{" "}
+                {Number(
+                  comparison.comparison?.net_igv_payable || 0,
+                ).toLocaleString("es-PE", { minimumFractionDigits: 2 })}
               </Text>
               <Text size="11px" c="dimmed">
                 IGV Ventas menos Crédito Fiscal Compras
@@ -544,7 +603,8 @@ export const ReportsPage: React.FC = () => {
 
         {/* Tabla de Previsualización de Comprobantes de Compra */}
         <Text size="xs" fw={700} c="dark.8" mb="xs">
-          Vista Previa de Comprobantes de Compra Registrados (Revisión previa a la exportación .TXT):
+          Vista Previa de Comprobantes de Compra Registrados (Revisión previa a
+          la exportación .TXT):
         </Text>
         {loadingPurchases ? (
           <Center p="md">
@@ -553,13 +613,19 @@ export const ReportsPage: React.FC = () => {
         ) : purchases.length === 0 ? (
           <Alert color="gray" variant="light">
             <Text size="xs">
-              No hay comprobantes de compra en el rango seleccionado. Use los botones{" "}
-              <b>«Sincronizar Compras desde Factos»</b> o <b>«+ Registrar Compra Manual»</b>.
+              No hay comprobantes de compra en el rango seleccionado. Use los
+              botones <b>«Sincronizar Compras desde Factos»</b> o{" "}
+              <b>«+ Registrar Compra Manual»</b>.
             </Text>
           </Alert>
         ) : (
           <Box style={{ overflowX: "auto" }}>
-            <Table verticalSpacing="xs" striped withTableBorder withColumnBorders>
+            <Table
+              verticalSpacing="xs"
+              striped
+              withTableBorder
+              withColumnBorders
+            >
               <Table.Thead>
                 <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
                   <Table.Th>Fecha</Table.Th>
@@ -567,10 +633,16 @@ export const ReportsPage: React.FC = () => {
                   <Table.Th>Proveedor (RUC / Razón Social)</Table.Th>
                   <Table.Th>Descripción de Bienes / Servicios</Table.Th>
                   <Table.Th>Moneda / T.C.</Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>Base Gravada</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>
+                    Base Gravada
+                  </Table.Th>
                   <Table.Th style={{ textAlign: "right" }}>IGV</Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>Inaf. / Exon.</Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>Otros Trib.</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>
+                    Inaf. / Exon.
+                  </Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>
+                    Otros Trib.
+                  </Table.Th>
                   <Table.Th style={{ textAlign: "right" }}>Total</Table.Th>
                 </Table.Tr>
               </Table.Thead>
@@ -581,7 +653,11 @@ export const ReportsPage: React.FC = () => {
                       <Text size="xs">{p.issue_date}</Text>
                     </Table.Td>
                     <Table.Td>
-                      <Text size="xs" fw={700} style={{ fontFamily: "monospace" }}>
+                      <Text
+                        size="xs"
+                        fw={700}
+                        style={{ fontFamily: "monospace" }}
+                      >
                         {p.series}-{p.correlative}
                       </Text>
                     </Table.Td>
@@ -616,15 +692,20 @@ export const ReportsPage: React.FC = () => {
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
                       <Text size="xs">
-                        {(Number(p.unaffected || 0) + Number(p.exonerated || 0)).toFixed(2)}
+                        {(
+                          Number(p.unaffected || 0) + Number(p.exonerated || 0)
+                        ).toFixed(2)}
                       </Text>
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
-                      <Text size="xs">{Number(p.other_taxes || 0).toFixed(2)}</Text>
+                      <Text size="xs">
+                        {Number(p.other_taxes || 0).toFixed(2)}
+                      </Text>
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
                       <Text size="xs" fw={700}>
-                        {p.currency === "PEN" ? "S/" : "$"} {Number(p.total).toFixed(2)}
+                        {p.currency === "PEN" ? "S/" : "$"}{" "}
+                        {Number(p.total).toFixed(2)}
                       </Text>
                     </Table.Td>
                   </Table.Tr>
@@ -644,7 +725,8 @@ export const ReportsPage: React.FC = () => {
         variant="light"
       >
         <Text size="xs">
-          Los reportes en Excel cuentan con estructura de Registro de Ventas e Ingresos y Reporte Logístico de Guías de Remisión.
+          Los reportes en Excel cuentan con estructura de Registro de Ventas e
+          Ingresos y Reporte Logístico de Guías de Remisión.
         </Text>
       </Alert>
 
@@ -691,7 +773,9 @@ export const ReportsPage: React.FC = () => {
                 <input
                   type="date"
                   value={salesStartDate}
-                  onChange={(e) => setSalesStartDate(e.target.value)}
+                  onChange={(e) =>
+                    setSalesStartDate(e.target.value.toUpperCase())
+                  }
                   style={{
                     width: "100%",
                     padding: "8px 12px",
@@ -708,7 +792,9 @@ export const ReportsPage: React.FC = () => {
                 <input
                   type="date"
                   value={salesEndDate}
-                  onChange={(e) => setSalesEndDate(e.target.value)}
+                  onChange={(e) =>
+                    setSalesEndDate(e.target.value.toUpperCase())
+                  }
                   style={{
                     width: "100%",
                     padding: "8px 12px",
@@ -806,7 +892,9 @@ export const ReportsPage: React.FC = () => {
                 <input
                   type="date"
                   value={greStartDate}
-                  onChange={(e) => setGreStartDate(e.target.value)}
+                  onChange={(e) =>
+                    setGreStartDate(e.target.value.toUpperCase())
+                  }
                   style={{
                     width: "100%",
                     padding: "8px 12px",
@@ -823,7 +911,7 @@ export const ReportsPage: React.FC = () => {
                 <input
                   type="date"
                   value={greEndDate}
-                  onChange={(e) => setGreEndDate(e.target.value)}
+                  onChange={(e) => setGreEndDate(e.target.value.toUpperCase())}
                   style={{
                     width: "100%",
                     padding: "8px 12px",
@@ -874,7 +962,9 @@ export const ReportsPage: React.FC = () => {
                 size="xs"
                 placeholder="20XXXXXXXXX"
                 value={suppRuc}
-                onChange={(e) => setSuppRuc(e.currentTarget.value)}
+                onChange={(e) =>
+                  setSuppRuc(e.currentTarget.value.toUpperCase())
+                }
                 rightSection={
                   <ActionIcon
                     size="sm"
@@ -895,7 +985,9 @@ export const ReportsPage: React.FC = () => {
                 size="xs"
                 placeholder="Nombre del proveedor"
                 value={suppName}
-                onChange={(e) => setSuppName(e.currentTarget.value)}
+                onChange={(e) =>
+                  setSuppName(e.currentTarget.value.toUpperCase())
+                }
                 required
               />
             </Grid.Col>
@@ -919,7 +1011,9 @@ export const ReportsPage: React.FC = () => {
                 label="Serie"
                 size="xs"
                 value={pSeries}
-                onChange={(e) => setPSeries(e.currentTarget.value.toUpperCase())}
+                onChange={(e) =>
+                  setPSeries(e.currentTarget.value.toUpperCase())
+                }
                 placeholder="F001"
                 required
               />
@@ -929,7 +1023,9 @@ export const ReportsPage: React.FC = () => {
                 label="Correlativo"
                 size="xs"
                 value={pCorrelative}
-                onChange={(e) => setPCorrelative(e.currentTarget.value)}
+                onChange={(e) =>
+                  setPCorrelative(e.currentTarget.value.toUpperCase())
+                }
                 placeholder="00001245"
                 required
               />
@@ -940,7 +1036,9 @@ export const ReportsPage: React.FC = () => {
                 size="xs"
                 type="date"
                 value={pIssueDate}
-                onChange={(e) => setPIssueDate(e.currentTarget.value)}
+                onChange={(e) =>
+                  setPIssueDate(e.currentTarget.value.toUpperCase())
+                }
                 required
               />
             </Grid.Col>
@@ -998,7 +1096,7 @@ export const ReportsPage: React.FC = () => {
             size="xs"
             rows={2}
             value={pGoodsDesc}
-            onChange={(e) => setPGoodsDesc(e.currentTarget.value)}
+            onChange={(e) => setPGoodsDesc(e.currentTarget.value.toUpperCase())}
             mb="xs"
             required
           />
@@ -1015,7 +1113,13 @@ export const ReportsPage: React.FC = () => {
                   const igvCalc = Number((base * 0.18).toFixed(2));
                   setPTaxableBase(base);
                   setPIgv(igvCalc);
-                  recalcPurchaseTotals(base, igvCalc, pUnaffected, pExonerated, pOtherTaxes);
+                  recalcPurchaseTotals(
+                    base,
+                    igvCalc,
+                    pUnaffected,
+                    pExonerated,
+                    pOtherTaxes,
+                  );
                 }}
               />
             </Grid.Col>
@@ -1028,7 +1132,13 @@ export const ReportsPage: React.FC = () => {
                 onChange={(val) => {
                   const igvVal = Number(val) || 0;
                   setPIgv(igvVal);
-                  recalcPurchaseTotals(pTaxableBase, igvVal, pUnaffected, pExonerated, pOtherTaxes);
+                  recalcPurchaseTotals(
+                    pTaxableBase,
+                    igvVal,
+                    pUnaffected,
+                    pExonerated,
+                    pOtherTaxes,
+                  );
                 }}
               />
             </Grid.Col>
@@ -1041,7 +1151,13 @@ export const ReportsPage: React.FC = () => {
                 onChange={(val) => {
                   const u = Number(val) || 0;
                   setPUnaffected(u);
-                  recalcPurchaseTotals(pTaxableBase, pIgv, u, pExonerated, pOtherTaxes);
+                  recalcPurchaseTotals(
+                    pTaxableBase,
+                    pIgv,
+                    u,
+                    pExonerated,
+                    pOtherTaxes,
+                  );
                 }}
               />
             </Grid.Col>
@@ -1054,7 +1170,13 @@ export const ReportsPage: React.FC = () => {
                 onChange={(val) => {
                   const o = Number(val) || 0;
                   setPOtherTaxes(o);
-                  recalcPurchaseTotals(pTaxableBase, pIgv, pUnaffected, pExonerated, o);
+                  recalcPurchaseTotals(
+                    pTaxableBase,
+                    pIgv,
+                    pUnaffected,
+                    pExonerated,
+                    o,
+                  );
                 }}
               />
             </Grid.Col>

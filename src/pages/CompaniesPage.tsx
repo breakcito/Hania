@@ -17,7 +17,15 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { Plus, Search, Trash2, Edit, FileCode, CheckCircle2, MapPin } from "lucide-react";
+import {
+  Plus,
+  Search,
+  Trash2,
+  Edit,
+  FileCode,
+  CheckCircle2,
+  MapPin,
+} from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
 import { EstablishmentsModal } from "../components/EstablishmentsModal";
@@ -27,8 +35,7 @@ import provinciasData from "../ubigeo/provincias.json";
 import distritosData from "../ubigeo/distritos.json";
 
 export const CompaniesPage: React.FC = () => {
-  const { companies, activeCompany, refreshCompanies } =
-    useApp();
+  const { companies, activeCompany, refreshCompanies } = useApp();
 
   const [opened, setOpened] = useState(false);
   const [editingCompany, setEditingCompany] = useState<any | null>(null);
@@ -81,7 +88,8 @@ export const CompaniesPage: React.FC = () => {
     if (!certFile) {
       notifications.show({
         title: "Falta certificado",
-        message: "Seleccione el archivo de certificado digital (.pfx, .p12 o .pem)",
+        message:
+          "Seleccione el archivo de certificado digital (.pfx, .p12 o .pem)",
         color: "red",
       });
       return;
@@ -95,7 +103,8 @@ export const CompaniesPage: React.FC = () => {
       formData.append("certificate_pass", certPass.trim());
       formData.append("certificate", certFile);
       if (clientId.trim()) formData.append("client_id", clientId.trim());
-      if (clientSecret.trim()) formData.append("client_secret", clientSecret.trim());
+      if (clientSecret.trim())
+        formData.append("client_secret", clientSecret.trim());
 
       await apiRequest(`/companies/${certCompany.id}/enable-facturador`, {
         method: "POST",
@@ -123,17 +132,17 @@ export const CompaniesPage: React.FC = () => {
 
   // Ubigeo Cascading Logic
   const selectedDepObj = (departamentosData as any[]).find(
-    (d) => d.nombre_ubigeo.toLowerCase() === department.toLowerCase()
+    (d) => d.nombre_ubigeo.toLowerCase() === department.toLowerCase(),
   );
   const availableProvincias = selectedDepObj
-    ? ((provinciasData as Record<string, any[]>)[selectedDepObj.id_ubigeo] || [])
+    ? (provinciasData as Record<string, any[]>)[selectedDepObj.id_ubigeo] || []
     : [];
 
   const selectedProvObj = availableProvincias.find(
-    (p) => p.nombre_ubigeo.toLowerCase() === province.toLowerCase()
+    (p) => p.nombre_ubigeo.toLowerCase() === province.toLowerCase(),
   );
   const availableDistritos = selectedProvObj
-    ? ((distritosData as Record<string, any[]>)[selectedProvObj.id_ubigeo] || [])
+    ? (distritosData as Record<string, any[]>)[selectedProvObj.id_ubigeo] || []
     : [];
 
   const handleOpenCreate = () => {
@@ -303,108 +312,115 @@ export const CompaniesPage: React.FC = () => {
         radius="md"
         style={{ backgroundColor: "#FFFFFF", overflow: "hidden" }}
       >
-        <Table verticalSpacing="md" striped highlightOnHover>
-          <Table.Thead>
-            <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
-              <Table.Th>RUC</Table.Th>
-              <Table.Th>Razón Social / Comercial</Table.Th>
-              <Table.Th>Dirección Fiscal / Ubicación</Table.Th>
-              <Table.Th>Rol en el Grupo</Table.Th>
-              <Table.Th style={{ textAlign: "center" }}>Acción</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {companies.map((comp) => {
-              const isSelected = activeCompany?.id === comp.id;
-              return (
-                <Table.Tr
-                  key={comp.id}
-                  style={{
-                    backgroundColor: isSelected ? "#FEF3C7" : undefined,
-                  }}
-                >
-                  <Table.Td>
-                    <Text
-                      size="sm"
-                      fw={700}
-                      style={{ fontFamily: "monospace" }}
-                    >
-                      {comp.ruc}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm" fw={700}>
-                      {comp.business_name}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="xs">{comp.address || "-"}</Text>
-                    <Text size="11px" c="dimmed">
-                      {comp.district} - {comp.province} - {comp.department}{" "}
-                      (Ubigeo: {comp.ubigeo})
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    {comp.is_matrix ? (
-                      <Badge color="indigo" variant="filled">
-                        Empresa Matriz
-                      </Badge>
-                    ) : (
-                      <Badge color="gray" variant="light">
-                        Empresa Filial
-                      </Badge>
-                    )}
-                  </Table.Td>
-                  <Table.Td style={{ textAlign: "center" }}>
-                    <Group justify="center" gap="xs">
-                      {comp.facturador_company_id ? (
-                        <Tooltip label="Vinculada al facturador Factos para emitir CPE y GRE">
-                          <Badge color="teal" variant="light" leftSection={<CheckCircle2 size={12} />}>
-                            Facturador OK
-                          </Badge>
-                        </Tooltip>
+        <Table.ScrollContainer minWidth={720}>
+          <Table verticalSpacing="md" striped highlightOnHover>
+            <Table.Thead>
+              <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
+                <Table.Th>RUC</Table.Th>
+                <Table.Th>Razón Social / Comercial</Table.Th>
+                <Table.Th>Dirección Fiscal / Ubicación</Table.Th>
+                <Table.Th>Rol en el Grupo</Table.Th>
+                <Table.Th style={{ textAlign: "center" }}>Acción</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {companies.map((comp) => {
+                const isSelected = activeCompany?.id === comp.id;
+                return (
+                  <Table.Tr
+                    key={comp.id}
+                    style={{
+                      backgroundColor: isSelected ? "#FEF3C7" : undefined,
+                    }}
+                  >
+                    <Table.Td>
+                      <Text
+                        size="sm"
+                        fw={700}
+                        style={{ fontFamily: "monospace" }}
+                      >
+                        {comp.ruc}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm" fw={700}>
+                        {comp.business_name}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="xs">{comp.address || "-"}</Text>
+                      <Text size="11px" c="dimmed">
+                        {comp.district} - {comp.province} - {comp.department}{" "}
+                        (Ubigeo: {comp.ubigeo})
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      {comp.is_matrix ? (
+                        <Badge color="indigo" variant="filled">
+                          Empresa Matriz
+                        </Badge>
                       ) : (
-                        <Tooltip label="Habilitar en Factos con Certificado Digital y Usuario SOL">
+                        <Badge color="gray" variant="light">
+                          Empresa Filial
+                        </Badge>
+                      )}
+                    </Table.Td>
+                    <Table.Td style={{ textAlign: "center" }}>
+                      <Group justify="center" gap="xs">
+                        {comp.facturador_company_id ? (
+                          <Tooltip label="Vinculada al facturador Factos para emitir CPE y GRE">
+                            <Badge
+                              color="teal"
+                              variant="light"
+                              leftSection={<CheckCircle2 size={12} />}
+                            >
+                              Facturador OK
+                            </Badge>
+                          </Tooltip>
+                        ) : (
+                          <Tooltip label="Habilitar en Factos con Certificado Digital y Usuario SOL">
+                            <Button
+                              size="compact-xs"
+                              variant="light"
+                              color="orange"
+                              leftSection={<FileCode size={12} />}
+                              onClick={() => handleOpenEnableFacturador(comp)}
+                            >
+                              Habilitar Facturador
+                            </Button>
+                          </Tooltip>
+                        )}
+                        <Tooltip label="Ver, registrar o editar establecimientos / locales anexos">
                           <Button
                             size="compact-xs"
                             variant="light"
-                            color="orange"
-                            leftSection={<FileCode size={12} />}
-                            onClick={() => handleOpenEnableFacturador(comp)}
+                            color="amber"
+                            leftSection={<MapPin size={13} />}
+                            onClick={() => setCompanyForEst(comp)}
                           >
-                            Habilitar Facturador
+                            Establecimientos
                           </Button>
                         </Tooltip>
-                      )}
-                      <Tooltip label="Gestionar Establecimientos / Locales Anexos">
-                        <ActionIcon
-                          variant="light"
-                          color="amber"
-                          onClick={() => setCompanyForEst(comp)}
-                        >
-                          <MapPin size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                      <ActionIcon
-                        variant="subtle"
-                        color="blue"
-                        title="Editar datos de empresa"
-                        onClick={() => handleOpenEdit(comp)}
-                      >
-                        <Edit size={16} />
-                      </ActionIcon>
-                      {!comp.is_matrix && (
                         <ActionIcon
                           variant="subtle"
-                          color="red"
-                          title="Eliminar lógicamente empresa filial"
-                          onClick={() => setCompanyToDelete(comp)}
+                          color="blue"
+                          title="Editar datos de empresa"
+                          onClick={() => handleOpenEdit(comp)}
                         >
-                          <Trash2 size={16} />
+                          <Edit size={16} />
                         </ActionIcon>
-                      )}
-                    </Group>
-                    {/* {isSelected ? (
+                        {!comp.is_matrix && (
+                          <ActionIcon
+                            variant="subtle"
+                            color="red"
+                            title="Eliminar lógicamente empresa filial"
+                            onClick={() => setCompanyToDelete(comp)}
+                          >
+                            <Trash2 size={16} />
+                          </ActionIcon>
+                        )}
+                      </Group>
+                      {/* {isSelected ? (
                       <Badge
                         color="teal"
                         leftSection={<CheckCircle size={12} />}
@@ -420,19 +436,24 @@ export const CompaniesPage: React.FC = () => {
                         Seleccionar
                       </Button>
                     )} */}
-                  </Table.Td>
-                </Table.Tr>
-              );
-            })}
-          </Table.Tbody>
-        </Table>
+                    </Table.Td>
+                  </Table.Tr>
+                );
+              })}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
       </Paper>
 
       {/* Modal Registrar/Editar Empresa */}
       <Modal
         opened={opened}
         onClose={() => setOpened(false)}
-        title={editingCompany ? "Editar Empresa" : "Registrar Empresa Filial en el Sistema"}
+        title={
+          editingCompany
+            ? "Editar Empresa"
+            : "Registrar Empresa Filial en el Sistema"
+        }
         centered
         size="md"
       >
@@ -441,7 +462,7 @@ export const CompaniesPage: React.FC = () => {
             label="RUC de la Empresa (11 dígitos)"
             placeholder="Ej. 20612345678"
             value={ruc}
-            onChange={(e) => setRuc(e.currentTarget.value)}
+            onChange={(e) => setRuc(e.currentTarget.value.toUpperCase())}
             maxLength={11}
             mb="xs"
             rightSection={
@@ -459,14 +480,16 @@ export const CompaniesPage: React.FC = () => {
           <TextInput
             label="Razón Social"
             value={businessName}
-            onChange={(e) => setBusinessName(e.currentTarget.value)}
+            onChange={(e) =>
+              setBusinessName(e.currentTarget.value.toUpperCase())
+            }
             mb="xs"
             required
           />
           <TextInput
             label="Dirección Fiscal"
             value={address}
-            onChange={(e) => setAddress(e.currentTarget.value)}
+            onChange={(e) => setAddress(e.currentTarget.value.toUpperCase())}
             mb="xs"
           />
           <Group grow mb="xs">
@@ -517,8 +540,15 @@ export const CompaniesPage: React.FC = () => {
               value={district}
               onChange={(val) => {
                 setDistrict(val || "");
-                const matched = availableDistritos.find((d) => d.nombre_ubigeo === val);
-                if (matched && matched.codigo_ubigeo && selectedDepObj && selectedProvObj) {
+                const matched = availableDistritos.find(
+                  (d) => d.nombre_ubigeo === val,
+                );
+                if (
+                  matched &&
+                  matched.codigo_ubigeo &&
+                  selectedDepObj &&
+                  selectedProvObj
+                ) {
                   const dCode =
                     selectedProvObj.id_ubigeo === "3285"
                       ? "07"
@@ -539,7 +569,7 @@ export const CompaniesPage: React.FC = () => {
             label="Código de Ubigeo SUNAT (6 dígitos)"
             placeholder="Ej. 130101"
             value={ubigeo}
-            onChange={(e) => setUbigeo(e.currentTarget.value)}
+            onChange={(e) => setUbigeo(e.currentTarget.value.toUpperCase())}
             mb="md"
           />
 
@@ -602,7 +632,9 @@ export const CompaniesPage: React.FC = () => {
       >
         <Box p="xs">
           <Text size="sm" mb="xs">
-            Configure las credenciales de <b>{certCompany?.business_name}</b> (RUC {certCompany?.ruc}) para emitir formalmente comprobantes (Facturas, Boletas, Guías):
+            Configure las credenciales de <b>{certCompany?.business_name}</b>{" "}
+            (RUC {certCompany?.ruc}) para emitir formalmente comprobantes
+            (Facturas, Boletas, Guías):
           </Text>
 
           <TextInput
@@ -643,7 +675,8 @@ export const CompaniesPage: React.FC = () => {
           />
 
           <Text size="xs" fw={700} c="dimmed" mb={4}>
-            Credenciales API SUNAT GRE (Opcional - Requerido para Guías de Remisión en Producción):
+            Credenciales API SUNAT GRE (Opcional - Requerido para Guías de
+            Remisión en Producción):
           </Text>
 
           <TextInput

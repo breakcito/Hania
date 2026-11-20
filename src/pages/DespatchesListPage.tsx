@@ -164,7 +164,7 @@ export const DespatchesListPage: React.FC = () => {
 
   return (
     <Box>
-      <Group justify="space-between" mb="lg">
+      <Group justify="space-between" mb="lg" wrap="wrap" gap="xs">
         <div>
           <Title order={2} style={{ color: "#0F172A", fontWeight: 700 }}>
             Guías Electrónicas
@@ -173,7 +173,7 @@ export const DespatchesListPage: React.FC = () => {
 
         <Button
           component={Link}
-          to="/guias-remision/nueva"
+          to="/guias/nueva"
           leftSection={<Plus size={16} />}
           color="amber"
           style={{ backgroundColor: "#D97706" }}
@@ -201,177 +201,185 @@ export const DespatchesListPage: React.FC = () => {
             </Box>
           </Center>
         ) : (
-          <Table verticalSpacing="sm" striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
-                <Table.Th>Número GRE</Table.Th>
-                <Table.Th>Fechas</Table.Th>
-                <Table.Th>Destinatario</Table.Th>
-                <Table.Th>Modalidad / Motivo</Table.Th>
-                <Table.Th>Peso Carga</Table.Th>
-                <Table.Th>Estado SUNAT</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>
-                  Archivos & Acciones
-                </Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {despatches.map((gre) => {
-                const badgeInfo = getStatusBadgeInfo(gre.status);
-                return (
-                  <Table.Tr key={gre.id}>
-                    <Table.Td>
-                      <Group gap={6}>
+          <Table.ScrollContainer minWidth={820}>
+            <Table verticalSpacing="sm" striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
+                  <Table.Th>Número GRE</Table.Th>
+                  <Table.Th>Fechas</Table.Th>
+                  <Table.Th>Destinatario</Table.Th>
+                  <Table.Th>Modalidad / Motivo</Table.Th>
+                  <Table.Th>Peso Carga</Table.Th>
+                  <Table.Th>Estado SUNAT</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>
+                    Archivos & Acciones
+                  </Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {despatches.map((gre) => {
+                  const badgeInfo = getStatusBadgeInfo(gre.status);
+                  return (
+                    <Table.Tr key={gre.id}>
+                      <Table.Td>
+                        <Group gap={6}>
+                          <Badge
+                            size="xs"
+                            color={gre.type_code === "31" ? "grape" : "blue"}
+                            variant="light"
+                          >
+                            {gre.type_code === "31"
+                              ? "Transportista"
+                              : "Remitente"}
+                          </Badge>
+                          <Text
+                            size="sm"
+                            fw={700}
+                            style={{ fontFamily: "monospace" }}
+                          >
+                            {gre.despatch_number}
+                          </Text>
+                        </Group>
+                        <Group gap={4} mt={2}>
+                          {gre.is_test_mode && (
+                            <Badge size="xs" color="yellow" variant="filled">
+                              Modo Prueba
+                            </Badge>
+                          )}
+                          {gre.is_referential_weight && (
+                            <Badge size="xs" color="orange" variant="light">
+                              Peso Referencial
+                            </Badge>
+                          )}
+                        </Group>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs">Traslado: {gre.transfer_date}</Text>
+                        <Text size="10px" c="dimmed">
+                          Emisión: {gre.issue_date}
+                          {gre.delivery_date
+                            ? ` • Entrega: ${gre.delivery_date}`
+                            : ""}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs" fw={600} lineClamp={1}>
+                          {gre.recipient?.name}
+                        </Text>
+                        <Text size="11px" c="dimmed">
+                          RUC: {gre.recipient?.doc_number}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
                         <Badge
                           size="xs"
-                          color={gre.type_code === "31" ? "grape" : "blue"}
-                          variant="light"
+                          variant="outline"
+                          color={
+                            gre.transport_mode === "01" ? "blue" : "indigo"
+                          }
                         >
-                          {gre.type_code === "31" ? "Transportista" : "Remitente"}
+                          {gre.transport_mode === "01" ? "Público" : "Privado"}
                         </Badge>
-                        <Text
-                          size="sm"
-                          fw={700}
-                          style={{ fontFamily: "monospace" }}
-                        >
-                          {gre.despatch_number}
+                        <Text size="10px" c="dimmed" mt={2}>
+                          Cód. Motivo: {gre.transfer_reason || "01"}
                         </Text>
-                      </Group>
-                      <Group gap={4} mt={2}>
-                        {gre.is_test_mode && (
-                          <Badge size="xs" color="yellow" variant="filled">
-                            Modo Prueba
-                          </Badge>
-                        )}
-                        {gre.is_referential_weight && (
-                          <Badge size="xs" color="orange" variant="light">
-                            Peso Referencial
-                          </Badge>
-                        )}
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="xs">Traslado: {gre.transfer_date}</Text>
-                      <Text size="10px" c="dimmed">
-                        Emisión: {gre.issue_date}
-                        {gre.delivery_date ? ` • Entrega: ${gre.delivery_date}` : ""}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="xs" fw={600} lineClamp={1}>
-                        {gre.recipient?.name}
-                      </Text>
-                      <Text size="11px" c="dimmed">
-                        RUC: {gre.recipient?.doc_number}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge
-                        size="xs"
-                        variant="outline"
-                        color={gre.transport_mode === "01" ? "blue" : "indigo"}
-                      >
-                        {gre.transport_mode === "01" ? "Público" : "Privado"}
-                      </Badge>
-                      <Text size="10px" c="dimmed" mt={2}>
-                        Cód. Motivo: {gre.transfer_reason || "01"}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="xs" fw={700}>
-                        {gre.total_weight} {gre.weight_unit}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge size="sm" color={badgeInfo.color}>
-                        {badgeInfo.label}
-                      </Badge>
-                      {gre.sunat_description && (
-                        <Text size="10px" c="dimmed" lineClamp={1} mt={2}>
-                          {gre.sunat_description}
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs" fw={700}>
+                          {gre.total_weight} {gre.weight_unit}
                         </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td style={{ textAlign: "right" }}>
-                      <Group gap="xs" justify="flex-end">
-                        {gre.pdf_url && (
-                          <Tooltip label="Ver / Imprimir PDF">
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge size="sm" color={badgeInfo.color}>
+                          {badgeInfo.label}
+                        </Badge>
+                        {gre.sunat_description && (
+                          <Text size="10px" c="dimmed" lineClamp={1} mt={2}>
+                            {gre.sunat_description}
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: "right" }}>
+                        <Group gap="xs" justify="flex-end">
+                          {gre.pdf_url && (
+                            <Tooltip label="Ver / Imprimir PDF">
+                              <ActionIcon
+                                component="a"
+                                href={gre.pdf_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                variant="light"
+                                color="blue"
+                                size="sm"
+                              >
+                                <FileText size={14} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
+
+                          {gre.xml_url && gre.status !== "failed" && (
+                            <Tooltip label="Descargar XML">
+                              <ActionIcon
+                                component="a"
+                                href={gre.xml_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                variant="light"
+                                color="teal"
+                                size="sm"
+                              >
+                                <FileCode size={14} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
+
+                          {gre.status !== "voided" && (
+                            <Tooltip label="Editar / Corregir Guía (Anula esta guía y emite una nueva)">
+                              <ActionIcon
+                                variant="light"
+                                color="amber"
+                                size="sm"
+                                onClick={() => setGreToCorrect(gre)}
+                              >
+                                <Edit size={14} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
+
+                          {gre.status !== "voided" && (
+                            <Tooltip label="Anular Guía">
+                              <ActionIcon
+                                variant="light"
+                                color="red"
+                                size="sm"
+                                onClick={() => {
+                                  setVoidGre(gre);
+                                  setVoidReason("");
+                                }}
+                              >
+                                <Ban size={14} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
+
+                          <Tooltip label="Archivar guía (eliminación lógica)">
                             <ActionIcon
-                              component="a"
-                              href={gre.pdf_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              variant="light"
-                              color="blue"
+                              variant="subtle"
+                              color="gray"
                               size="sm"
+                              onClick={() => setGreToDelete(gre)}
                             >
-                              <FileText size={14} />
+                              <Trash2 size={14} />
                             </ActionIcon>
                           </Tooltip>
-                        )}
-
-                        {gre.xml_url && gre.status !== "failed" && (
-                          <Tooltip label="Descargar XML">
-                            <ActionIcon
-                              component="a"
-                              href={gre.xml_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              variant="light"
-                              color="teal"
-                              size="sm"
-                            >
-                              <FileCode size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                        )}
-
-                        {gre.status !== "voided" && (
-                          <Tooltip label="Editar / Corregir Guía (Anula esta guía y emite una nueva)">
-                            <ActionIcon
-                              variant="light"
-                              color="amber"
-                              size="sm"
-                              onClick={() => setGreToCorrect(gre)}
-                            >
-                              <Edit size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                        )}
-
-                        {gre.status !== "voided" && (
-                          <Tooltip label="Anular Guía">
-                            <ActionIcon
-                              variant="light"
-                              color="red"
-                              size="sm"
-                              onClick={() => {
-                                setVoidGre(gre);
-                                setVoidReason("");
-                              }}
-                            >
-                              <Ban size={14} />
-                            </ActionIcon>
-                          </Tooltip>
-                        )}
-
-                        <Tooltip label="Archivar guía (eliminación lógica)">
-                          <ActionIcon
-                            variant="subtle"
-                            color="gray"
-                            size="sm"
-                            onClick={() => setGreToDelete(gre)}
-                          >
-                            <Trash2 size={14} />
-                          </ActionIcon>
-                        </Tooltip>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Paper>
 
@@ -393,9 +401,13 @@ export const DespatchesListPage: React.FC = () => {
             <Text size="xs">
               Según normativa de SUNAT, una Guía de Remisión ya emitida no se
               modifica sobre el mismo correlativo. Al continuar, el sistema{" "}
-              <b>precargará todos los datos de la guía {greToCorrect?.despatch_number}</b>{" "}
-              y, al confirmar la emisión, <b>dará de baja automáticamente la guía anterior</b>{" "}
-              y emitirá una nueva guía corregida.
+              <b>
+                precargará todos los datos de la guía{" "}
+                {greToCorrect?.despatch_number}
+              </b>{" "}
+              y, al confirmar la emisión,{" "}
+              <b>dará de baja automáticamente la guía anterior</b> y emitirá una
+              nueva guía corregida.
             </Text>
           </Alert>
           <Group justify="flex-end">
@@ -408,7 +420,7 @@ export const DespatchesListPage: React.FC = () => {
               onClick={() => {
                 const targetId = greToCorrect.id;
                 setGreToCorrect(null);
-                navigate(`/guias-remision/nueva?editGreId=${targetId}`);
+                navigate(`/guias/nueva?editGreId=${targetId}`);
               }}
             >
               Continuar y Cargar Datos para Corregir

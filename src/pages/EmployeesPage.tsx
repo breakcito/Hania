@@ -19,7 +19,6 @@ import {
   Tooltip,
   Switch,
   Checkbox,
-  Divider,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
@@ -37,7 +36,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 
-// Módulos disponibles para control de accesos del sistema
+// Módulos disponibles para control de accesos del sistema (sincronizados con AppLayout y App.tsx)
 export const AVAILABLE_MODULES = [
   {
     key: "dashboard",
@@ -45,39 +44,19 @@ export const AVAILABLE_MODULES = [
     description: "Vista de KPIs y gráficos",
   },
   {
-    key: "issue_doc",
-    label: "Emitir Factura / Boleta",
-    description: "Emisión de comprobantes de pago",
+    key: "documents",
+    label: "Facturas / Boletas",
+    description: "Emisión, listado, PDF, XML y CDR",
   },
   {
-    key: "documents",
-    label: "Historial de Comprobantes",
-    description: "Listado, PDF, XML y CDR",
+    key: "despatches",
+    label: "Guías de Remisión (GRE)",
+    description: "Emisión y listado de traslados",
   },
   {
     key: "notes",
     label: "Notas de Crédito / Débito",
     description: "Emisión y anulación tributaria",
-  },
-  {
-    key: "despatches",
-    label: "Guías de Remisión (GRE)",
-    description: "Traslado de mercancías",
-  },
-  {
-    key: "reports",
-    label: "Centro de Reportes Excel",
-    description: "Reportes oficiales de ventas",
-  },
-  {
-    key: "clients",
-    label: "Clientes Frecuentes",
-    description: "Directorio de compradores",
-  },
-  {
-    key: "products",
-    label: "Catálogo de Productos",
-    description: "Bienes y servicios",
   },
   {
     key: "banks",
@@ -90,19 +69,29 @@ export const AVAILABLE_MODULES = [
     description: "Configuración de numeración",
   },
   {
+    key: "clients",
+    label: "Clientes Frecuentes",
+    description: "Directorio de compradores",
+  },
+  {
+    key: "products",
+    label: "Catálogo de Productos",
+    description: "Bienes y servicios",
+  },
+  {
     key: "employees",
     label: "Trabajadores y Accesos",
     description: "Personal y permisos del sistema",
   },
   {
     key: "vehicles",
-    label: "Vehículos y Flota",
+    label: "Vehículos / Flota",
     description: "Registro de transporte y MTC",
   },
   {
     key: "companies",
-    label: "Gestión de Empresas",
-    description: "Datos fiscales y multiempresa",
+    label: "Empresas",
+    description: "Datos fiscales, establecimientos y multiempresa",
   },
 ];
 
@@ -116,16 +105,14 @@ export const ROLE_PRESETS = [
   {
     value: "CONTADOR",
     label: "Contabilidad",
-    description: "Dashboard, comprobantes, guías y centro de reportes",
+    description: "Dashboard, facturas/boletas, notas y guías",
     modules: [
       "dashboard",
       "documents",
       "notes",
       "despatches",
-      "reports",
       "clients",
       "products",
-      "issue_doc",
     ],
   },
   {
@@ -288,8 +275,15 @@ export const EmployeesPage: React.FC = () => {
     setUsername(emp.username || "");
     setPassword("");
 
-    const currentPerms = Array.isArray(emp.permissions)
-      ? emp.permissions
+    const validKeys = new Set(AVAILABLE_MODULES.map((m) => m.key));
+    const currentPerms: string[] = Array.isArray(emp.permissions)
+      ? Array.from(
+          new Set<string>(
+            emp.permissions
+              .map((p: string) => (p === "issue_doc" ? "documents" : p))
+              .filter((p: string) => validKeys.has(p)),
+          ),
+        )
       : AVAILABLE_MODULES.map((m) => m.key);
     setSelectedModules(currentPerms);
 
@@ -304,11 +298,7 @@ export const EmployeesPage: React.FC = () => {
   };
 
   const handleSave = async () => {
-    if (
-      !documentNumber.trim() ||
-      !firstName.trim() ||
-      !lastName.trim()
-    ) {
+    if (!documentNumber.trim() || !firstName.trim() || !lastName.trim()) {
       notifications.show({
         title: "Atención",
         message: "Complete los nombres y el documento de identidad",
@@ -442,7 +432,8 @@ export const EmployeesPage: React.FC = () => {
             Trabajadores y Accesos
           </Title>
           <Text size="sm" c="dimmed">
-            Directorio corporativo de personal compartido entre todas las empresas y control de accesos al sistema
+            Directorio corporativo de personal compartido entre todas las
+            empresas y control de accesos al sistema
           </Text>
         </div>
         <Button
@@ -530,7 +521,7 @@ export const EmployeesPage: React.FC = () => {
           placeholder="Buscar trabajador por nombre o número de documento..."
           leftSection={<Search size={16} />}
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.currentTarget.value)}
+          onChange={(e) => setSearchQuery(e.currentTarget.value.toUpperCase())}
         />
       </Paper>
 
@@ -550,100 +541,103 @@ export const EmployeesPage: React.FC = () => {
             <Text c="dimmed">No se encontraron trabajadores registrados</Text>
           </Center>
         ) : (
-          <Table verticalSpacing="sm" striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>DOCUMENTO</Table.Th>
-                <Table.Th>NOMBRES COMPLETOS</Table.Th>
-                <Table.Th>DATOS DE CONTACTO</Table.Th>
-                <Table.Th>LICENCIA MTC</Table.Th>
-                <Table.Th>ACCESO AL SISTEMA / PERMISOS</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {filteredEmployees.map((emp) => (
-                <Table.Tr key={emp.id}>
-                  <Table.Td>
-                    <Badge variant="outline" color="gray" size="sm">
-                      {emp.document_type === "1" ? "DNI" : "CE"}:{" "}
-                      {emp.document_number}
-                    </Badge>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text fw={600} size="sm" c="blue.9">
-                      {emp.full_name}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="xs">{emp.phone || "Sin teléfono"}</Text>
-                    {emp.email && (
-                      <Text size="xs" c="dimmed">
-                        {emp.email}
-                      </Text>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    {emp.license_number ? (
-                      <Badge color="violet" variant="outline" size="sm">
-                        {emp.license_number}
-                      </Badge>
-                    ) : (
-                      <Text size="xs" c="dimmed">
-                        -
-                      </Text>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    {emp.has_account ? (
-                      <Group gap="xs">
-                        <Badge color="teal" variant="light" size="sm">
-                          @{emp.username}
-                        </Badge>
-                        <Badge color="indigo" variant="outline" size="sm">
-                          {ROLE_PRESETS.find((p) => p.value === emp.system_role)
-                            ?.label ||
-                            emp.system_role ||
-                            "Personalizado"}
-                        </Badge>
-                        {Array.isArray(emp.permissions) && (
-                          <Badge color="gray" variant="dot" size="xs">
-                            {emp.permissions.length} módulos
-                          </Badge>
-                        )}
-                      </Group>
-                    ) : (
-                      <Badge color="gray" variant="dot" size="sm">
-                        Sin acceso
-                      </Badge>
-                    )}
-                  </Table.Td>
-                  <Table.Td style={{ textAlign: "right" }}>
-                    <Group gap="xs" justify="flex-end">
-                      <Tooltip label="Editar datos y accesos">
-                        <ActionIcon
-                          color="indigo"
-                          variant="subtle"
-                          onClick={() => handleOpenEdit(emp)}
-                        >
-                          <Edit2 size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                      <Tooltip label="Desactivar trabajador">
-                        <ActionIcon
-                          color="red"
-                          variant="subtle"
-                          onClick={() => setEmployeeToDelete(emp)}
-                        >
-                          <Trash2 size={16} />
-                        </ActionIcon>
-                      </Tooltip>
-                    </Group>
-                  </Table.Td>
+          <Table.ScrollContainer minWidth={780}>
+            <Table verticalSpacing="sm" striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>DOCUMENTO</Table.Th>
+                  <Table.Th>NOMBRES COMPLETOS</Table.Th>
+                  <Table.Th>DATOS DE CONTACTO</Table.Th>
+                  <Table.Th>LICENCIA MTC</Table.Th>
+                  <Table.Th>ACCESO AL SISTEMA / PERMISOS</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+              </Table.Thead>
+              <Table.Tbody>
+                {filteredEmployees.map((emp) => (
+                  <Table.Tr key={emp.id}>
+                    <Table.Td>
+                      <Badge variant="outline" color="gray" size="sm">
+                        {emp.document_type === "1" ? "DNI" : "CE"}:{" "}
+                        {emp.document_number}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text fw={600} size="sm" c="blue.9">
+                        {emp.full_name}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="xs">{emp.phone || "Sin teléfono"}</Text>
+                      {emp.email && (
+                        <Text size="xs" c="dimmed">
+                          {emp.email}
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      {emp.license_number ? (
+                        <Badge color="violet" variant="outline" size="sm">
+                          {emp.license_number}
+                        </Badge>
+                      ) : (
+                        <Text size="xs" c="dimmed">
+                          -
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      {emp.has_account ? (
+                        <Group gap="xs">
+                          <Badge color="teal" variant="light" size="sm">
+                            @{emp.username}
+                          </Badge>
+                          <Badge color="indigo" variant="outline" size="sm">
+                            {ROLE_PRESETS.find(
+                              (p) => p.value === emp.system_role,
+                            )?.label ||
+                              emp.system_role ||
+                              "Personalizado"}
+                          </Badge>
+                          {Array.isArray(emp.permissions) && (
+                            <Badge color="gray" variant="dot" size="xs">
+                              {emp.permissions.length} módulos
+                            </Badge>
+                          )}
+                        </Group>
+                      ) : (
+                        <Badge color="gray" variant="dot" size="sm">
+                          Sin acceso
+                        </Badge>
+                      )}
+                    </Table.Td>
+                    <Table.Td style={{ textAlign: "right" }}>
+                      <Group gap="xs" justify="flex-end">
+                        <Tooltip label="Editar datos y accesos">
+                          <ActionIcon
+                            color="indigo"
+                            variant="subtle"
+                            onClick={() => handleOpenEdit(emp)}
+                          >
+                            <Edit2 size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label="Desactivar trabajador">
+                          <ActionIcon
+                            color="red"
+                            variant="subtle"
+                            onClick={() => setEmployeeToDelete(emp)}
+                          >
+                            <Trash2 size={16} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Paper>
 
@@ -681,7 +675,9 @@ export const EmployeesPage: React.FC = () => {
               label="Número de Documento"
               placeholder="Ej. 45892144"
               value={documentNumber}
-              onChange={(e) => setDocumentNumber(e.currentTarget.value)}
+              onChange={(e) =>
+                setDocumentNumber(e.currentTarget.value.toUpperCase())
+              }
               rightSection={
                 documentType === "1" && (
                   <ActionIcon
@@ -704,14 +700,16 @@ export const EmployeesPage: React.FC = () => {
               label="Nombres"
               placeholder="Ej. Carlos Alberto"
               value={firstName}
-              onChange={(e) => setFirstName(e.currentTarget.value)}
+              onChange={(e) =>
+                setFirstName(e.currentTarget.value.toUpperCase())
+              }
               required
             />
             <TextInput
               label="Apellidos"
               placeholder="Ej. Mendoza Vega"
               value={lastName}
-              onChange={(e) => setLastName(e.currentTarget.value)}
+              onChange={(e) => setLastName(e.currentTarget.value.toUpperCase())}
               required
             />
           </Group>
@@ -721,7 +719,7 @@ export const EmployeesPage: React.FC = () => {
               label="Teléfono Celular (Opcional)"
               placeholder="Ej. 987654321"
               value={phone}
-              onChange={(e) => setPhone(e.currentTarget.value)}
+              onChange={(e) => setPhone(e.currentTarget.value.toUpperCase())}
             />
             <TextInput
               label="Correo Electrónico (Opcional)"
@@ -735,7 +733,9 @@ export const EmployeesPage: React.FC = () => {
             label="Licencia de Conducir MTC (Opcional)"
             placeholder="Ej. Q45892144 (Para Guías de Remisión)"
             value={licenseNumber}
-            onChange={(e) => setLicenseNumber(e.currentTarget.value)}
+            onChange={(e) =>
+              setLicenseNumber(e.currentTarget.value.toUpperCase())
+            }
             mb="md"
           />
 
@@ -764,7 +764,9 @@ export const EmployeesPage: React.FC = () => {
                     label="Usuario de Acceso"
                     placeholder="Ej. cmendoza"
                     value={username}
-                    onChange={(e) => setUsername(e.currentTarget.value)}
+                    onChange={(e) =>
+                      setUsername(e.currentTarget.value.toUpperCase())
+                    }
                     leftSection={<KeyRound size={16} />}
                     required
                   />
@@ -777,16 +779,13 @@ export const EmployeesPage: React.FC = () => {
                     placeholder="••••••••"
                     type="password"
                     value={password}
-                    onChange={(e) => setPassword(e.currentTarget.value)}
+                    onChange={(e) =>
+                      setPassword(e.currentTarget.value.toUpperCase())
+                    }
                     required={!editingEmployee}
                   />
                 </Group>
 
-                <Divider
-                  my="sm"
-                  label="Perfil y Selección de Módulos"
-                  labelPosition="center"
-                />
 
                 {/* Selector de Presets */}
                 <Select
