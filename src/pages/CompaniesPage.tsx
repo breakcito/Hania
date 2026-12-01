@@ -735,7 +735,7 @@ export const CompaniesPage: React.FC = () => {
       <Modal
         opened={certModalOpened}
         onClose={() => setCertModalOpened(false)}
-        title="Habilitar Facturación Electrónica (Haniafacs - SUNAT)"
+        title="Habilitar Facturación Electrónica"
         centered
         size="md"
       >

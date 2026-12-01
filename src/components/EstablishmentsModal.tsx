@@ -243,7 +243,7 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
             >
               {editingId !== null
                 ? "Editando Establecimiento Seleccionado"
-                : "Registrar Nuevo Establecimiento (Domicilio Fiscal, Planta, Almacén, Mina, etc.)"}
+                : "Nuevo Establecimiento (Domicilio Fiscal, Planta, Almacén, Mina, etc.)"}
             </Text>
             {editingId !== null && (
               <Button

@@ -560,7 +560,7 @@ export const EmployeesPage: React.FC = () => {
                   <Table.Th>NOMBRES COMPLETOS</Table.Th>
                   <Table.Th>DATOS DE CONTACTO</Table.Th>
                   <Table.Th>LICENCIA MTC</Table.Th>
-                  <Table.Th>ACCESO AL SISTEMA / PERMISOS</Table.Th>
+                  <Table.Th>ACCESO AL SISTEMA</Table.Th>
                   <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
                 </Table.Tr>
               </Table.Thead>
@@ -568,7 +568,7 @@ export const EmployeesPage: React.FC = () => {
                 {filteredEmployees.map((emp) => (
                   <Table.Tr key={emp.id}>
                     <Table.Td>
-                      <Badge variant="outline" color="gray" size="sm">
+                      <Badge variant="outline" color="blue" size="sm">
                         {emp.document_type === "1" ? "DNI" : "CE"}:{" "}
                         {emp.document_number}
                       </Badge>
@@ -776,7 +776,7 @@ export const EmployeesPage: React.FC = () => {
                     placeholder="Ej. cmendoza"
                     value={username}
                     onChange={(e) =>
-                      setUsername(e.currentTarget.value.toUpperCase())
+                      setUsername(e.currentTarget.value)
                     }
                     leftSection={<KeyRound size={16} />}
                     required
@@ -791,7 +791,7 @@ export const EmployeesPage: React.FC = () => {
                     type="password"
                     value={password}
                     onChange={(e) =>
-                      setPassword(e.currentTarget.value.toUpperCase())
+                      setPassword(e.currentTarget.value)
                     }
                     required={!editingEmployee}
                   />
