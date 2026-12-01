@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Paper,
   Title,
@@ -27,6 +27,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { warnIfRucNotActiveOrHabido } from "../utils/rucValidation";
 import { useApp } from "../context/AppContext";
 import { EstablishmentsModal } from "../components/EstablishmentsModal";
 
@@ -50,6 +51,7 @@ export const CompaniesPage: React.FC = () => {
   const [province, setProvince] = useState("");
   const [district, setDistrict] = useState("");
   const [establishmentCode, setEstablishmentCode] = useState("0000");
+  const [logoUrl, setLogoUrl] = useState<string>("");
   const [isSearching, setIsSearching] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -155,6 +157,7 @@ export const CompaniesPage: React.FC = () => {
     setProvince("");
     setDistrict("");
     setEstablishmentCode("0000");
+    setLogoUrl("");
     setOpened(true);
   };
 
@@ -168,11 +171,33 @@ export const CompaniesPage: React.FC = () => {
     setProvince(comp.province || "");
     setDistrict(comp.district || "");
     setEstablishmentCode(comp.establishment_code || "0000");
+    setLogoUrl(comp.logo_url || "");
     setOpened(true);
   };
 
-  const handleLookup = async () => {
-    if (ruc.trim().length !== 11) {
+  const handleLogoFileChange = (file: File | null) => {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      notifications.show({
+        title: "Archivo demasiado grande",
+        message: "El logo debe pesar máximo 2 MB (PNG, JPG, SVG o WebP).",
+        color: "orange",
+      });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setLogoUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const lastLookedUpRucRef = React.useRef<string>("");
+  const handleLookup = async (overrideRuc?: unknown) => {
+    const cleanRuc = (typeof overrideRuc === "string" ? overrideRuc : ruc).trim();
+    if (cleanRuc.length !== 11) {
       notifications.show({
         title: "Atención",
         message: "El RUC debe tener 11 dígitos",
@@ -182,7 +207,7 @@ export const CompaniesPage: React.FC = () => {
     }
     setIsSearching(true);
     try {
-      const res = await apiRequest(`/services/ruc/${ruc.trim()}`);
+      const res = await apiRequest(`/services/ruc/${cleanRuc}`);
       if (res.data) {
         setBusinessName(res.data.razon_social || "");
         setAddress(res.data.direccion || "");
@@ -190,11 +215,14 @@ export const CompaniesPage: React.FC = () => {
         setDepartment(res.data.departamento || "");
         setProvince(res.data.provincia || "");
         setDistrict(res.data.distrito || "");
-        notifications.show({
-          title: "SUNAT",
-          message: "Empresa identificada",
-          color: "teal",
-        });
+        const statusCheck = warnIfRucNotActiveOrHabido(res.data, cleanRuc);
+        if (!statusCheck.hasWarning) {
+          notifications.show({
+            title: "SUNAT",
+            message: "Empresa identificada",
+            color: "teal",
+          });
+        }
       }
     } catch (err: any) {
       notifications.show({
@@ -206,6 +234,15 @@ export const CompaniesPage: React.FC = () => {
       setIsSearching(false);
     }
   };
+
+  useEffect(() => {
+    if (!opened || editingCompany) return;
+    const clean = ruc.trim();
+    if (clean.length === 11 && /^\d+$/.test(clean) && lastLookedUpRucRef.current !== clean) {
+      lastLookedUpRucRef.current = clean;
+      handleLookup(clean);
+    }
+  }, [opened, editingCompany, ruc]);
 
   const handleSave = async () => {
     if (!ruc || !businessName) return;
@@ -220,6 +257,7 @@ export const CompaniesPage: React.FC = () => {
         province: province.trim() || undefined,
         district: district.trim() || undefined,
         establishment_code: establishmentCode.trim() || "0000",
+        logo_url: logoUrl.trim() || null,
       };
 
       if (editingCompany) {
@@ -343,9 +381,26 @@ export const CompaniesPage: React.FC = () => {
                       </Text>
                     </Table.Td>
                     <Table.Td>
-                      <Text size="sm" fw={700}>
-                        {comp.business_name}
-                      </Text>
+                      <Group gap="sm" wrap="nowrap">
+                        {comp.logo_url && (
+                          <img
+                            src={comp.logo_url}
+                            alt={comp.business_name}
+                            style={{
+                              height: 28,
+                              maxWidth: 64,
+                              objectFit: "contain",
+                              borderRadius: 4,
+                              border: "1px solid #E2E8F0",
+                              padding: 2,
+                              backgroundColor: "#FFFFFF",
+                            }}
+                          />
+                        )}
+                        <Text size="sm" fw={700}>
+                          {comp.business_name}
+                        </Text>
+                      </Group>
                     </Table.Td>
                     <Table.Td>
                       <Text size="xs">{comp.address || "-"}</Text>
@@ -570,8 +625,56 @@ export const CompaniesPage: React.FC = () => {
             placeholder="Ej. 130101"
             value={ubigeo}
             onChange={(e) => setUbigeo(e.currentTarget.value.toUpperCase())}
-            mb="md"
+            mb="sm"
           />
+
+          <Box
+            p="xs"
+            mb="md"
+            style={{
+              backgroundColor: "#F8FAFC",
+              border: "1px solid #E2E8F0",
+              borderRadius: 8,
+            }}
+          >
+            <FileInput
+              label="Logo de la Empresa"
+              placeholder="Subir imagen PNG, JPG, SVG o WebP (máx. 2 MB)..."
+              accept="image/png,image/jpeg,image/svg+xml,image/webp"
+              onChange={handleLogoFileChange}
+              size="xs"
+            />
+            {logoUrl && (
+              <Group justify="space-between" align="center" mt="xs">
+                <Group gap="xs">
+                  <Text size="xs" c="dimmed">
+                    Vista previa:
+                  </Text>
+                  <img
+                    src={logoUrl}
+                    alt="Logo empresa"
+                    style={{
+                      maxHeight: 44,
+                      maxWidth: 160,
+                      objectFit: "contain",
+                      backgroundColor: "#FFFFFF",
+                      padding: 4,
+                      borderRadius: 4,
+                      border: "1px solid #CBD5E1",
+                    }}
+                  />
+                </Group>
+                <Button
+                  size="xs"
+                  variant="subtle"
+                  color="red"
+                  onClick={() => setLogoUrl("")}
+                >
+                  Quitar logo
+                </Button>
+              </Group>
+            )}
+          </Box>
 
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setOpened(false)}>

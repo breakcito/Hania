@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   AppShell,
@@ -16,6 +16,8 @@ import {
   Tooltip,
   Popover,
   Checkbox,
+  Loader,
+  Paper,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
@@ -53,9 +55,41 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
     setStartDate,
     endDate,
     setEndDate,
+    confirmLeaveIfDirty,
   } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
+  const [apiLoadingState, setApiLoadingState] = useState({
+    loading: false,
+    mutating: false,
+  });
+
+  useEffect(() => {
+    let getTimer: number | null = null;
+    const onApiLoading = (e: Event) => {
+      const detail = (e as CustomEvent).detail || {};
+      const loading = Boolean(detail.loading);
+      const mutating = Boolean(detail.mutating);
+      if (getTimer) {
+        window.clearTimeout(getTimer);
+        getTimer = null;
+      }
+      if (mutating) {
+        setApiLoadingState({ loading: true, mutating: true });
+      } else if (loading) {
+        getTimer = window.setTimeout(() => {
+          setApiLoadingState({ loading: true, mutating: false });
+        }, 300);
+      } else {
+        setApiLoadingState({ loading: false, mutating: false });
+      }
+    };
+    window.addEventListener("hania:api-loading", onApiLoading);
+    return () => {
+      if (getTimer) window.clearTimeout(getTimer);
+      window.removeEventListener("hania:api-loading", onApiLoading);
+    };
+  }, []);
 
   const allNavItems = [
     { label: "Dashboard", path: "/", icon: LayoutDashboard, key: "dashboard" },
@@ -290,7 +324,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
                   >
                     <Calendar size={13} color="#475569" />
                     <Box style={{ lineHeight: 1 }}>
-                      <Text size="10px" c="dimmed">
+                      <Text size="11px" c="dimmed">
                         Periodo Mes
                       </Text>
                       <Text size="11px" fw={600} c="dark.8">
@@ -374,8 +408,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
                   size="xs"
                   p={6}
                   onClick={() => {
-                    logout();
-                    navigate("/login");
+                    confirmLeaveIfDirty(() => {
+                      logout();
+                      navigate("/login");
+                    });
                   }}
                 >
                   <LogOut size={16} />
@@ -460,7 +496,17 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
                 key={item.path}
                 component={Link}
                 to={item.path}
-                onClick={closeMobile}
+                onClick={(e: React.MouseEvent) => {
+                  if (location.pathname !== item.path) {
+                    e.preventDefault();
+                    confirmLeaveIfDirty(() => {
+                      closeMobile();
+                      navigate(item.path);
+                    });
+                    return;
+                  }
+                  closeMobile();
+                }}
                 mb={3}
                 p="xs"
                 style={{
@@ -488,6 +534,35 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
       </AppShell.Navbar>
 
       <AppShell.Main>{children}</AppShell.Main>
+
+      {(apiLoadingState.mutating || apiLoadingState.loading) && (
+        <Paper
+          shadow="md"
+          radius="xl"
+          px="md"
+          py={8}
+          withBorder
+          style={{
+            position: "fixed",
+            bottom: 20,
+            right: 20,
+            zIndex: 1000,
+            backgroundColor: "#0F172A",
+            borderColor: "#334155",
+            color: "#FFFFFF",
+            pointerEvents: "none",
+          }}
+        >
+          <Group gap="xs" wrap="nowrap">
+            <Loader size={14} color="amber" />
+            <Text size="xs" fw={600} c="white">
+              {apiLoadingState.mutating
+                ? "Procesando solicitud..."
+                : "Cargando datos..."}
+            </Text>
+          </Group>
+        </Paper>
+      )}
     </AppShell>
   );
 };

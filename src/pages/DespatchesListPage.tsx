@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { formatNumber } from "../utils/formatNumber";
 
 export const DespatchesListPage: React.FC = () => {
   const { activeCompany, isTestMode, startDate, endDate } = useApp();
@@ -68,25 +69,38 @@ export const DespatchesListPage: React.FC = () => {
     }
   };
 
+  const loadSeqRef = React.useRef(0);
+
   const loadDespatches = async () => {
-    if (!activeCompany) return;
+    if (!activeCompany) {
+      setDespatches([]);
+      setLoading(false);
+      return;
+    }
+    const reqSeq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const q = new URLSearchParams();
       q.set("company_id", activeCompany.id.toString());
-      if (isTestMode) q.set("is_test_mode", "true");
+      q.set("is_test_mode", isTestMode ? "true" : "false");
       if (startDate) q.set("start_date", startDate);
       if (endDate) q.set("end_date", endDate);
       const data = await apiRequest(`/despatches?${q.toString()}`);
-      setDespatches(data);
+      if (reqSeq !== loadSeqRef.current) return;
+      setDespatches(Array.isArray(data) ? data : []);
     } catch (err) {
+      if (reqSeq !== loadSeqRef.current) return;
       console.error("Error loading despatches:", err);
+      setDespatches([]);
     } finally {
-      setLoading(false);
+      if (reqSeq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
+    setDespatches([]);
     if (!activeCompany?.id) return;
     loadDespatches();
   }, [activeCompany?.id, isTestMode, startDate, endDate]);
@@ -286,7 +300,7 @@ export const DespatchesListPage: React.FC = () => {
                       </Table.Td>
                       <Table.Td>
                         <Text size="xs" fw={700}>
-                          {gre.total_weight} {gre.weight_unit}
+                          {formatNumber(gre.total_weight, 3)} {gre.weight_unit}
                         </Text>
                       </Table.Td>
                       <Table.Td>

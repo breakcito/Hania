@@ -1,7 +1,10 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
+import { Text } from "@mantine/core";
+import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { apiRequest } from "../api/client";
 import { useAuth } from "./AuthContext";
+import { playSunatSound } from "../utils/sounds";
 
 export interface Company {
   id: number;
@@ -22,6 +25,7 @@ export interface Company {
   factos_company_id?: string | null;
   email?: string | null;
   phone?: string | null;
+  logo_url?: string | null;
 }
 
 interface AppContextType {
@@ -37,6 +41,9 @@ interface AppContextType {
   setEndDate: (val: string) => void;
   isLoadingCompanies: boolean;
   refreshCompanies: () => Promise<void>;
+  hasUnsavedChanges: boolean;
+  setHasUnsavedChanges: (val: boolean) => void;
+  confirmLeaveIfDirty: (onConfirm: () => void) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -67,9 +74,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [companies, setCompanies] = useState<Company[]>([]);
   const [activeCompany, setActiveCompany] = useState<Company | null>(null);
   const [isLoadingCompanies, setIsLoadingCompanies] = useState<boolean>(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
   const [isTestMode, setIsTestModeState] = useState<boolean>(() => {
     return localStorage.getItem("hania_test_mode") === "true";
   });
+
+  // Advertencia nativa del navegador si el usuario intenta cerrar/recargar pestaña con un registro en curso
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  const confirmLeaveIfDirty = useCallback(
+    (onConfirm: () => void) => {
+      if (!hasUnsavedChanges) {
+        onConfirm();
+        return;
+      }
+      modals.openConfirmModal({
+        title: "¿Salir del registro en proceso?",
+        centered: true,
+        children: (
+          <Text size="sm">
+            Tienes un registro en proceso. Si sales ahora perderás los datos ingresados.
+          </Text>
+        ),
+        labels: { confirm: "Salir y perder datos", cancel: "Seguir editando" },
+        confirmProps: { color: "red" },
+        onConfirm: () => {
+          setHasUnsavedChanges(false);
+          onConfirm();
+        },
+      });
+    },
+    [hasUnsavedChanges],
+  );
 
   const defaultRange = useMemo(() => getDefaultDateRange(), []);
   const [startDate, setStartDate] = useState<string>(defaultRange.start);
@@ -144,37 +188,71 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const doc = payload.data;
           window.dispatchEvent(new CustomEvent("hania:document-updated", { detail: doc }));
           if (payload.event === "document.accepted" || doc.status === "accepted") {
+            playSunatSound("accepted");
             notifications.show({
               title: "Comprobante Aceptado por SUNAT",
               message: `${doc.document_number || `${doc.series}-${doc.correlative}`}: ${doc.sunat_description || "Aceptado oficialmente por SUNAT."}`,
               color: "teal",
             });
           } else if (payload.event === "document.rejected" || doc.status === "rejected") {
+            playSunatSound("rejected");
             notifications.show({
               title: "Comprobante Rechazado por SUNAT",
               message: `${doc.document_number || `${doc.series}-${doc.correlative}`}: ${doc.sunat_description || "Rechazado por SUNAT."}`,
               color: "red",
             });
           } else if (payload.event === "document.voided" || doc.status === "voided") {
+            playSunatSound("voided");
             notifications.show({
               title: "Comprobante Anulado en SUNAT",
               message: `${doc.document_number || `${doc.series}-${doc.correlative}`} fue dado de baja en SUNAT.`,
               color: "gray",
+            });
+          } else if (
+            payload.event === "document.error" ||
+            payload.event === "document.failed" ||
+            doc.status === "error"
+          ) {
+            playSunatSound("error");
+            notifications.show({
+              title: "Error en envío a SUNAT",
+              message: `${doc.document_number || `${doc.series}-${doc.correlative}`}: ${doc.sunat_description || "Error de comunicación con SUNAT."}`,
+              color: "red",
             });
           }
         } else if (payload.type === "despatch" && payload.data) {
           const gre = payload.data;
           window.dispatchEvent(new CustomEvent("hania:despatch-updated", { detail: gre }));
           if (payload.event === "despatch.accepted" || gre.status === "accepted") {
+            playSunatSound("accepted");
             notifications.show({
               title: "Guía de Remisión Aceptada por SUNAT",
               message: `${gre.despatch_number || `${gre.series}-${gre.correlative}`}: ${gre.sunat_description || "Aceptada oficialmente por SUNAT."}`,
               color: "teal",
             });
           } else if (payload.event === "despatch.rejected" || gre.status === "rejected") {
+            playSunatSound("rejected");
             notifications.show({
               title: "Guía de Remisión Rechazada por SUNAT",
               message: `${gre.despatch_number || `${gre.series}-${gre.correlative}`}: ${gre.sunat_description || "Rechazada por SUNAT."}`,
+              color: "red",
+            });
+          } else if (payload.event === "despatch.voided" || gre.status === "voided") {
+            playSunatSound("voided");
+            notifications.show({
+              title: "Guía de Remisión Anulada",
+              message: `${gre.despatch_number || `${gre.series}-${gre.correlative}`} fue dada de baja.`,
+              color: "gray",
+            });
+          } else if (
+            payload.event === "despatch.error" ||
+            payload.event === "despatch.failed" ||
+            gre.status === "error"
+          ) {
+            playSunatSound("error");
+            notifications.show({
+              title: "Error en envío de Guía a SUNAT",
+              message: `${gre.despatch_number || `${gre.series}-${gre.correlative}`}: ${gre.sunat_description || "Error de comunicación con SUNAT."}`,
               color: "red",
             });
           }
@@ -209,6 +287,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setEndDate,
         isLoadingCompanies,
         refreshCompanies: loadCompanies,
+        hasUnsavedChanges,
+        setHasUnsavedChanges,
+        confirmLeaveIfDirty,
       }}
     >
       {children}

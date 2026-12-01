@@ -33,6 +33,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { warnIfRucNotActiveOrHabido } from "../utils/rucValidation";
 import { EstablishmentsModal } from "../components/EstablishmentsModal";
 import { UbigeoSelector } from "../components/UbigeoSelector";
 
@@ -107,12 +108,15 @@ export const ClientsPage: React.FC = () => {
   };
 
   // Consulta en tiempo real de RUC o DNI
-  const handleLookup = async () => {
-    if (!docNumber.trim()) return;
+  const lastLookedUpRef = React.useRef<string>("");
+  const handleLookup = async (overrideDoc?: unknown, overrideType?: string) => {
+    const cleanDoc = (typeof overrideDoc === "string" ? overrideDoc : docNumber).trim();
+    const activeType = overrideType ?? docType;
+    if (!cleanDoc) return;
     setIsSearching(true);
     try {
-      if (docType === "6") {
-        const res = await apiRequest(`/services/ruc/${docNumber.trim()}`);
+      if (activeType === "6") {
+        const res = await apiRequest(`/services/ruc/${cleanDoc}`);
         if (res.data) {
           setName(res.data.razon_social || "");
           setAddress(res.data.direccion || "");
@@ -122,14 +126,17 @@ export const ClientsPage: React.FC = () => {
           setDistrict(res.data.distrito || "");
           setConditionSunat(res.data.condicion || "HABIDO");
           setStateSunat(res.data.estado || "ACTIVO");
-          notifications.show({
-            title: "RUC Encontrado en SUNAT",
-            message: `${res.data.razon_social} (${res.data.estado})`,
-            color: "teal",
-          });
+          const statusCheck = warnIfRucNotActiveOrHabido(res.data, cleanDoc);
+          if (!statusCheck.hasWarning) {
+            notifications.show({
+              title: "RUC Encontrado en SUNAT",
+              message: `${res.data.razon_social} (${res.data.estado})`,
+              color: "teal",
+            });
+          }
         }
       } else {
-        const res = await apiRequest(`/services/dni/${docNumber.trim()}`);
+        const res = await apiRequest(`/services/dni/${cleanDoc}`);
         if (res.data) {
           const fullName =
             `${res.data.nombres || ""} ${res.data.apellido_paterno || ""} ${res.data.apellido_materno || ""}`.trim();
@@ -151,6 +158,19 @@ export const ClientsPage: React.FC = () => {
       setIsSearching(false);
     }
   };
+
+  useEffect(() => {
+    if (!opened || editingClient) return;
+    const clean = docNumber.trim();
+    const expectedLen = docType === "6" ? 11 : docType === "1" ? 8 : 0;
+    if (expectedLen > 0 && clean.length === expectedLen && /^\d+$/.test(clean)) {
+      const key = `${docType}:${clean}`;
+      if (lastLookedUpRef.current !== key) {
+        lastLookedUpRef.current = key;
+        handleLookup(clean, docType);
+      }
+    }
+  }, [opened, editingClient, docNumber, docType]);
 
   const handleSave = async () => {
     if (!docNumber.trim() || !name.trim()) {

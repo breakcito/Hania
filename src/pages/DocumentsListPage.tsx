@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { formatNumber } from "../utils/formatNumber";
 
 export const DocumentsListPage: React.FC = () => {
   const { activeCompany, isTestMode, startDate, endDate } = useApp();
@@ -103,13 +104,20 @@ export const DocumentsListPage: React.FC = () => {
   //   }
   // };
 
+  const loadSeqRef = React.useRef(0);
+
   const loadDocs = async () => {
-    if (!activeCompany) return;
+    if (!activeCompany) {
+      setDocuments([]);
+      setLoading(false);
+      return;
+    }
+    const reqSeq = ++loadSeqRef.current;
     setLoading(true);
     try {
       const q = new URLSearchParams();
       q.set("company_id", activeCompany.id.toString());
-      if (isTestMode) q.set("is_test_mode", "true");
+      q.set("is_test_mode", isTestMode ? "true" : "false");
       if (typeCode) q.set("type_code", typeCode);
       if (status) q.set("status", status);
       if (search.trim()) q.set("search", search.trim());
@@ -117,15 +125,21 @@ export const DocumentsListPage: React.FC = () => {
       if (endDate) q.set("end_date", endDate);
 
       const data = await apiRequest(`/documents?${q.toString()}`);
-      setDocuments(data);
+      if (reqSeq !== loadSeqRef.current) return;
+      setDocuments(Array.isArray(data) ? data : []);
     } catch (err) {
+      if (reqSeq !== loadSeqRef.current) return;
       console.error("Error loading documents:", err);
+      setDocuments([]);
     } finally {
-      setLoading(false);
+      if (reqSeq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
+    setDocuments([]);
     if (!activeCompany?.id) return;
     loadDocs();
   }, [activeCompany?.id, isTestMode, typeCode, status, startDate, endDate]);
@@ -391,10 +405,10 @@ export const DocumentsListPage: React.FC = () => {
                             </Badge>
                           )}
                           {doc.is_advance && (
-                            <Badge size="xs" color="teal" variant="light">
-                              Anticipo • Saldo:{" "}
+                            <Badge size="xs" color="cyan" variant="filled">
+                              ANTICIPO • Saldo:{" "}
                               {doc.currency === "PEN" ? "S/" : "$"}{" "}
-                              {Number(doc.advance_balance ?? 0).toFixed(2)}
+                              {formatNumber(doc.advance_balance ?? 0)}
                             </Badge>
                           )}
                           {doc.has_deductions && (
@@ -426,14 +440,12 @@ export const DocumentsListPage: React.FC = () => {
                       <Table.Td>
                         <Text size="sm" fw={700}>
                           {doc.currency === "PEN" ? "S/" : "$"}{" "}
-                          {Number(doc.total).toLocaleString("es-PE", {
-                            minimumFractionDigits: 2,
-                          })}
+                          {formatNumber(doc.total)}
                         </Text>
                         {doc.detraction && (
                           <Text size="10px" c="orange.8">
-                            Detracción: {doc.currency === "PEN" ? "S/" : "$"}{" "}
-                            {Number(doc.detraction.amount || 0).toFixed(2)}
+                            Detracción: S/{" "}
+                            {formatNumber(doc.detraction.amount || 0, 0)}
                           </Text>
                         )}
                       </Table.Td>
@@ -499,21 +511,38 @@ export const DocumentsListPage: React.FC = () => {
                             </Tooltip>
                           )}
 
-                          {doc.status !== "voided" && (
-                            <Tooltip label="Dar de Baja">
-                              <ActionIcon
-                                variant="light"
-                                color="red"
-                                size="sm"
-                                onClick={() => {
-                                  setVoidDoc(doc);
-                                  setVoidReason("");
-                                }}
-                              >
-                                <Ban size={14} />
-                              </ActionIcon>
-                            </Tooltip>
-                          )}
+                          {doc.status !== "voided" &&
+                            (doc.type_code === "01" || doc.type_code === "03") && (
+                              <Tooltip label="Anular / Dar de Baja (Nota de Crédito)">
+                                <ActionIcon
+                                  component={Link}
+                                  to={`/notas-credito-debito?docId=${doc.id}&affectedType=${doc.type_code}&affectedSeries=${doc.series}&affectedCorr=${doc.correlative}&clientDoc=${doc.client_doc_number}&clientName=${encodeURIComponent(doc.client_name)}&amount=${doc.total_taxable}&currency=${doc.currency}&reasonCode=01`}
+                                  variant="light"
+                                  color="red"
+                                  size="sm"
+                                >
+                                  <Ban size={14} />
+                                </ActionIcon>
+                              </Tooltip>
+                            )}
+
+                          {doc.status !== "voided" &&
+                            doc.type_code !== "01" &&
+                            doc.type_code !== "03" && (
+                              <Tooltip label="Dar de Baja">
+                                <ActionIcon
+                                  variant="light"
+                                  color="red"
+                                  size="sm"
+                                  onClick={() => {
+                                    setVoidDoc(doc);
+                                    setVoidReason("");
+                                  }}
+                                >
+                                  <Ban size={14} />
+                                </ActionIcon>
+                              </Tooltip>
+                            )}
 
                           {(doc.type_code === "01" || doc.type_code === "03") &&
                             doc.status !== "voided" && (

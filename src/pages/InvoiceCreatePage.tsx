@@ -31,19 +31,37 @@ import {
   Info,
   UserPlus,
   PackagePlus,
-  ReceiptText,
   ArrowLeft,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
 import { useAuth } from "../context/AuthContext";
+import { playSunatSound } from "../utils/sounds";
+import { warnIfRucNotActiveOrHabido } from "../utils/rucValidation";
+import { formatNumber } from "../utils/formatNumber";
+
+const ADVANCE_DESCRIPTION_SUFFIX = "****Pago Anticipado***";
+
+const addDaysIso = (baseIsoDate: string, days: number): string => {
+  const base = new Date(`${baseIsoDate}T00:00:00`);
+  if (Number.isNaN(base.getTime())) {
+    return new Date(Date.now() + days * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .split("T")[0];
+  }
+  base.setDate(base.getDate() + days);
+  const y = base.getFullYear();
+  const m = String(base.getMonth() + 1).padStart(2, "0");
+  const d = String(base.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
 
 export const DEFAULT_INVOICE_OBSERVATION =
   "DOLARES:BANCO BBVA 0011-0249-0100223354 CCI:011-249-000100223354-00 /CONTRATO <digitar aqui>/ REF.TMHB<digitar aqui> TN/REF tms <DIGITAR AQUi>";
 const ZHAOUSUN_RUC = "20610881531";
 
 export const InvoiceCreatePage: React.FC = () => {
-  const { activeCompany, isTestMode } = useApp();
+  const { activeCompany, isTestMode, setHasUnsavedChanges, confirmLeaveIfDirty } = useApp();
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -58,8 +76,8 @@ export const InvoiceCreatePage: React.FC = () => {
     new Date().toISOString().split("T")[0],
   );
   const [paymentMethod, setPaymentMethod] = useState<string>("credito");
-  const [creditDueDate, setCreditDueDate] = useState<string>(
-    new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
+  const [creditDueDate, setCreditDueDate] = useState<string>(() =>
+    addDaysIso(new Date().toISOString().split("T")[0], 15),
   );
   const [creditInstallmentsCount, setCreditInstallmentsCount] =
     useState<number>(1);
@@ -184,7 +202,7 @@ export const InvoiceCreatePage: React.FC = () => {
       (p) => p.has_detraction,
     );
 
-    if (productsWithDetraction.length > 0) {
+    if (productsWithDetraction.length > 0 && !hasPrepayments && appliedAdvances.length === 0) {
       setHasDetraction(true);
       const uniqueCodes = Array.from(
         new Set(
@@ -260,10 +278,9 @@ export const InvoiceCreatePage: React.FC = () => {
           const qty = 1;
           const unitVal = Number(first.unit_value) || 0;
           const unitPrice =
-            Number(first.unit_price) ||
-            (unitVal > 0 ? Number((unitVal * 1.18).toFixed(4)) : 0);
-          const total = Number((unitPrice * qty).toFixed(2));
-          const igvAmt = Number((unitVal * 0.18 * qty).toFixed(2));
+            Number(first.unit_price) || (unitVal > 0 ? unitVal * 1.18 : 0);
+          const igvAmt = unitVal * 0.18 * qty;
+          const total = unitVal * qty + igvAmt;
 
           const initialItem = {
             product_id: first.id,
@@ -423,9 +440,32 @@ export const InvoiceCreatePage: React.FC = () => {
     loadAvailableAdvances();
   }, [activeCompany, clientDocNumber]);
 
+  // Sincronizar fecha de vencimiento (+15 días) cuando cambia fecha de emisión
+  useEffect(() => {
+    if (issueDate) {
+      setCreditDueDate(addDaysIso(issueDate, 15));
+    }
+  }, [issueDate]);
+
+  // Marcar formulario con cambios sin guardar si ya ingresó cliente o ítems
+  useEffect(() => {
+    const dirty = Boolean(clientDocNumber.trim() || clientName.trim() || items.length > 0);
+    setHasUnsavedChanges(dirty);
+    return () => setHasUnsavedChanges(false);
+  }, [clientDocNumber, clientName, items.length, setHasUnsavedChanges]);
+
+  // Al deducir anticipos, desactivar automáticamente detracción
+  useEffect(() => {
+    if (hasPrepayments || appliedAdvances.length > 0) {
+      setHasDetraction(false);
+    }
+  }, [hasPrepayments, appliedAdvances.length]);
+
   // Búsqueda en SUNAT / RENIEC
-  const handleLookupClient = async () => {
-    const doc = clientDocNumber.trim();
+  const lastLookedUpClientRef = React.useRef<string>("");
+  const handleLookupClient = async (overrideDoc?: unknown, overrideType?: string) => {
+    const doc = (typeof overrideDoc === "string" ? overrideDoc : clientDocNumber).trim();
+    const docType = overrideType ?? clientDocType;
     if (!doc) {
       notifications.show({
         title: "Atención",
@@ -437,18 +477,21 @@ export const InvoiceCreatePage: React.FC = () => {
 
     setIsSearchingClient(true);
     try {
-      if (clientDocType === "6") {
+      if (docType === "6") {
         const res = await apiRequest(`/services/ruc/${doc}`);
         if (res.data) {
           setClientName(res.data.razon_social || "");
           setClientAddress(res.data.direccion || "");
-          notifications.show({
-            title: "SUNAT",
-            message: `RUC verificado: ${res.data.razon_social}`,
-            color: "teal",
-          });
+          const statusCheck = warnIfRucNotActiveOrHabido(res.data, doc);
+          if (!statusCheck.hasWarning) {
+            notifications.show({
+              title: "SUNAT",
+              message: `RUC verificado: ${res.data.razon_social}`,
+              color: "teal",
+            });
+          }
         }
-      } else if (clientDocType === "1") {
+      } else if (docType === "1") {
         const res = await apiRequest(`/services/dni/${doc}`);
         if (res.data) {
           const fullName =
@@ -473,6 +516,19 @@ export const InvoiceCreatePage: React.FC = () => {
     }
   };
 
+  // Auto-búsqueda al completar 11 dígitos (RUC) o 8 dígitos (DNI)
+  useEffect(() => {
+    const clean = clientDocNumber.trim();
+    const expectedLen = clientDocType === "6" ? 11 : clientDocType === "1" ? 8 : 0;
+    if (expectedLen > 0 && clean.length === expectedLen && /^\d+$/.test(clean)) {
+      const key = `${clientDocType}:${clean}`;
+      if (lastLookedUpClientRef.current !== key) {
+        lastLookedUpClientRef.current = key;
+        handleLookupClient(clean, clientDocType);
+      }
+    }
+  }, [clientDocNumber, clientDocType]);
+
   // Seleccionar cliente frecuente (limpiar si se deselecciona)
   const handleSelectClient = async (clientId: string | null) => {
     setSelectedClientId(clientId);
@@ -487,6 +543,7 @@ export const InvoiceCreatePage: React.FC = () => {
     }
     const c = catalogClients.find((x) => x.id.toString() === clientId);
     if (!c) return;
+    lastLookedUpClientRef.current = `${c.doc_type}:${(c.doc_number || "").trim()}`;
     setClientDocType(c.doc_type);
     setClientDocNumber(c.doc_number);
     setClientName(c.name);
@@ -602,10 +659,9 @@ export const InvoiceCreatePage: React.FC = () => {
     const qty = 1;
     const unitVal = Number(prod.unit_value) || 0;
     const unitPrice =
-      Number(prod.unit_price) ||
-      (unitVal > 0 ? Number((unitVal * 1.18).toFixed(4)) : 0);
-    const total = Number((unitPrice * qty).toFixed(2));
-    const igvAmt = Number((unitVal * 0.18 * qty).toFixed(2));
+      Number(prod.unit_price) || (unitVal > 0 ? unitVal * 1.18 : 0);
+    const igvAmt = unitVal * 0.18 * qty;
+    const total = unitVal * qty + igvAmt;
 
     const newItem = {
       product_id: prod.id,
@@ -653,22 +709,22 @@ export const InvoiceCreatePage: React.FC = () => {
       const q = Number(item.quantity) || 0;
       const v = Number(val) || 0;
       item.unit_value = v;
-      item.unit_price = Number((v * 1.18).toFixed(4));
-      item.igv_amount = Number((v * 0.18 * q).toFixed(2));
-      item.total = Number((item.unit_price * q).toFixed(2));
+      item.unit_price = v * 1.18;
+      item.igv_amount = v * 0.18 * q;
+      item.total = v * q + item.igv_amount;
     } else if (field === "unit_price") {
       const q = Number(item.quantity) || 0;
       const p = Number(val) || 0;
       item.unit_price = p;
-      item.unit_value = Number((p / 1.18).toFixed(4));
-      item.igv_amount = Number((item.unit_value * 0.18 * q).toFixed(2));
-      item.total = Number((p * q).toFixed(2));
+      item.unit_value = p / 1.18;
+      item.igv_amount = item.unit_value * 0.18 * q;
+      item.total = p * q;
     } else if (field === "quantity") {
       const q = Number(val) || 0;
       const v = Number(item.unit_value) || 0;
-      const p = Number(item.unit_price) || v * 1.18;
-      item.igv_amount = Number((v * 0.18 * q).toFixed(2));
-      item.total = Number((p * q).toFixed(2));
+      const base = v * q;
+      item.igv_amount = base * 0.18;
+      item.total = base + item.igv_amount;
     }
 
     updated[index] = item;
@@ -695,6 +751,24 @@ export const InvoiceCreatePage: React.FC = () => {
       return;
     }
     const maxBalance = Number(adv.balance) || 0;
+    const currentGrossTotal = items.reduce(
+      (acc, it) => acc + (Number(it.total) || 0),
+      0,
+    );
+    const alreadyApplied = appliedAdvances.reduce(
+      (acc, a) => acc + (Number(a.amount) || 0),
+      0,
+    );
+    const remainingForInvoice = Math.max(
+      0,
+      Number((currentGrossTotal - alreadyApplied).toFixed(2)),
+    );
+    const defaultApplyAmount =
+      currentGrossTotal > 0
+        ? Math.min(maxBalance, remainingForInvoice)
+        : maxBalance;
+
+    setHasDetraction(false);
     setAppliedAdvances([
       ...appliedAdvances,
       {
@@ -705,7 +779,7 @@ export const InvoiceCreatePage: React.FC = () => {
         issue_date: adv.issue_date || issueDate,
         description:
           adv.description || `Anticipo ${adv.series}-${adv.correlative}`,
-        amount: maxBalance,
+        amount: Number(defaultApplyAmount.toFixed(2)),
         max_balance: maxBalance,
         original_amount: Number(adv.original_amount) || maxBalance,
         applied_amount: Number(adv.applied_amount) || 0,
@@ -738,7 +812,7 @@ export const InvoiceCreatePage: React.FC = () => {
         row.amount = row.max_balance;
         notifications.show({
           title: "Tope de saldo disponible",
-          message: `No puede aplicar un monto superior al saldo pendiente (${row.max_balance.toFixed(2)})`,
+          message: `No puede aplicar un monto superior al saldo pendiente (${formatNumber(row.max_balance)})`,
           color: "orange",
         });
       }
@@ -751,50 +825,35 @@ export const InvoiceCreatePage: React.FC = () => {
     setAppliedAdvances(appliedAdvances.filter((_, i) => i !== index));
   };
 
-  // Cálculos de Totales y Anticipos (deduciendo base imponible e IGV como en factura real)
+  // Cálculos de Totales y Anticipos SIN redondeo intermedio (precisión completa hasta mostrar/enviar)
   const grossSubtotal = items.reduce(
     (acc, it) => acc + (Number(it.unit_value) * Number(it.quantity) || 0),
     0,
   );
-  const grossIgv = items.reduce(
-    (acc, it) => acc + (Number(it.igv_amount) || 0),
-    0,
-  );
-  const grossTotal = items.reduce(
-    (acc, it) => acc + (Number(it.total) || 0),
-    0,
-  );
+  const grossIgv = grossSubtotal * 0.18;
+  const grossTotal = grossSubtotal + grossIgv;
   const totalPrepayments =
     hasPrepayments && !isAdvance
       ? appliedAdvances.reduce((acc, a) => acc + (Number(a.amount) || 0), 0)
       : 0;
-  const advancesBase =
-    totalPrepayments > 0 ? Number((totalPrepayments / 1.18).toFixed(2)) : 0;
-  const subtotal =
-    totalPrepayments > 0
-      ? Math.max(0, Number((grossSubtotal - advancesBase).toFixed(2)))
-      : grossSubtotal;
-  const totalIgv =
-    totalPrepayments > 0
-      ? Math.max(0, Number((subtotal * 0.18).toFixed(2)))
-      : grossIgv;
-  const total = Math.max(0, Number((grossTotal - totalPrepayments).toFixed(2)));
+  const advancesBase = totalPrepayments > 0 ? totalPrepayments / 1.18 : 0;
+  const subtotal = Math.max(0, grossSubtotal - advancesBase);
+  const totalIgv = Math.max(0, subtotal * 0.18);
+  const total = Math.max(0, subtotal + totalIgv);
 
-  // La detracción se calcula individualmente sobre el importe total neto del comprobante:
-  // - En Soles (PEN): se redondea a enteros (ej. 455.36 -> 455)
-  // - En Dólares (USD): se calcula en USD con 2 decimales y su equivalente en Soles (PEN) sin redondear a enteros
+  // La detracción en Soles (PEN) siempre se redondea a enteros (sin importar si la factura es en PEN o USD)
   const rawDetraction = hasDetraction ? total * (detractionPercent / 100) : 0;
   const detractionAmount = hasDetraction
     ? currency === "PEN"
       ? Math.round(rawDetraction)
-      : Number(rawDetraction.toFixed(2))
+      : rawDetraction
     : 0;
   const detractionAmountPen = hasDetraction
     ? currency === "PEN"
-      ? detractionAmount
-      : Number((detractionAmount * (Number(exchangeRate) || 0)).toFixed(2))
+      ? Math.round(rawDetraction)
+      : Math.round(rawDetraction * (Number(exchangeRate) || 0))
     : 0;
-  const netToPay = Math.max(0, Number((total - detractionAmount).toFixed(2)));
+  const netToPay = Math.max(0, total - detractionAmount);
 
   // Emisión final
   const handleEmit = async () => {
@@ -856,7 +915,7 @@ export const InvoiceCreatePage: React.FC = () => {
         ) {
           notifications.show({
             title: "Saldo de anticipo excedido",
-            message: `El monto aplicado a ${adv.series}-${adv.correlative} supera su saldo disponible (${adv.max_balance.toFixed(2)})`,
+            message: `El monto aplicado a ${adv.series}-${adv.correlative} supera su saldo disponible (${formatNumber(adv.max_balance)})`,
             color: "red",
           });
           return;
@@ -908,6 +967,8 @@ export const InvoiceCreatePage: React.FC = () => {
                   .filter((b: any) => selectedBankAccountIds.includes(b.id))
                   .map((b: any) => ({
                     banco: b.bank?.name || "Banco",
+                    codigo: b.bank?.code || "",
+                    logo: b.bank?.logo || "",
                     numero_cuenta: b.account_number,
                     cci: b.cci_number || "",
                     moneda: b.currency,
@@ -925,17 +986,24 @@ export const InvoiceCreatePage: React.FC = () => {
           sellers.find((s) => s.id.toString() === selectedSellerId)
             ?.full_name || undefined,
         employee_id: selectedSellerId ? Number(selectedSellerId) : undefined,
-        items: items.map((it) => ({
-          internal_code: it.internal_code ? it.internal_code.trim() : undefined,
-          description: it.description,
-          unit_code: it.unit_code,
-          quantity: Number(it.quantity),
-          unit_value: Number(it.unit_value),
-          unit_price: Number(it.unit_price),
-          igv_type: it.igv_type,
-          igv_amount: Number(it.igv_amount),
-          total: Number(it.total),
-        })),
+        items: items.map((it) => {
+          const baseDesc = String(it.description || "").trim();
+          const finalDesc =
+            isAdvance && !baseDesc.includes(ADVANCE_DESCRIPTION_SUFFIX)
+              ? `${baseDesc} ${ADVANCE_DESCRIPTION_SUFFIX}`.trim()
+              : baseDesc;
+          return {
+            internal_code: it.internal_code ? it.internal_code.trim() : undefined,
+            description: finalDesc,
+            unit_code: it.unit_code,
+            quantity: Number(it.quantity),
+            unit_value: Number(it.unit_value),
+            unit_price: Number(it.unit_price),
+            igv_type: it.igv_type,
+            igv_amount: Number(it.igv_amount),
+            total: Number(it.total),
+          };
+        }),
       };
 
       if (paymentMethod === "credito") {
@@ -1011,6 +1079,7 @@ export const InvoiceCreatePage: React.FC = () => {
         body: JSON.stringify(payload),
       });
 
+      playSunatSound("accepted");
       notifications.show({
         title: isTestMode ? "Comprobante Simulado" : "Comprobante Emitido",
         message: `${res.series}-${res.correlative} generado exitosamente. El PDF ya está listo para imprimir.`,
@@ -1027,12 +1096,14 @@ export const InvoiceCreatePage: React.FC = () => {
         pdfTab.close();
       }
 
+      setHasUnsavedChanges(false);
       setConfirmOpened(false);
       navigate("/comprobantes");
     } catch (err: any) {
       if (pdfTab) {
         pdfTab.close();
       }
+      playSunatSound("error");
       notifications.show({
         title: "Error al emitir",
         message: err.message || "Ocurrió un error al procesar el comprobante",
@@ -1049,7 +1120,9 @@ export const InvoiceCreatePage: React.FC = () => {
         <Button
           variant="subtle"
           leftSection={<ArrowLeft size={16} />}
-          onClick={() => navigate("/comprobantes")}
+          onClick={() => {
+            confirmLeaveIfDirty(() => navigate("/comprobantes"));
+          }}
         >
           Volver al Historial
         </Button>
@@ -1164,11 +1237,7 @@ export const InvoiceCreatePage: React.FC = () => {
           {currency === "USD" && (
             <Grid.Col span={{ base: 6, sm: 4, md: 2 }}>
               <NumberInput
-                label={
-                  loadingExchangeRate
-                    ? "Tipo de Cambio (cargando...)"
-                    : "Tipo de Cambio (Venta)"
-                }
+                label={loadingExchangeRate ? "TC (cargando...)" : "TC Venta"}
                 value={exchangeRate}
                 onChange={(val) => setExchangeRate(Number(val) || 0)}
                 min={0.001}
@@ -1261,7 +1330,9 @@ export const InvoiceCreatePage: React.FC = () => {
                     Monto neto pendiente:{" "}
                     <b>
                       {currency === "PEN" ? "S/" : "$"}{" "}
-                      {(hasDetraction ? netToPay : total).toFixed(2)}
+                      {hasDetraction
+                        ? formatNumber(netToPay)
+                        : formatNumber(total)}
                     </b>
                     {creditInstallmentsCount > 1
                       ? ` (${creditInstallmentsCount} cuotas)`
@@ -1277,7 +1348,7 @@ export const InvoiceCreatePage: React.FC = () => {
           <Alert color="teal" variant="light" mt="sm" p="xs">
             <Text size="xs">
               <b>Factura de Pago Anticipado:</b> Este comprobante quedará registrado con un{" "}
-              <b>saldo de anticipo disponible de {currency === "PEN" ? "S/" : "$"} {total.toFixed(2)}</b>{" "}
+              <b>saldo de anticipo disponible de {currency === "PEN" ? "S/" : "$"} {formatNumber(total)}</b>{" "}
               para poder ser deducido total o parcialmente en las facturas posteriores de liquidación del cliente.
             </Text>
           </Alert>
@@ -1473,14 +1544,13 @@ export const InvoiceCreatePage: React.FC = () => {
             <Table.Thead>
               <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
                 <Table.Th style={{ width: "14%" }}>Código (Opc.)</Table.Th>
-                <Table.Th style={{ width: "30%" }}>
+                <Table.Th style={{ width: "34%" }}>
                   Descripción del Ítem
                 </Table.Th>
-                <Table.Th style={{ width: "12%" }}>Unidad</Table.Th>
-                <Table.Th style={{ width: "10%" }}>Cantidad</Table.Th>
+                <Table.Th style={{ width: "13%" }}>Unidad</Table.Th>
+                <Table.Th style={{ width: "11%" }}>Cantidad</Table.Th>
                 <Table.Th style={{ width: "13%" }}>Valor Unitario</Table.Th>
-                <Table.Th style={{ width: "8%" }}>IGV (18%)</Table.Th>
-                <Table.Th style={{ width: "9%" }}>Importe Total</Table.Th>
+                <Table.Th style={{ width: "11%" }}>Subtotal</Table.Th>
                 <Table.Th style={{ width: "4%" }}></Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -1554,15 +1624,12 @@ export const InvoiceCreatePage: React.FC = () => {
                     />
                   </Table.Td>
                   <Table.Td>
-                    <Text size="xs" c="dimmed" fw={500}>
-                      {currency === "PEN" ? "S/" : "$"}{" "}
-                      {Number(item.igv_amount || 0).toFixed(2)}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
                     <Text size="xs" fw={700}>
                       {currency === "PEN" ? "S/" : "$"}{" "}
-                      {Number(item.total).toFixed(2)}
+                      {formatNumber(
+                        (Number(item.quantity) || 0) *
+                          (Number(item.unit_value) || 0),
+                      )}
                     </Text>
                   </Table.Td>
                   <Table.Td>
@@ -1593,19 +1660,17 @@ export const InvoiceCreatePage: React.FC = () => {
           style={{ backgroundColor: "#FFFFFF" }}
         >
           <Group justify="space-between" mb="xs">
-            <div>
-              <Group gap="xs">
-                <ReceiptText size={20} color="#0284C7" />
-                <Title order={5} style={{ color: "#0F172A" }}>
-                  4. Deducción de Anticipos Aplicados
-                </Title>
-              </Group>
-            </div>
+            <Title order={5} style={{ color: "#0F172A" }}>
+              4. Deducción de Anticipos Aplicados
+            </Title>
             <Switch
               checked={hasPrepayments}
               onChange={(e) => {
                 const checked = e.currentTarget.checked;
                 setHasPrepayments(checked);
+                if (checked) {
+                  setHasDetraction(false);
+                }
               }}
               label="Deduce Anticipos"
               color="blue"
@@ -1625,7 +1690,7 @@ export const InvoiceCreatePage: React.FC = () => {
                 <Group justify="space-between" mb={6}>
                   <Text size="xs" fw={700} c="blue.9">
                     Anticipos disponibles para {clientName || "el cliente"} (
-                    {clientDocNumber || "ingrese RUC"}):
+                    {clientDocNumber || "-"}):
                   </Text>
                   <Button
                     size="compact-xs"
@@ -1684,19 +1749,19 @@ export const InvoiceCreatePage: React.FC = () => {
                             <Table.Td>
                               <Text size="xs">
                                 {adv.currency === "PEN" ? "S/" : "$"}{" "}
-                                {Number(adv.original_amount).toFixed(2)}
+                                {formatNumber(adv.original_amount)}
                               </Text>
                             </Table.Td>
                             <Table.Td>
                               <Text size="xs" c="dimmed">
                                 {adv.currency === "PEN" ? "S/" : "$"}{" "}
-                                {Number(adv.applied_amount).toFixed(2)}
+                                {formatNumber(adv.applied_amount)}
                               </Text>
                             </Table.Td>
                             <Table.Td>
                               <Text size="xs" fw={700} c="teal.8">
                                 {adv.currency === "PEN" ? "S/" : "$"}{" "}
-                                {Number(adv.balance).toFixed(2)}
+                                {formatNumber(adv.balance)}
                               </Text>
                             </Table.Td>
                             <Table.Td>
@@ -1850,7 +1915,7 @@ export const InvoiceCreatePage: React.FC = () => {
                               />
                               {adv.max_balance !== undefined && (
                                 <Text size="10px" c="teal.8" mt={2}>
-                                  Saldo máx: {adv.max_balance.toFixed(2)}
+                                  Saldo máx: {formatNumber(adv.max_balance)}
                                 </Text>
                               )}
                             </Table.Td>
@@ -1872,9 +1937,9 @@ export const InvoiceCreatePage: React.FC = () => {
                   <Group justify="flex-end" mt="xs">
                     <Text size="xs" fw={700} c="blue.8">
                       Total Anticipos: {currency === "PEN" ? "S/" : "$"}{" "}
-                      {totalPrepayments.toFixed(2)} • Base Imponible Deducida:{" "}
-                      {currency === "PEN" ? "S/" : "$"}{" "}
-                      {advancesBase.toFixed(2)}
+                      {formatNumber(totalPrepayments)} • Base Imponible
+                      Deducida: {currency === "PEN" ? "S/" : "$"}{" "}
+                      {formatNumber(advancesBase)}
                     </Text>
                   </Group>
                 </>
@@ -2018,17 +2083,17 @@ export const InvoiceCreatePage: React.FC = () => {
                   justify="flex-end"
                   gap="lg"
                   wrap="wrap"
-                  pt={4}
+                  pt={16}
                   style={{ borderTop: "1px dashed #FCD34D" }}
                 >
                   {currency === "USD" ? (
                     <>
                       <Box style={{ textAlign: "right" }}>
-                        <Text size="11px" c="dimmed" fw={600}>
+                        <Text size="xs" c="dimmed" fw={600}>
                           Detracción (USD)
                         </Text>
                         <Text size="sm" fw={600} c="dark.6">
-                          $ {detractionAmount.toFixed(2)}
+                          $ {formatNumber(detractionAmount)}
                         </Text>
                       </Box>
                       <Box
@@ -2041,25 +2106,25 @@ export const InvoiceCreatePage: React.FC = () => {
                           borderRadius: 8,
                         }}
                       >
-                        <Text size="11px" fw={700} c="orange.9">
+                        <Text size="xs" fw={700} c="orange.9">
                           Detracción a pagar en Soles (TC{" "}
-                          {exchangeRate.toFixed(3)})
+                          {formatNumber(exchangeRate, 3, 3)})
                         </Text>
                         <Text
                           fw={900}
                           style={{ color: "#B45309", lineHeight: 1.15 }}
                         >
-                          S/ {detractionAmountPen.toFixed(2)}
+                          S/ {formatNumber(detractionAmountPen, 0)}
                         </Text>
                       </Box>
                     </>
                   ) : (
                     <Box style={{ textAlign: "right" }}>
                       <Text size="xs" fw={700} c="dimmed">
-                        Detracción (redondeado a enteros)
+                        Detracción
                       </Text>
                       <Title order={4} style={{ color: "#B45309" }}>
-                        S/ {detractionAmount.toFixed(0)}
+                        S/ {formatNumber(detractionAmount, 0)}
                       </Title>
                     </Box>
                   )}
@@ -2201,7 +2266,7 @@ export const InvoiceCreatePage: React.FC = () => {
                     </Text>
                     <Text size="sm" fw={600} style={{ width: 120 }}>
                       {currency === "PEN" ? "S/" : "$"}{" "}
-                      {grossSubtotal.toFixed(2)}
+                      {formatNumber(grossSubtotal)}
                     </Text>
                   </Group>
                   <Group justify="flex-end" gap="xl" mb={4}>
@@ -2210,7 +2275,7 @@ export const InvoiceCreatePage: React.FC = () => {
                     </Text>
                     <Text size="sm" fw={600} c="blue.8" style={{ width: 120 }}>
                       - {currency === "PEN" ? "S/" : "$"}{" "}
-                      {advancesBase.toFixed(2)}
+                      {formatNumber(advancesBase)}
                     </Text>
                   </Group>
                 </>
@@ -2220,7 +2285,7 @@ export const InvoiceCreatePage: React.FC = () => {
                   Op. Gravada:
                 </Text>
                 <Text size="sm" fw={600} style={{ width: 120 }}>
-                  {currency === "PEN" ? "S/" : "$"} {subtotal.toFixed(2)}
+                  {currency === "PEN" ? "S/" : "$"} {formatNumber(subtotal)}
                 </Text>
               </Group>
               <Group justify="flex-end" gap="xl" mb={4}>
@@ -2228,26 +2293,40 @@ export const InvoiceCreatePage: React.FC = () => {
                   IGV (18%):
                 </Text>
                 <Text size="sm" fw={600} style={{ width: 120 }}>
-                  {currency === "PEN" ? "S/" : "$"} {totalIgv.toFixed(2)}
+                  {currency === "PEN" ? "S/" : "$"} {formatNumber(totalIgv)}
                 </Text>
               </Group>
+              <Divider my="xs" />
+              <Group
+                justify="flex-end"
+                gap="xl"
+                mb={hasDetraction ? "xs" : "md"}
+              >
+                <Title order={5}>IMPORTE TOTAL:</Title>
+                <Title
+                  order={5}
+                  className="whitespace-nowrap"
+                  style={{ color: "#D97706", width: 120 }}
+                >
+                  {currency === "PEN" ? "S/" : "$"} {formatNumber(total)}
+                </Title>
+              </Group>
+
               {hasDetraction && (
-                <>
+                <Box mb="md">
                   <Group justify="flex-end" gap="xl" mb={4}>
                     <Text size="sm" c="dimmed">
                       Detracción ({detractionPercent}%):
                     </Text>
                     <Text size="sm" fw={600} c="dark.7" style={{ width: 120 }}>
-                      - {currency === "PEN" ? "S/" : "$"}{" "}
-                      {currency === "PEN"
-                        ? detractionAmount.toFixed(0)
-                        : detractionAmount.toFixed(2)}
+                      - S/ {formatNumber(detractionAmountPen, 0)}
                     </Text>
                   </Group>
-                  {currency === "USD" && (
-                    <Group justify="flex-end" gap="xl" mb={4}>
+                  {/* {currency === "USD" && (
+                    <Group justify="flex-end" gap="xl" mb={6}>
                       <Text size="sm" fw={700} c="orange.9">
-                        Detracción en Soles (TC {exchangeRate.toFixed(3)}):
+                        Detracción en Soles (TC{" "}
+                        {formatNumber(exchangeRate, 3, 3)}):
                       </Text>
                       <Text
                         size="md"
@@ -2260,27 +2339,19 @@ export const InvoiceCreatePage: React.FC = () => {
                           borderRadius: 6,
                         }}
                       >
-                        S/ {detractionAmountPen.toFixed(2)}
+                        S/ {formatNumber(detractionAmountPen, 0)}
                       </Text>
                     </Group>
-                  )}
-                </>
-              )}
-              <Divider my="xs" />
-              <Group justify="flex-end" gap="xl" mb="md">
-                <Title order={4}>IMPORTE TOTAL:</Title>
-                <Title order={3} style={{ color: "#D97706", width: 140 }}>
-                  {currency === "PEN" ? "S/" : "$"} {total.toFixed(2)}
-                </Title>
-              </Group>
-
-              {hasDetraction && (
-                <Text size="xs" c="dimmed" mb="md">
-                  Neto a pagar / Cuota Crédito:{" "}
-                  <b>
-                    {currency === "PEN" ? "S/" : "$"} {netToPay.toFixed(2)}
-                  </b>
-                </Text>
+                  )} */}
+                  <Group justify="flex-end" gap="xl" mt={6}>
+                    <Text size="sm" fw={600} c="dimmed">
+                      Neto a pagar:
+                    </Text>
+                    <Text size="sm" fw={700} c="teal.8" style={{ width: 120 }}>
+                      {currency === "PEN" ? "S/" : "$"} {formatNumber(netToPay)}
+                    </Text>
+                  </Group>
+                </Box>
               )}
 
               <Button
@@ -2325,23 +2396,24 @@ export const InvoiceCreatePage: React.FC = () => {
             {hasPrepayments && totalPrepayments > 0 && (
               <Text size="xs" c="blue.8">
                 <b>Anticipos Aplicados:</b> {currency === "PEN" ? "S/" : "$"}{" "}
-                {totalPrepayments.toFixed(2)} (Base: {advancesBase.toFixed(2)})
+                {formatNumber(totalPrepayments)} (Base:{" "}
+                {formatNumber(advancesBase)})
               </Text>
             )}
             <Text size="xs">
               <b>Importe Total:</b> {currency === "PEN" ? "S/" : "$"}{" "}
-              {total.toFixed(2)}
+              {formatNumber(total)}
             </Text>
             {hasDetraction && (
               <Text size="xs" c="orange.8">
-                <b>Detracción SPOT ({detractionPercent}%):</b>{" "}
+                <b>Detracción ({detractionPercent}%):</b>{" "}
                 {currency === "USD" ? (
                   <>
-                    <b>S/ {detractionAmountPen.toFixed(2)}</b> (Ref. ${" "}
-                    {detractionAmount.toFixed(2)})
+                    <b>S/ {formatNumber(detractionAmountPen)}</b> (Ref. ${" "}
+                    {formatNumber(detractionAmount)})
                   </>
                 ) : (
-                  <>S/ {detractionAmount.toFixed(0)}</>
+                  <>S/ {formatNumber(detractionAmount)}</>
                 )}
               </Text>
             )}
@@ -2540,7 +2612,7 @@ export const InvoiceCreatePage: React.FC = () => {
           />
           <NumberInput
             label="Valor Unitario"
-            description={`IGV (18%): ${(qpValue * 0.18).toFixed(2)} • Importe Total: ${(qpValue * 1.18).toFixed(2)}`}
+            description={`IGV (18%): ${formatNumber(qpValue * 0.18)} • Importe Total: ${formatNumber(qpValue * 1.18)}`}
             size="xs"
             min={0}
             decimalScale={4}

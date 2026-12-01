@@ -39,6 +39,7 @@ import {
 } from "recharts";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { formatNumber } from "../utils/formatNumber";
 
 export const DashboardPage: React.FC = () => {
   const { activeCompany, isTestMode, startDate, endDate } = useApp();
@@ -52,7 +53,7 @@ export const DashboardPage: React.FC = () => {
         const queryParams = new URLSearchParams();
         if (activeCompany)
           queryParams.set("company_id", activeCompany.id.toString());
-        if (isTestMode) queryParams.set("is_test_mode", "true");
+        queryParams.set("is_test_mode", isTestMode ? "true" : "false");
         if (startDate) queryParams.set("start_date", startDate);
         if (endDate) queryParams.set("end_date", endDate);
         const res = await apiRequest(
@@ -79,14 +80,14 @@ export const DashboardPage: React.FC = () => {
   const kpis = [
     {
       title: "Ventas del Mes (Soles)",
-      value: `S/ ${Number(stats.month_sales_pen || 0).toLocaleString("es-PE", { minimumFractionDigits: 2 })}`,
+      value: `S/ ${formatNumber(stats.month_sales_pen || 0)}`,
       subtitle: stats.current_month_name,
       icon: TrendingUp,
       color: "teal",
     },
     {
       title: "Ventas en Dólares (USD)",
-      value: `$ ${Number(stats.month_sales_usd || 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
+      value: `$ ${formatNumber(stats.month_sales_usd || 0)}`,
       subtitle: "Divisa Extranjera",
       icon: Landmark,
       color: "blue",
@@ -107,7 +108,7 @@ export const DashboardPage: React.FC = () => {
     },
     {
       title: "Detracciones Retenidas",
-      value: `S/ ${Number(stats.month_detraction_pen || 0).toLocaleString("es-PE", { minimumFractionDigits: 2 })}`,
+      value: `S/ ${formatNumber(stats.month_detraction_pen || 0, 0)}`,
       subtitle: "Banco de la Nación",
       icon: Landmark,
       color: "grape",
@@ -247,7 +248,7 @@ export const DashboardPage: React.FC = () => {
                   />
                   <RechartsTooltip
                     formatter={(value: any) => [
-                      `S/ ${Number(value).toLocaleString("es-PE", { minimumFractionDigits: 2 })}`,
+                      `S/ ${formatNumber(value)}`,
                       "Facturación",
                     ]}
                   />
@@ -388,10 +389,7 @@ export const DashboardPage: React.FC = () => {
                     {tp.label}
                   </Text>
                   <Text size="xs" c="dimmed">
-                    Total: S/{" "}
-                    {Number(tp.total_amount_pen).toLocaleString("es-PE", {
-                      minimumFractionDigits: 2,
-                    })}
+                    Total: S/ {formatNumber(tp.total_amount_pen)}
                   </Text>
                 </div>
                 <Badge variant="outline" color="dark">
@@ -468,9 +466,7 @@ export const DashboardPage: React.FC = () => {
                       <Table.Td>
                         <Text size="xs" fw={700}>
                           {op.currency === "PEN" ? "S/" : "$"}{" "}
-                          {Number(op.total).toLocaleString("es-PE", {
-                            minimumFractionDigits: 2,
-                          })}
+                          {formatNumber(op.total)}
                         </Text>
                       </Table.Td>
                       <Table.Td>

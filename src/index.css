@@ -6,3 +6,18 @@
   -webkit-text-fill-color: #9f9f9f !important;
   opacity: 1 !important;
 }
+
+/* Mostrar las notificaciones más recientes arriba en posiciones superiores */
+[data-position="top-right"] > div,
+[data-position="top-left"] > div,
+[data-position="top-center"] > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+}
+
+[data-position="top-right"] > div > *,
+[data-position="top-left"] > div > *,
+[data-position="top-center"] > div > * {
+  margin-top: 0 !important;
+}

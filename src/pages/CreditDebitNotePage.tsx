@@ -22,6 +22,9 @@ import { notifications } from "@mantine/notifications";
 import { Send, Search, Plus, Trash2 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { playSunatSound } from "../utils/sounds";
+import { warnIfRucNotActiveOrHabido } from "../utils/rucValidation";
+import { formatNumber } from "../utils/formatNumber";
 
 interface NoteItemRow {
   selected: boolean;
@@ -43,7 +46,7 @@ interface NoteInstallmentRow {
 }
 
 export const CreditDebitNotePage: React.FC = () => {
-  const { activeCompany, isTestMode } = useApp();
+  const { activeCompany, isTestMode, setHasUnsavedChanges } = useApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -120,8 +123,10 @@ export const CreditDebitNotePage: React.FC = () => {
 
   const currencySymbol = currency === "PEN" ? "S/" : "$";
 
-  const handleSearchClient = async () => {
-    const doc = clientDocNumber.trim();
+  const lastLookedUpClientRef = React.useRef<string>("");
+
+  const handleSearchClient = async (overrideDoc?: unknown) => {
+    const doc = (typeof overrideDoc === "string" ? overrideDoc : clientDocNumber).trim();
     if (!doc) return;
     setIsSearchingClient(true);
     try {
@@ -131,11 +136,14 @@ export const CreditDebitNotePage: React.FC = () => {
         if (d && d.razon_social) {
           setClientName(d.razon_social);
           setClientDocType("6");
-          notifications.show({
-            title: "RUC Encontrado",
-            message: d.razon_social,
-            color: "teal",
-          });
+          const statusCheck = warnIfRucNotActiveOrHabido(d, doc);
+          if (!statusCheck.hasWarning) {
+            notifications.show({
+              title: "RUC Encontrado",
+              message: d.razon_social,
+              color: "teal",
+            });
+          }
         }
       } else if (doc.length === 8) {
         const res = await apiRequest(`/services/dni/${doc}`);
@@ -164,6 +172,26 @@ export const CreditDebitNotePage: React.FC = () => {
     }
   };
 
+  // Auto-búsqueda al completar 11 dígitos (RUC) o 8 dígitos (DNI)
+  useEffect(() => {
+    const clean = clientDocNumber.trim();
+    const expectedLen = clientDocType === "6" ? 11 : clientDocType === "1" ? 8 : 0;
+    if (expectedLen > 0 && clean.length === expectedLen && /^\d+$/.test(clean)) {
+      const key = `${clientDocType}:${clean}`;
+      if (lastLookedUpClientRef.current !== key) {
+        lastLookedUpClientRef.current = key;
+        handleSearchClient(clean);
+      }
+    }
+  }, [clientDocNumber, clientDocType]);
+
+  // Marcar proceso en curso para advertencia al salir
+  useEffect(() => {
+    const dirty = Boolean(selectedDocId || clientDocNumber.trim() || amount > 0);
+    setHasUnsavedChanges(dirty);
+    return () => setHasUnsavedChanges(false);
+  }, [selectedDocId, clientDocNumber, amount, setHasUnsavedChanges]);
+
   // Cargar catálogos SUNAT
   useEffect(() => {
     async function loadCatalogs() {
@@ -185,8 +213,8 @@ export const CreditDebitNotePage: React.FC = () => {
       try {
         const q = new URLSearchParams({
           company_id: String(activeCompany.id),
+          is_test_mode: isTestMode ? "true" : "false",
         });
-        if (isTestMode) q.set("is_test_mode", "true");
         const docs = await apiRequest(`/documents?${q.toString()}`);
         if (Array.isArray(docs)) {
           setAvailableDocs(
@@ -205,6 +233,8 @@ export const CreditDebitNotePage: React.FC = () => {
   }, [activeCompany, isTestMode]);
 
   const applySelectedDocument = (doc: any) => {
+    const docTypeClient = doc.client_doc_type || (doc.type_code === "01" ? "6" : "1");
+    lastLookedUpClientRef.current = `${docTypeClient}:${(doc.client_doc_number || "").trim()}`;
     setSelectedDocId(String(doc.id));
     setAffectedType(doc.type_code);
     setAffectedSeries(doc.series);
@@ -291,7 +321,15 @@ export const CreditDebitNotePage: React.FC = () => {
     const cName = searchParams.get("clientName");
     const amt = searchParams.get("amount");
     const curr = searchParams.get("currency");
+    const reasonParam = searchParams.get("reasonCode");
 
+    if (reasonParam) {
+      setNoteType("07");
+      setReasonCode(reasonParam);
+      if (reasonParam === "01") {
+        setReasonDesc("Anulación de la operación");
+      }
+    }
     if (docIdParam) setSelectedDocId(docIdParam);
     if (aType) {
       setAffectedType(aType);
@@ -408,40 +446,33 @@ export const CreditDebitNotePage: React.FC = () => {
     );
   };
 
-  // Cálculos dinámicos según el motivo de la Nota
+  // Cálculos dinámicos según el motivo de la Nota (sin redondeo intermedio)
   const computedBaseAmount = (() => {
     if (isPaymentAdjustMode) {
       return 0;
     }
     if (isItemReturnMode) {
-      return Number(
-        noteItems
-          .filter((it) => it.selected)
-          .reduce(
-            (acc, it) =>
-              acc + (Number(it.quantity) || 0) * (Number(it.unit_value) || 0),
-            0,
-          )
-          .toFixed(2),
-      );
+      return noteItems
+        .filter((it) => it.selected)
+        .reduce(
+          (acc, it) =>
+            acc + (Number(it.quantity) || 0) * (Number(it.unit_value) || 0),
+          0,
+        );
     }
     if (isItemDiscountMode) {
-      return Number(
-        noteItems
-          .filter((it) => it.selected)
-          .reduce((acc, it) => acc + (Number(it.discount_amount) || 0), 0)
-          .toFixed(2),
-      );
+      return noteItems
+        .filter((it) => it.selected)
+        .reduce((acc, it) => acc + (Number(it.discount_amount) || 0), 0);
     }
-    return Number((amount || 0).toFixed(2));
+    return Number(amount || 0);
   })();
 
-  const computedIgv = Number((computedBaseAmount * 0.18).toFixed(2));
-  const computedTotal = Number((computedBaseAmount + computedIgv).toFixed(2));
-  const adjustedCreditTotal = Number(
-    noteInstallments
-      .reduce((acc, i) => acc + (Number(i.amount) || 0), 0)
-      .toFixed(2),
+  const computedIgv = computedBaseAmount * 0.18;
+  const computedTotal = computedBaseAmount + computedIgv;
+  const adjustedCreditTotal = noteInstallments.reduce(
+    (acc, i) => acc + (Number(i.amount) || 0),
+    0,
   );
 
   const handleSubmit = async () => {
@@ -530,36 +561,36 @@ export const CreditDebitNotePage: React.FC = () => {
         payloadItems = noteItems
           .filter((it) => it.selected && it.quantity > 0 && it.unit_value > 0)
           .map((it) => {
-            const base = Number((it.quantity * it.unit_value).toFixed(2));
-            const itemIgv = Number((base * 0.18).toFixed(2));
+            const base = Number(it.quantity) * Number(it.unit_value);
+            const itemIgv = base * 0.18;
             return {
               internal_code: it.internal_code.trim() || undefined,
               description: it.description.trim() || "Devolución por ítem",
               unit_code: it.unit_code || "NIU",
               quantity: Number(it.quantity),
               unit_value: Number(it.unit_value),
-              unit_price: Number((it.unit_value * 1.18).toFixed(6)),
+              unit_price: Number((Number(it.unit_value) * 1.18).toFixed(6)),
               igv_type: it.igv_type || "10",
-              igv_amount: itemIgv,
-              total: Number((base + itemIgv).toFixed(2)),
+              igv_amount: Number(itemIgv.toFixed(6)),
+              total: Number((base + itemIgv).toFixed(6)),
             };
           });
       } else if (isItemDiscountMode) {
         payloadItems = noteItems
           .filter((it) => it.selected && it.discount_amount > 0)
           .map((it) => {
-            const disc = Number(Number(it.discount_amount).toFixed(2));
-            const itemIgv = Number((disc * 0.18).toFixed(2));
+            const disc = Number(it.discount_amount);
+            const itemIgv = disc * 0.18;
             return {
               internal_code: it.internal_code.trim() || undefined,
               description: `Descuento por ítem: ${it.description.trim() || "Ítem"}`,
               unit_code: it.unit_code || "NIU",
               quantity: 1,
-              unit_value: disc,
+              unit_value: Number(disc.toFixed(6)),
               unit_price: Number((disc * 1.18).toFixed(6)),
               igv_type: it.igv_type || "10",
-              igv_amount: itemIgv,
-              total: Number((disc + itemIgv).toFixed(2)),
+              igv_amount: Number(itemIgv.toFixed(6)),
+              total: Number((disc + itemIgv).toFixed(6)),
             };
           });
       } else if (isPaymentAdjustMode) {
@@ -666,6 +697,8 @@ export const CreditDebitNotePage: React.FC = () => {
         body: JSON.stringify(payload),
       });
 
+      setHasUnsavedChanges(false);
+      playSunatSound("accepted");
       notifications.show({
         title: "Nota Emitida",
         message: `La ${noteType === "07" ? "Nota de Crédito" : "Nota de Débito"} ${res.series}-${res.correlative} fue emitida con éxito.`,
@@ -753,7 +786,7 @@ export const CreditDebitNotePage: React.FC = () => {
                 value={selectedDocId}
                 data={availableDocs.map((d) => ({
                   value: String(d.id),
-                  label: `${d.series}-${String(d.correlative).padStart(8, "0")} | ${d.client_name} (${d.currency} ${Number(d.total).toFixed(2)})`,
+                  label: `${d.series}-${String(d.correlative).padStart(8, "0")} | ${d.client_name} (${d.currency} ${formatNumber(d.total)})`,
                 }))}
                 onChange={(val) => {
                   setSelectedDocId(val);
@@ -1164,7 +1197,7 @@ export const CreditDebitNotePage: React.FC = () => {
                               </Table.Td>
                               <Table.Td style={{ textAlign: "right" }}>
                                 <Text size="xs" fw={600}>
-                                  {currencySymbol} {rowTotal.toFixed(2)}
+                                  {currencySymbol} {formatNumber(rowTotal)}
                                 </Text>
                               </Table.Td>
                             </Table.Tr>
@@ -1271,7 +1304,7 @@ export const CreditDebitNotePage: React.FC = () => {
                               </Table.Td>
                               <Table.Td style={{ textAlign: "right" }}>
                                 <Text size="xs" fw={600}>
-                                  {currencySymbol} {discWithIgv.toFixed(2)}
+                                  {currencySymbol} {formatNumber(discWithIgv)}
                                 </Text>
                               </Table.Td>
                             </Table.Tr>
@@ -1302,11 +1335,11 @@ export const CreditDebitNotePage: React.FC = () => {
                       <Group gap="md" mt={4}>
                         <Badge color="gray" variant="light">
                           Dice: {currencySymbol}{" "}
-                          {originalCreditAmount.toFixed(2)}
+                          {formatNumber(originalCreditAmount)}
                         </Badge>
                         <Badge color="teal" variant="filled">
                           Debe Decir: {currencySymbol}{" "}
-                          {adjustedCreditTotal.toFixed(2)}
+                          {formatNumber(adjustedCreditTotal)}
                         </Badge>
                       </Group>
                     </Box>
@@ -1502,7 +1535,7 @@ export const CreditDebitNotePage: React.FC = () => {
                       Nuevo Monto Neto Pendiente (Cuotas):
                     </Text>
                     <Text size="lg" fw={800} c="teal.8">
-                      {currencySymbol} {adjustedCreditTotal.toFixed(2)}
+                      {currencySymbol} {formatNumber(adjustedCreditTotal)}
                     </Text>
                   </Group>
                 </>
@@ -1513,7 +1546,7 @@ export const CreditDebitNotePage: React.FC = () => {
                       Base Gravada:
                     </Text>
                     <Text size="sm" fw={600}>
-                      {currencySymbol} {computedBaseAmount.toFixed(2)}
+                      {currencySymbol} {formatNumber(computedBaseAmount)}
                     </Text>
                   </Group>
                   <Group justify="space-between" mb={4}>
@@ -1521,7 +1554,7 @@ export const CreditDebitNotePage: React.FC = () => {
                       I.G.V. (18%):
                     </Text>
                     <Text size="sm" fw={600}>
-                      {currencySymbol} {computedIgv.toFixed(2)}
+                      {currencySymbol} {formatNumber(computedIgv)}
                     </Text>
                   </Group>
                   <Divider my={4} />
@@ -1530,7 +1563,7 @@ export const CreditDebitNotePage: React.FC = () => {
                       Importe Total de la Nota:
                     </Text>
                     <Text size="lg" fw={800} c="amber.9">
-                      {currencySymbol} {computedTotal.toFixed(2)}
+                      {currencySymbol} {formatNumber(computedTotal)}
                     </Text>
                   </Group>
                 </>

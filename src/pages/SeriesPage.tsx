@@ -21,6 +21,7 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
+import { modals } from "@mantine/modals";
 import {
   Hash,
   Plus,
@@ -148,19 +149,33 @@ export const SeriesPage: React.FC = () => {
     }
   };
 
-  const handleDeleteSeries = async (id: number) => {
-    if (!window.confirm("¿Seguro que deseas desactivar esta serie?")) return;
-    try {
-      await apiRequest(`/series/${id}`, { method: "DELETE" });
-      notifications.show({
-        title: "Serie Desactivada",
-        message: "La serie ha sido desactivada",
-        color: "teal",
-      });
-      loadSeries();
-    } catch (err: any) {
-      notifications.show({ title: "Error", message: err.message, color: "red" });
-    }
+  const handleDeleteSeries = (id: number) => {
+    modals.openConfirmModal({
+      title: "Desactivar serie",
+      centered: true,
+      children: (
+        <Text size="sm">¿Seguro que deseas desactivar esta serie?</Text>
+      ),
+      labels: { confirm: "Desactivar", cancel: "Cancelar" },
+      confirmProps: { color: "red" },
+      onConfirm: async () => {
+        try {
+          await apiRequest(`/series/${id}`, { method: "DELETE" });
+          notifications.show({
+            title: "Serie Desactivada",
+            message: "La serie ha sido desactivada",
+            color: "teal",
+          });
+          loadSeries();
+        } catch (err: any) {
+          notifications.show({
+            title: "Error",
+            message: err.message,
+            color: "red",
+          });
+        }
+      },
+    });
   };
 
   const docTypeLabels: Record<string, { label: string; color: string }> = {

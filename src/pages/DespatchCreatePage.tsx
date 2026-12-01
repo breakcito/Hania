@@ -44,6 +44,17 @@ import {
   type UbigeoDetails,
 } from "../components/UbigeoSelector";
 import { EstablishmentsModal } from "../components/EstablishmentsModal";
+import { playSunatSound } from "../utils/sounds";
+import { warnIfRucNotActiveOrHabido } from "../utils/rucValidation";
+import { formatNumber } from "../utils/formatNumber";
+
+const DEFAULT_CARRIER = {
+  id: -1,
+  ruc: "10458976053",
+  name: "ROSA MARIA HENRIQUEZ ACOSTA",
+  mtc_registration: "",
+  is_default: true,
+};
 
 const COMMON_ORIGIN_POINTS = [
   {
@@ -117,7 +128,7 @@ const RELATED_DOC_TYPES = [
 ];
 
 export const DespatchCreatePage: React.FC = () => {
-  const { activeCompany, isTestMode, setIsTestMode } = useApp();
+  const { activeCompany, isTestMode, setIsTestMode, setHasUnsavedChanges, confirmLeaveIfDirty } = useApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const editGreId = searchParams.get("editGreId");
@@ -212,13 +223,14 @@ export const DespatchCreatePage: React.FC = () => {
   );
   const [nmSaving, setNmSaving] = useState<boolean>(false);
 
-  // Datos Transporte Público (Transportista)
-  const [carrierRuc, setCarrierRuc] = useState<string>("");
-  const [carrierName, setCarrierName] = useState<string>("");
+  // Datos Transporte Público (Transportista) — Por defecto ROSA MARIA HENRIQUEZ ACOSTA
+  const [carriers, setCarriers] = useState<any[]>([DEFAULT_CARRIER]);
+  const [carrierRuc, setCarrierRuc] = useState<string>(DEFAULT_CARRIER.ruc);
+  const [carrierName, setCarrierName] = useState<string>(DEFAULT_CARRIER.name);
   const [carrierMtc, setCarrierMtc] = useState<string>("");
   const [isSearchingCarrier, setIsSearchingCarrier] = useState<boolean>(false);
   const [selectedCarrierId, setSelectedCarrierId] = useState<string | null>(
-    null,
+    String(DEFAULT_CARRIER.id),
   );
 
   // Datos Vehículo y Conductor (Obligatorio en Privado 02, Opcional en Público 01)
@@ -231,7 +243,6 @@ export const DespatchCreatePage: React.FC = () => {
   const [vehicleCertificate, setVehicleCertificate] = useState<string>(""); // TUCE o Certificado de Habilitación Vehicular
 
   // Maestros frecuentes
-  const [clients, setClients] = useState<any[]>([]);
   const [drivers, setDrivers] = useState<any[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [selectedDriverId, setSelectedDriverId] = useState<string | null>(null);
@@ -257,26 +268,45 @@ export const DespatchCreatePage: React.FC = () => {
   useEffect(() => {
     async function loadMasterCatalogs() {
       try {
-        const [rList, mList, cList, eList, vList] = await Promise.all([
+        const [rList, mList, eList, vList, carList] = await Promise.all([
           apiRequest("/recipients").catch(() => []),
           apiRequest("/mills").catch(() => []),
-          apiRequest("/clients").catch(() => []),
           apiRequest("/employees").catch(() => []),
           apiRequest("/vehicles").catch(() => []),
+          apiRequest("/carriers").catch(() => []),
         ]);
         setRecipients(Array.isArray(rList) ? rList : []);
         setMills(
           Array.isArray(mList) && mList.length > 0 ? mList : DEFAULT_MILLS,
         );
-        setClients(cList || []);
         setDrivers(eList || []);
         setVehicles(vList || []);
+
+        const carriersData = Array.isArray(carList) ? carList : [];
+        const hasDefault = carriersData.some((c: any) => c.ruc === DEFAULT_CARRIER.ruc);
+        const mergedCarriers = hasDefault
+          ? carriersData
+          : [DEFAULT_CARRIER, ...carriersData];
+        setCarriers(mergedCarriers);
+
+        if (!editGreId) {
+          const defCarrier =
+            mergedCarriers.find((c: any) => c.ruc === DEFAULT_CARRIER.ruc) ||
+            mergedCarriers.find((c: any) => c.is_default) ||
+            mergedCarriers[0];
+          if (defCarrier) {
+            setSelectedCarrierId(String(defCarrier.id));
+            setCarrierRuc(defCarrier.ruc || "");
+            setCarrierName(defCarrier.name || "");
+            setCarrierMtc(defCarrier.mtc_registration || "");
+          }
+        }
       } catch (e) {
         console.error("Error loading master data for GRE:", e);
       }
     }
     loadMasterCatalogs();
-  }, []);
+  }, [editGreId]);
 
   // Cargar series de la empresa activa
   useEffect(() => {
@@ -617,18 +647,21 @@ export const DespatchCreatePage: React.FC = () => {
     }
   };
 
-  // Jalar transportista desde catálogo de clientes
-  const handleSelectCarrier = (clientId: string | null) => {
-    setSelectedCarrierId(clientId);
-    if (!clientId) {
+  // Jalar transportista desde tabla independiente de transportistas
+  const handleSelectCarrier = (carrierId: string | null) => {
+    setSelectedCarrierId(carrierId);
+    if (!carrierId) {
       setCarrierRuc("");
       setCarrierName("");
+      setCarrierMtc("");
       return;
     }
-    const c = clients.find((x) => x.id.toString() === clientId);
+    const c = carriers.find((x) => String(x.id) === carrierId);
     if (!c) return;
-    setCarrierRuc(c.doc_number);
-    setCarrierName(c.name);
+    lastCarrierLookupRef.current = (c.ruc || "").trim();
+    setCarrierRuc(c.ruc || "");
+    setCarrierName(c.name || "");
+    setCarrierMtc(c.mtc_registration || "");
   };
 
   // Jalar chofer
@@ -642,14 +675,77 @@ export const DespatchCreatePage: React.FC = () => {
     }
     const d = drivers.find((x) => x.id.toString() === driverId);
     if (!d) return;
+    lastDriverLookupRef.current = (d.document_number || "").trim();
     setDriverDni(d.document_number);
     setDriverName(d.full_name);
-    setDriverLicense(d.license_number || "");
+    setDriverLicense(d.license_number || d.document_number || "");
   };
 
+  // Refs para auto-búsqueda sin duplicados
+  const lastDriverLookupRef = React.useRef<string>("");
+  const lastRecipientLookupRef = React.useRef<string>("");
+  const lastSupplierLookupRef = React.useRef<string>("");
+  const lastCarrierLookupRef = React.useRef<string>(DEFAULT_CARRIER.ruc);
+
+  // Marcar proceso en curso para advertencia al salir
+  useEffect(() => {
+    const dirty = Boolean(
+      destAddress.trim() ||
+        driverDni.trim() ||
+        vehiclePlate.trim() ||
+        observations.trim() ||
+        relatedDocuments.length > 0,
+    );
+    setHasUnsavedChanges(dirty);
+    return () => setHasUnsavedChanges(false);
+  }, [destAddress, driverDni, vehiclePlate, observations, relatedDocuments.length, setHasUnsavedChanges]);
+
+  // Autocompletar licencia con el DNI y auto-buscar conductor al completar 8 dígitos
+  useEffect(() => {
+    const clean = driverDni.trim();
+    if (clean.length === 8 && /^\d+$/.test(clean)) {
+      if (!driverLicense.trim() || /^\d{8}$/.test(driverLicense.trim())) {
+        setDriverLicense(clean);
+      }
+      if (lastDriverLookupRef.current !== clean) {
+        lastDriverLookupRef.current = clean;
+        handleLookupDriverDni(clean);
+      }
+    }
+  }, [driverDni]);
+
+  // Auto-buscar RUC de destinatario, proveedor y transportista al llegar a 11 dígitos
+  useEffect(() => {
+    const clean = recipientRuc.trim();
+    if (clean.length === 11 && /^\d+$/.test(clean) && lastRecipientLookupRef.current !== clean) {
+      if (activeCompany && clean === activeCompany.ruc) {
+        lastRecipientLookupRef.current = clean;
+        return;
+      }
+      lastRecipientLookupRef.current = clean;
+      handleLookupRecipient(clean);
+    }
+  }, [recipientRuc, activeCompany]);
+
+  useEffect(() => {
+    const clean = supplierRuc.trim();
+    if (clean.length === 11 && /^\d+$/.test(clean) && lastSupplierLookupRef.current !== clean) {
+      lastSupplierLookupRef.current = clean;
+      handleLookupSupplier(clean);
+    }
+  }, [supplierRuc]);
+
+  useEffect(() => {
+    const clean = carrierRuc.trim();
+    if (clean.length === 11 && /^\d+$/.test(clean) && lastCarrierLookupRef.current !== clean) {
+      lastCarrierLookupRef.current = clean;
+      handleLookupCarrier(clean);
+    }
+  }, [carrierRuc]);
+
   // Buscar DNI del conductor en RENIEC (o en el padrón de choferes registrados)
-  const handleLookupDriverDni = async () => {
-    const cleanDni = driverDni.trim();
+  const handleLookupDriverDni = async (overrideDni?: unknown) => {
+    const cleanDni = (typeof overrideDni === "string" ? overrideDni : driverDni).trim();
     if (!cleanDni) {
       notifications.show({
         title: "Atención",
@@ -665,6 +761,8 @@ export const DespatchCreatePage: React.FC = () => {
       setDriverName(localDriver.full_name);
       if (localDriver.license_number) {
         setDriverLicense(localDriver.license_number);
+      } else if (!driverLicense.trim()) {
+        setDriverLicense(cleanDni);
       }
       notifications.show({
         title: "Conductor Registrado",
@@ -685,6 +783,9 @@ export const DespatchCreatePage: React.FC = () => {
           "";
         if (fullName) {
           setDriverName(fullName);
+          if (!driverLicense.trim()) {
+            setDriverLicense(cleanDni);
+          }
           notifications.show({
             title: "RENIEC",
             message: `DNI verificado: ${fullName}`,
@@ -711,11 +812,13 @@ export const DespatchCreatePage: React.FC = () => {
     if (!v) return;
     setVehiclePlate(v.plate_number);
     if (v.secondary_plate) setSecondaryPlate(v.secondary_plate);
-    if (v.mtc_authorization) setVehicleCertificate(v.mtc_authorization);
+    if (v.tuce || v.mtc_authorization) {
+      setVehicleCertificate(v.tuce || v.mtc_authorization);
+    }
   };
 
-  const handleLookupRecipient = async () => {
-    const ruc = recipientRuc.trim();
+  const handleLookupRecipient = async (overrideRuc?: unknown) => {
+    const ruc = (typeof overrideRuc === "string" ? overrideRuc : recipientRuc).trim();
     if (!ruc) {
       notifications.show({
         title: "Atención",
@@ -737,11 +840,14 @@ export const DespatchCreatePage: React.FC = () => {
         setRecipientAddress(d.direccion || "");
         if (d.direccion) setOriginAddress(d.direccion);
         if (d.ubigeo && d.ubigeo.length === 6) setOriginUbigeo(d.ubigeo);
-        notifications.show({
-          title: "SUNAT",
-          message: `Destinatario verificado: ${d.razon_social || ruc}`,
-          color: "teal",
-        });
+        const statusCheck = warnIfRucNotActiveOrHabido(d, ruc);
+        if (!statusCheck.hasWarning) {
+          notifications.show({
+            title: "SUNAT",
+            message: `Destinatario verificado: ${d.razon_social || ruc}`,
+            color: "teal",
+          });
+        }
       }
     } catch (err: any) {
       if (!localRecipient) {
@@ -756,11 +862,12 @@ export const DespatchCreatePage: React.FC = () => {
     }
   };
 
-  const handleLookupSupplier = async () => {
-    if (!supplierRuc.trim()) return;
+  const handleLookupSupplier = async (overrideRuc?: unknown) => {
+    const ruc = (typeof overrideRuc === "string" ? overrideRuc : supplierRuc).trim();
+    if (!ruc) return;
     setIsSearchingSupplier(true);
     try {
-      const res = await apiRequest(`/services/ruc/${supplierRuc.trim()}`);
+      const res = await apiRequest(`/services/ruc/${ruc}`);
       const d = res?.data || res;
       if (d) {
         setSupplierName(d.razon_social || "");
@@ -770,11 +877,14 @@ export const DespatchCreatePage: React.FC = () => {
         if (d.ubigeo && transferReason === "02") {
           setOriginUbigeo(d.ubigeo);
         }
-        notifications.show({
-          title: "Proveedor Identificado",
-          message: d.razon_social,
-          color: "teal",
-        });
+        const statusCheck = warnIfRucNotActiveOrHabido(d, ruc);
+        if (!statusCheck.hasWarning) {
+          notifications.show({
+            title: "Proveedor Identificado",
+            message: d.razon_social,
+            color: "teal",
+          });
+        }
       }
     } catch (err: any) {
       notifications.show({
@@ -787,8 +897,8 @@ export const DespatchCreatePage: React.FC = () => {
     }
   };
 
-  const handleLookupCarrier = async () => {
-    const ruc = carrierRuc.trim();
+  const handleLookupCarrier = async (overrideRuc?: unknown) => {
+    const ruc = (typeof overrideRuc === "string" ? overrideRuc : carrierRuc).trim();
     if (!ruc) {
       notifications.show({
         title: "Atención",
@@ -797,10 +907,13 @@ export const DespatchCreatePage: React.FC = () => {
       });
       return;
     }
-    const localClient = clients.find((c) => c.doc_number === ruc);
-    if (localClient) {
-      setSelectedCarrierId(localClient.id.toString());
-      setCarrierName(localClient.name);
+    const localCarrier = carriers.find((c) => c.ruc === ruc);
+    if (localCarrier) {
+      setSelectedCarrierId(String(localCarrier.id));
+      setCarrierName(localCarrier.name);
+      if (localCarrier.mtc_registration) {
+        setCarrierMtc(localCarrier.mtc_registration);
+      }
     }
     setIsSearchingCarrier(true);
     try {
@@ -808,14 +921,17 @@ export const DespatchCreatePage: React.FC = () => {
       const d = res?.data || res;
       if (d) {
         setCarrierName(d.razon_social || "");
-        notifications.show({
-          title: "Transportista Identificado",
-          message: d.razon_social,
-          color: "teal",
-        });
+        const statusCheck = warnIfRucNotActiveOrHabido(d, ruc);
+        if (!statusCheck.hasWarning) {
+          notifications.show({
+            title: "Transportista Identificado",
+            message: d.razon_social,
+            color: "teal",
+          });
+        }
       }
     } catch (err: any) {
-      if (!localClient) {
+      if (!localCarrier) {
         notifications.show({
           title: "No encontrado",
           message: err.message,
@@ -990,6 +1106,15 @@ export const DespatchCreatePage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
+      const cargoWeightSum = items.reduce(
+        (acc, it) => acc + (Number(it.quantity) || 0),
+        0,
+      );
+      const computedWeight =
+        cargoWeightSum > 0 ? Number(cargoWeightSum.toFixed(3)) : totalWeight;
+      const firstUnit = String(items[0]?.unit_code || weightUnit || "TNE").toUpperCase();
+      const computedWeightUnit = firstUnit === "KGM" ? "KGM" : "TNE";
+
       const payload: any = {
         company_id: activeCompany.id,
         is_test_mode: isTestMode,
@@ -1000,8 +1125,8 @@ export const DespatchCreatePage: React.FC = () => {
         delivery_date: deliveryDate || transferDate,
         transport_mode: transportMode,
         transfer_reason: transferReason,
-        total_weight: totalWeight,
-        weight_unit: weightUnit,
+        total_weight: computedWeight,
+        weight_unit: computedWeightUnit,
         is_referential_weight: isReferentialWeight,
         observations: observations.trim() || undefined,
         vehicle_certificate: vehicleCertificate.trim() || undefined,
@@ -1062,6 +1187,8 @@ export const DespatchCreatePage: React.FC = () => {
         body: JSON.stringify(payload),
       });
 
+      setHasUnsavedChanges(false);
+      playSunatSound("accepted");
       notifications.show({
         title: editGreId
           ? "Guía Corregida y Emitida"
@@ -1087,6 +1214,7 @@ export const DespatchCreatePage: React.FC = () => {
       if (pdfTab) {
         pdfTab.close();
       }
+      playSunatSound("error");
       notifications.show({
         title: "Error al emitir guía",
         message: err.message,
@@ -1104,7 +1232,9 @@ export const DespatchCreatePage: React.FC = () => {
           <Button
             variant="subtle"
             leftSection={<ArrowLeft size={16} />}
-            onClick={() => navigate("/guias")}
+            onClick={() => {
+              confirmLeaveIfDirty(() => navigate("/guias"));
+            }}
           >
             Volver al Historial
           </Button>
@@ -1367,7 +1497,7 @@ export const DespatchCreatePage: React.FC = () => {
                 clearable
                 data={availablePurchases.map((p) => ({
                   value: String(p.id),
-                  label: `${p.series}-${p.correlative} | ${p.supplier_name} (${p.currency} ${Number(p.total).toFixed(2)})`,
+                  label: `${p.series}-${p.correlative} | ${p.supplier_name} (${p.currency} ${formatNumber(p.total)})`,
                 }))}
                 onChange={handleSelectPurchaseInvoice}
               />
@@ -1671,6 +1801,46 @@ export const DespatchCreatePage: React.FC = () => {
               <Select
                 size="xs"
                 clearable
+                placeholder="Mina / Punto común (Shahuindo / Sayapullo)..."
+                data={COMMON_ORIGIN_POINTS.map((p) => ({
+                  value: p.id,
+                  label: p.label,
+                }))}
+                onChange={(val) => {
+                  const found = COMMON_ORIGIN_POINTS.find((p) => p.id === val);
+                  if (found) {
+                    setSelectedMillId(null);
+                    setDestUbigeo(found.ubigeo);
+                    setDestAddress(found.address);
+                  }
+                }}
+                w={{ base: "100%", sm: 270 }}
+              />
+              {companyEstablishments.length > 0 && (
+                <Select
+                  size="xs"
+                  clearable
+                  placeholder="Establecimiento de la empresa..."
+                  data={companyEstablishments.map((est) => ({
+                    value: String(est.id),
+                    label: `${est.description || est.code} - ${est.address} (${resolveUbigeoFromEntity(est)})`,
+                  }))}
+                  onChange={(val) => {
+                    const found = companyEstablishments.find(
+                      (e) => String(e.id) === val,
+                    );
+                    if (found) {
+                      setSelectedMillId(null);
+                      setDestAddress(found.address);
+                      setDestUbigeo(resolveUbigeoFromEntity(found));
+                    }
+                  }}
+                  w={{ base: "100%", sm: 260 }}
+                />
+              )}
+              <Select
+                size="xs"
+                clearable
                 searchable
                 placeholder="Seleccionar Molino (Catálogo)..."
                 value={selectedMillId}
@@ -1687,7 +1857,7 @@ export const DespatchCreatePage: React.FC = () => {
                     setDestAddress(found.address);
                   }
                 }}
-                w={{ base: "100%", sm: 300 }}
+                w={{ base: "100%", sm: 280 }}
               />
               <Button
                 size="xs"
@@ -1698,29 +1868,6 @@ export const DespatchCreatePage: React.FC = () => {
               >
                 + Nuevo Molino
               </Button>
-              {(transferReason === "02" || transferReason === "04") &&
-                companyEstablishments.length > 0 && (
-                  <Select
-                    size="xs"
-                    clearable
-                    placeholder="Establecimiento de la empresa..."
-                    data={companyEstablishments.map((est) => ({
-                      value: String(est.id),
-                      label: `${est.description || est.code} - ${est.address} (${resolveUbigeoFromEntity(est)})`,
-                    }))}
-                    onChange={(val) => {
-                      const found = companyEstablishments.find(
-                        (e) => String(e.id) === val,
-                      );
-                      if (found) {
-                        setSelectedMillId(null);
-                        setDestAddress(found.address);
-                        setDestUbigeo(resolveUbigeoFromEntity(found));
-                      }
-                    }}
-                    w={{ base: "100%", sm: 280 }}
-                  />
-                )}
             </Group>
           </Group>
           <UbigeoSelector
@@ -1769,20 +1916,14 @@ export const DespatchCreatePage: React.FC = () => {
               size="xs"
               clearable
               searchable
-              nothingFoundMessage="No se encontraron empresas"
-              data={clients
-                .filter(
-                  (c) =>
-                    c.doc_type === "6" ||
-                    String(c.doc_number || "").length === 11,
-                )
-                .map((c) => ({
-                  value: c.id.toString(),
-                  label: `${c.doc_number} - ${c.name}`,
-                }))}
+              nothingFoundMessage="No se encontraron transportistas"
+              data={carriers.map((c) => ({
+                value: String(c.id),
+                label: `${c.name} - ${c.ruc}${c.mtc_registration ? ` (MTC: ${c.mtc_registration})` : ""}`,
+              }))}
               value={selectedCarrierId}
               onChange={handleSelectCarrier}
-              w={{ base: "100%", sm: 340 }}
+              w={{ base: "100%", sm: 380 }}
             />
           )}
         </Group>
@@ -1992,27 +2133,6 @@ export const DespatchCreatePage: React.FC = () => {
               }
               color="orange"
               mb={6}
-            />
-            <NumberInput
-              label="Peso Bruto Total"
-              value={totalWeight}
-              onChange={(val) => setTotalWeight(Number(val))}
-              min={0.01}
-              decimalScale={3}
-              size="xs"
-              style={{ width: 130 }}
-            />
-            <Select
-              label="Unidad Peso"
-              value={weightUnit}
-              onChange={(val) => val && setWeightUnit(val)}
-              data={[
-                { value: "TNE", label: "TNE (Toneladas)" },
-                { value: "KGM", label: "KGM (Kilogramos)" },
-              ]}
-              size="xs"
-              style={{ width: 140 }}
-              allowDeselect={false}
             />
             <Button
               size="xs"

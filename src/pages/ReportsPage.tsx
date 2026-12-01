@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { formatNumber } from "../utils/formatNumber";
 
 export const ReportsPage: React.FC = () => {
   const { activeCompany, isTestMode, startDate, endDate } = useApp();
@@ -523,15 +524,11 @@ export const ReportsPage: React.FC = () => {
                 VENTAS EMITIDAS ({comparison.sales?.count || 0} comp.)
               </Text>
               <Text size="lg" fw={800} c="teal.9">
-                S/{" "}
-                {Number(comparison.sales?.total || 0).toLocaleString("es-PE", {
-                  minimumFractionDigits: 2,
-                })}
+                S/ {formatNumber(comparison.sales?.total || 0)}
               </Text>
               <Text size="11px" c="dimmed">
-                Base Gravada: S/{" "}
-                {Number(comparison.sales?.taxable_base || 0).toFixed(2)} • IGV:
-                S/ {Number(comparison.sales?.igv || 0).toFixed(2)}
+                Base Gravada: S/ {formatNumber(comparison.sales?.taxable_base || 0)} • IGV:
+                S/ {formatNumber(comparison.sales?.igv || 0)}
               </Text>
             </Card>
 
@@ -545,16 +542,11 @@ export const ReportsPage: React.FC = () => {
                 COSTOS / COMPRAS ({comparison.purchases?.count || 0} comp.)
               </Text>
               <Text size="lg" fw={800} c="red.9">
-                S/{" "}
-                {Number(comparison.purchases?.total || 0).toLocaleString(
-                  "es-PE",
-                  { minimumFractionDigits: 2 },
-                )}
+                S/ {formatNumber(comparison.purchases?.total || 0)}
               </Text>
               <Text size="11px" c="dimmed">
-                Base Gravada: S/{" "}
-                {Number(comparison.purchases?.taxable_base || 0).toFixed(2)} •
-                IGV: S/ {Number(comparison.purchases?.igv || 0).toFixed(2)}
+                Base Gravada: S/ {formatNumber(comparison.purchases?.taxable_base || 0)} •
+                IGV: S/ {formatNumber(comparison.purchases?.igv || 0)}
               </Text>
             </Card>
 
@@ -568,14 +560,11 @@ export const ReportsPage: React.FC = () => {
                 MARGEN BRUTO IMPONIBLE
               </Text>
               <Text size="lg" fw={800} c="blue.9">
-                S/{" "}
-                {Number(
-                  comparison.comparison?.margin_taxable || 0,
-                ).toLocaleString("es-PE", { minimumFractionDigits: 2 })}
+                S/ {formatNumber(comparison.comparison?.margin_taxable || 0)}
               </Text>
               <Text size="11px" c="dimmed">
                 Rentabilidad sobre ventas:{" "}
-                {comparison.comparison?.gross_margin_percentage || 0}%
+                {formatNumber(comparison.comparison?.gross_margin_percentage || 0)}%
               </Text>
             </Card>
 
@@ -589,10 +578,7 @@ export const ReportsPage: React.FC = () => {
                 IGV NETO DETERMINADO
               </Text>
               <Text size="lg" fw={800} c="orange.9">
-                S/{" "}
-                {Number(
-                  comparison.comparison?.net_igv_payable || 0,
-                ).toLocaleString("es-PE", { minimumFractionDigits: 2 })}
+                S/ {formatNumber(comparison.comparison?.net_igv_payable || 0)}
               </Text>
               <Text size="11px" c="dimmed">
                 IGV Ventas menos Crédito Fiscal Compras
@@ -680,32 +666,32 @@ export const ReportsPage: React.FC = () => {
                       </Badge>
                       {p.exchange_rate && (
                         <Text size="10px" c="dimmed">
-                          T.C: {Number(p.exchange_rate).toFixed(3)}
+                          T.C: {formatNumber(p.exchange_rate, 3, 3)}
                         </Text>
                       )}
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
-                      <Text size="xs">{Number(p.taxable_base).toFixed(2)}</Text>
+                      <Text size="xs">{formatNumber(p.taxable_base)}</Text>
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
-                      <Text size="xs">{Number(p.igv).toFixed(2)}</Text>
+                      <Text size="xs">{formatNumber(p.igv)}</Text>
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
                       <Text size="xs">
-                        {(
-                          Number(p.unaffected || 0) + Number(p.exonerated || 0)
-                        ).toFixed(2)}
+                        {formatNumber(
+                          Number(p.unaffected || 0) + Number(p.exonerated || 0),
+                        )}
                       </Text>
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
                       <Text size="xs">
-                        {Number(p.other_taxes || 0).toFixed(2)}
+                        {formatNumber(p.other_taxes || 0)}
                       </Text>
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
                       <Text size="xs" fw={700}>
                         {p.currency === "PEN" ? "S/" : "$"}{" "}
-                        {Number(p.total).toFixed(2)}
+                        {formatNumber(p.total)}
                       </Text>
                     </Table.Td>
                   </Table.Tr>

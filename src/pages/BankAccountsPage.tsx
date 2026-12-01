@@ -19,8 +19,11 @@ import {
   Center,
   Box,
   Divider,
+  FileInput,
+  Stack,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
+import { modals } from "@mantine/modals";
 import {
   Landmark,
   Plus,
@@ -28,9 +31,48 @@ import {
   ShieldCheck,
   Building,
   Edit,
+  LandmarkIcon,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
+
+const getBankLogoSrc = (logo?: string | null): string | null => {
+  if (!logo) return null;
+  const trimmed = logo.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("<svg")) {
+    return `data:image/svg+xml;utf8,${encodeURIComponent(trimmed)}`;
+  }
+  if (
+    trimmed.startsWith("data:image/") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://")
+  ) {
+    return trimmed;
+  }
+  return null;
+};
+
+const sortBanksPriority = (list: any[]) => {
+  const rank = (b: any) => {
+    const code = String(b.code || "").toUpperCase();
+    const name = String(b.name || "").toUpperCase();
+    if (code === "BBVA" || name.includes("BBVA")) return 0;
+    if (
+      code === "BN" ||
+      b.is_national ||
+      name.includes("NACION") ||
+      name.includes("NACIÓN")
+    )
+      return 1;
+    return 2;
+  };
+  return [...list].sort((a, b) => {
+    const rDiff = rank(a) - rank(b);
+    if (rDiff !== 0) return rDiff;
+    return String(a.name || "").localeCompare(String(b.name || ""));
+  });
+};
 
 export const BankAccountsPage: React.FC = () => {
   const { activeCompany } = useApp();
@@ -51,6 +93,21 @@ export const BankAccountsPage: React.FC = () => {
   const [showInPdf, setShowInPdf] = useState(true);
   const [isDefault, setIsDefault] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [togglingAccountId, setTogglingAccountId] = useState<number | null>(
+    null,
+  );
+  const [deletingAccountId, setDeletingAccountId] = useState<number | null>(
+    null,
+  );
+
+  // Modal Gestionar Bancos / Logos
+  const [banksModalOpened, setBanksModalOpened] = useState(false);
+  const [editingBank, setEditingBank] = useState<any | null>(null);
+  const [bankCodeInput, setBankCodeInput] = useState("");
+  const [bankNameInput, setBankNameInput] = useState("");
+  const [bankLogoInput, setBankLogoInput] = useState("");
+  const [bankIsNationalInput, setBankIsNationalInput] = useState(false);
+  const [isSavingBank, setIsSavingBank] = useState(false);
 
   const selectedBank = banks.find((b) => b.id.toString() === bankId);
   const canBeDetraction = Boolean(
@@ -67,7 +124,7 @@ export const BankAccountsPage: React.FC = () => {
         apiRequest("/banks"),
       ]);
       setAccounts(accsData || []);
-      setBanks(banksData || []);
+      setBanks(sortBanksPriority(banksData || []));
     } catch (err: any) {
       notifications.show({
         title: "Error al cargar",
@@ -165,27 +222,42 @@ export const BankAccountsPage: React.FC = () => {
     }
   };
 
-  const handleDeleteAccount = async (id: number) => {
-    if (!window.confirm("¿Seguro que deseas eliminar esta cuenta bancaria?"))
-      return;
-    try {
-      await apiRequest(`/bank-accounts/${id}`, { method: "DELETE" });
-      notifications.show({
-        title: "Cuenta Eliminada",
-        message: "La cuenta bancaria ha sido retirada",
-        color: "teal",
-      });
-      loadData();
-    } catch (err: any) {
-      notifications.show({
-        title: "Error",
-        message: err.message,
-        color: "red",
-      });
-    }
+  const handleDeleteAccount = (id: number) => {
+    if (deletingAccountId === id) return;
+    modals.openConfirmModal({
+      title: "Eliminar cuenta bancaria",
+      centered: true,
+      children: (
+        <Text size="sm">¿Seguro que deseas eliminar esta cuenta bancaria?</Text>
+      ),
+      labels: { confirm: "Eliminar", cancel: "Cancelar" },
+      confirmProps: { color: "red" },
+      onConfirm: async () => {
+        setDeletingAccountId(id);
+        try {
+          await apiRequest(`/bank-accounts/${id}`, { method: "DELETE" });
+          notifications.show({
+            title: "Cuenta Eliminada",
+            message: "La cuenta bancaria ha sido retirada",
+            color: "teal",
+          });
+          loadData();
+        } catch (err: any) {
+          notifications.show({
+            title: "Error",
+            message: err.message,
+            color: "red",
+          });
+        } finally {
+          setDeletingAccountId(null);
+        }
+      },
+    });
   };
 
   const handleToggleShowInPdf = async (acc: any, checked: boolean) => {
+    if (togglingAccountId === acc.id) return;
+    setTogglingAccountId(acc.id);
     try {
       await apiRequest(`/bank-accounts/${acc.id}`, {
         method: "PUT",
@@ -207,6 +279,8 @@ export const BankAccountsPage: React.FC = () => {
         message: err.message || "No se pudo actualizar la visibilidad",
         color: "red",
       });
+    } finally {
+      setTogglingAccountId(null);
     }
   };
 
@@ -221,6 +295,85 @@ export const BankAccountsPage: React.FC = () => {
     setIsDetraction(false);
     setShowInPdf(true);
     setIsDefault(false);
+  };
+
+  const resetBankForm = () => {
+    setEditingBank(null);
+    setBankCodeInput("");
+    setBankNameInput("");
+    setBankLogoInput("");
+    setBankIsNationalInput(false);
+  };
+
+  const handleEditBank = (b: any) => {
+    setEditingBank(b);
+    setBankCodeInput(b.code || "");
+    setBankNameInput(b.name || "");
+    setBankLogoInput(b.logo || "");
+    setBankIsNationalInput(Boolean(b.is_national));
+  };
+
+  const handleBankLogoFileChange = (file: File | null) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setBankLogoInput(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveBank = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bankCodeInput.trim() || !bankNameInput.trim()) {
+      notifications.show({
+        title: "Campos requeridos",
+        message: "Ingrese el código y nombre del banco",
+        color: "orange",
+      });
+      return;
+    }
+    setIsSavingBank(true);
+    try {
+      const payload = {
+        code: bankCodeInput.trim().toUpperCase(),
+        name: bankNameInput.trim(),
+        logo: bankLogoInput.trim() || null,
+        is_national: bankIsNationalInput,
+      };
+      if (editingBank) {
+        await apiRequest(`/banks/${editingBank.id}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+        notifications.show({
+          title: "Banco Actualizado",
+          message: `${payload.name} actualizado correctamente`,
+          color: "teal",
+        });
+      } else {
+        await apiRequest("/banks", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        notifications.show({
+          title: "Banco Registrado",
+          message: `${payload.name} registrado correctamente`,
+          color: "teal",
+        });
+      }
+      resetBankForm();
+      loadData();
+    } catch (err: any) {
+      notifications.show({
+        title: "Error al guardar banco",
+        message: err.message,
+        color: "red",
+      });
+    } finally {
+      setIsSavingBank(false);
+    }
   };
 
   const detractionAccount = accounts.find(
@@ -240,14 +393,27 @@ export const BankAccountsPage: React.FC = () => {
           </Text>
         </div>
 
-        <Button
-          leftSection={<Plus size={16} />}
-          color="indigo"
-          style={{ backgroundColor: "#1E3A8A" }}
-          onClick={handleOpenCreate}
-        >
-          Nueva Cuenta Bancaria
-        </Button>
+        <Group gap="sm">
+          <Button
+            variant="light"
+            color="teal"
+            leftSection={<LandmarkIcon size={16} />}
+            onClick={() => {
+              resetBankForm();
+              setBanksModalOpened(true);
+            }}
+          >
+            Catálogo de Bancos
+          </Button>
+          <Button
+            leftSection={<Plus size={16} />}
+            color="indigo"
+            style={{ backgroundColor: "#1E3A8A" }}
+            onClick={handleOpenCreate}
+          >
+            Nueva Cuenta Bancaria
+          </Button>
+        </Group>
       </Group>
 
       {/* Tarjeta Destacada de Cuenta de Detracción SUNAT */}
@@ -377,7 +543,19 @@ export const BankAccountsPage: React.FC = () => {
                   <Table.Tr key={acc.id}>
                     <Table.Td>
                       <Group gap="xs">
-                        <Landmark size={18} color="#1E3A8A" />
+                        {getBankLogoSrc(acc.bank?.logo) ? (
+                          <img
+                            src={getBankLogoSrc(acc.bank?.logo)!}
+                            alt={acc.bank?.name || "Banco"}
+                            style={{
+                              height: 20,
+                              maxWidth: 48,
+                              objectFit: "contain",
+                            }}
+                          />
+                        ) : (
+                          <Landmark size={18} color="#1E3A8A" />
+                        )}
                         <div>
                           <Text size="sm" fw={600} style={{ color: "#0F172A" }}>
                             {acc.bank?.name || `Banco ID ${acc.bank_id}`}
@@ -439,15 +617,24 @@ export const BankAccountsPage: React.FC = () => {
                       </Text>
                     </Table.Td>
                     <Table.Td>
-                      <Switch
-                        size="xs"
-                        color="teal"
-                        checked={Boolean(acc.show_in_pdf)}
-                        onChange={(e) =>
-                          handleToggleShowInPdf(acc, e.currentTarget.checked)
-                        }
-                        label={acc.show_in_pdf ? "Visible" : "Oculta"}
-                      />
+                      {togglingAccountId === acc.id ? (
+                        <Group gap={6} wrap="nowrap">
+                          <Loader size={14} color="teal" />
+                          <Text size="xs" c="dimmed">
+                            Actualizando...
+                          </Text>
+                        </Group>
+                      ) : (
+                        <Switch
+                          size="xs"
+                          color="teal"
+                          checked={Boolean(acc.show_in_pdf)}
+                          onChange={(e) =>
+                            handleToggleShowInPdf(acc, e.currentTarget.checked)
+                          }
+                          label={acc.show_in_pdf ? "Visible" : "Oculta"}
+                        />
+                      )}
                     </Table.Td>
                     <Table.Td>
                       {acc.is_default && (
@@ -471,6 +658,8 @@ export const BankAccountsPage: React.FC = () => {
                           <ActionIcon
                             color="red"
                             variant="subtle"
+                            loading={deletingAccountId === acc.id}
+                            disabled={deletingAccountId === acc.id}
                             onClick={() => handleDeleteAccount(acc.id)}
                           >
                             <Trash2 size={16} />
@@ -636,6 +825,195 @@ export const BankAccountsPage: React.FC = () => {
             </Button>
           </Group>
         </form>
+      </Modal>
+
+      {/* Modal Gestionar Bancos y Logos */}
+      <Modal
+        opened={banksModalOpened}
+        onClose={() => {
+          setBanksModalOpened(false);
+          resetBankForm();
+        }}
+        title={
+          <Group gap="xs">
+            <LandmarkIcon size={20} color="#0E9AA7" />
+            <Text fw={700}>Catálogo de Bancos</Text>
+          </Group>
+        }
+        size="xl"
+        radius="md"
+      >
+        <Stack gap="md">
+          <Paper
+            withBorder
+            p="sm"
+            radius="md"
+            style={{ backgroundColor: "#F8FAFC" }}
+          >
+            <Text size="xs" fw={700} c="dimmed" mb="xs">
+              {editingBank
+                ? `EDITANDO BANCO: ${editingBank.name}`
+                : "REGISTRAR NUEVO BANCO"}
+            </Text>
+            <form onSubmit={handleSaveBank}>
+              <Group grow mb="xs">
+                <TextInput
+                  label="Código"
+                  placeholder="Ej. BBVA, BN, BCP"
+                  value={bankCodeInput}
+                  onChange={(e) =>
+                    setBankCodeInput(e.currentTarget.value.toUpperCase())
+                  }
+                  required
+                  size="xs"
+                />
+                <TextInput
+                  label="Nombre del Banco"
+                  placeholder="Ej. BBVA Perú"
+                  value={bankNameInput}
+                  onChange={(e) => setBankNameInput(e.currentTarget.value)}
+                  required
+                  size="xs"
+                />
+              </Group>
+
+              <Group grow align="flex-end" mb="xs">
+                <FileInput
+                  label="Subir Logo (SVG / PNG)"
+                  placeholder="Seleccionar archivo de imagen..."
+                  accept="image/svg+xml,image/png,image/jpeg,image/webp"
+                  onChange={handleBankLogoFileChange}
+                  size="xs"
+                />
+                <Switch
+                  label="Es Banco Nacional (Detracciones)"
+                  checked={bankIsNationalInput}
+                  onChange={(e) =>
+                    setBankIsNationalInput(e.currentTarget.checked)
+                  }
+                  size="xs"
+                  mb={6}
+                />
+              </Group>
+
+              {/* <Textarea
+                label="Logo (Data URI base64, URL o código SVG)"
+                placeholder="data:image/svg+xml;base64,... o https://... o <svg>...</svg>"
+                value={bankLogoInput}
+                onChange={(e) => setBankLogoInput(e.currentTarget.value)}
+                rows={2}
+                size="xs"
+                mb="xs"
+              /> */}
+              <Group align="center">
+                {getBankLogoSrc(bankLogoInput) && (
+                  <Group gap="xs">
+                    <Text size="xs" c="dimmed">
+                      Vista previa:
+                    </Text>
+                    <img
+                      src={getBankLogoSrc(bankLogoInput)!}
+                      alt="Vista previa logo"
+                      style={{
+                        height: 24,
+                        maxWidth: 100,
+                        objectFit: "contain",
+                      }}
+                    />
+                  </Group>
+                )}
+
+                <Group className="ml-auto">
+                  {editingBank && (
+                    <Button variant="subtle" size="xs" onClick={resetBankForm}>
+                      Cancelar edición
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    size="xs"
+                    color="teal"
+                    loading={isSavingBank}
+                  >
+                    {editingBank ? "Actualizar Banco" : "Registrar Banco"}
+                  </Button>
+                </Group>
+              </Group>
+            </form>
+          </Paper>
+
+          <Table.ScrollContainer minWidth={520}>
+            <Table verticalSpacing="xs" striped highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Logo</Table.Th>
+                  <Table.Th>Código</Table.Th>
+                  <Table.Th>Nombre</Table.Th>
+                  <Table.Th>Detracciones</Table.Th>
+                  <Table.Th style={{ textAlign: "right" }}>Acción</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {banks.map((b) => {
+                  const logoSrc = getBankLogoSrc(b.logo);
+                  return (
+                    <Table.Tr key={b.id}>
+                      <Table.Td>
+                        {logoSrc ? (
+                          <img
+                            src={logoSrc}
+                            alt={b.name}
+                            style={{
+                              height: 18,
+                              maxWidth: 56,
+                              objectFit: "contain",
+                            }}
+                          />
+                        ) : (
+                          <Text size="xs" c="dimmed">
+                            Sin logo
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge size="xs" variant="outline">
+                          {b.code}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="xs" fw={600}>
+                          {b.name}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td>
+                        {b.is_national ? (
+                          <Badge size="xs" color="blue" variant="light">
+                            Nacional
+                          </Badge>
+                        ) : (
+                          <Text size="xs" c="dimmed">
+                            -
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td style={{ textAlign: "right" }}>
+                        <Button
+                          size="xs"
+                          variant="light"
+                          color="blue"
+                          leftSection={<Edit size={12} />}
+                          onClick={() => handleEditBank(b)}
+                        >
+                          Editar
+                        </Button>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Stack>
       </Modal>
     </Box>
   );

@@ -39,14 +39,20 @@ export const VehiclesPage: React.FC = () => {
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [mtcAuthorization, setMtcAuthorization] = useState("");
+  const [tuce, setTuce] = useState("");
 
   const loadVehicles = async () => {
     setLoading(true);
     try {
       const data = await apiRequest("/vehicles");
       setVehicles(data || []);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error loading vehicles:", err);
+      notifications.show({
+        title: "Error al cargar vehículos",
+        message: err?.message || "No se pudo obtener la lista de vehículos",
+        color: "red",
+      });
     } finally {
       setLoading(false);
     }
@@ -69,6 +75,7 @@ export const VehiclesPage: React.FC = () => {
     setBrand(v.brand || "");
     setModel(v.model || "");
     setMtcAuthorization(v.mtc_authorization || "");
+    setTuce(v.tuce || "");
     setOpened(true);
   };
 
@@ -86,6 +93,7 @@ export const VehiclesPage: React.FC = () => {
         brand: brand.trim() || undefined,
         model: model.trim() || undefined,
         mtc_authorization: mtcAuthorization.trim() || undefined,
+        tuce: tuce.trim().toUpperCase() || undefined,
       };
 
       if (editingVehicle) {
@@ -147,6 +155,7 @@ export const VehiclesPage: React.FC = () => {
     setBrand("");
     setModel("");
     setMtcAuthorization("");
+    setTuce("");
   };
 
   const filteredVehicles = vehicles.filter((v) => {
@@ -282,6 +291,7 @@ export const VehiclesPage: React.FC = () => {
                   <Table.Th>PLACA SECUNDARIA (CARRETA)</Table.Th>
                   <Table.Th>MARCA / MODELO</Table.Th>
                   <Table.Th>HABILITACIÓN MTC</Table.Th>
+                  <Table.Th>TUCE</Table.Th>
                   <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
                 </Table.Tr>
               </Table.Thead>
@@ -327,6 +337,22 @@ export const VehiclesPage: React.FC = () => {
                       ) : (
                         <Text size="xs" c="dimmed">
                           Opcional
+                        </Text>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      {veh.tuce ? (
+                        <Badge
+                          color="indigo"
+                          variant="light"
+                          size="sm"
+                          style={{ fontFamily: "monospace" }}
+                        >
+                          {veh.tuce}
+                        </Badge>
+                      ) : (
+                        <Text size="xs" c="dimmed">
+                          -
                         </Text>
                       )}
                     </Table.Td>
@@ -388,7 +414,7 @@ export const VehiclesPage: React.FC = () => {
               required
             />
             <TextInput
-              label="Placa Secundaria (Semirremolque)"
+              label="Segunda Placa"
               placeholder="Ej. BC4-110 (Opcional)"
               value={secondaryPlate}
               onChange={(e) =>
@@ -412,15 +438,24 @@ export const VehiclesPage: React.FC = () => {
             />
           </Group>
 
-          <TextInput
-            label="Habilitación Vehicular MTC"
-            placeholder="Ej. MTC-154879-PE"
-            value={mtcAuthorization}
-            onChange={(e) =>
-              setMtcAuthorization(e.currentTarget.value.toUpperCase())
-            }
-            mb="lg"
-          />
+          <Group grow mb="lg">
+            <TextInput
+              label="Habilitación Vehicular MTC"
+              placeholder="Ej. MTC-154879-PE"
+              value={mtcAuthorization}
+              onChange={(e) =>
+                setMtcAuthorization(e.currentTarget.value.toUpperCase())
+              }
+            />
+            <TextInput
+              label="TUCE"
+              placeholder="Ej. 15M24001234E"
+              value={tuce}
+              onChange={(e) =>
+                setTuce(e.currentTarget.value.toUpperCase())
+              }
+            />
+          </Group>
 
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setOpened(false)}>

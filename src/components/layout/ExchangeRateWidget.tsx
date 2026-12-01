@@ -13,6 +13,7 @@ import {
 } from "@mantine/core";
 import { DollarSign, Calendar, RefreshCw } from "lucide-react";
 import { apiRequest } from "../../api/client";
+import { formatNumber } from "../../utils/formatNumber";
 
 interface ExchangeRateData {
   currency: string;
@@ -26,13 +27,9 @@ const formatRate = (
   rate: number | undefined | null,
   fallback = "3.745",
 ): string => {
-  if (typeof rate === "number" && !isNaN(rate)) {
-    return rate.toFixed(3);
-  }
+  if (rate === null || rate === undefined) return fallback;
   const parsed = Number(rate);
-  return !isNaN(parsed) && rate !== null && rate !== undefined
-    ? parsed.toFixed(3)
-    : fallback;
+  return Number.isFinite(parsed) ? formatNumber(parsed, 3, 3) : fallback;
 };
 
 export const ExchangeRateWidget: React.FC = () => {

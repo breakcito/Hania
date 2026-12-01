@@ -1,12 +1,20 @@
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { MantineProvider, createTheme } from "@mantine/core";
+import { ModalsProvider } from "@mantine/modals";
 import { Notifications } from "@mantine/notifications";
+import { NavigationProgress } from "@mantine/nprogress";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
+import "@mantine/nprogress/styles.css";
 import "@mantine/dates/styles.css";
 import "./index.css";
 import { App } from "./App";
+import { setupSmartNotifications } from "./utils/notify";
+import { preloadSunatSounds } from "./utils/sounds";
+
+setupSmartNotifications();
+preloadSunatSounds();
 
 const theme = createTheme({
   fontFamily: "Roboto, Google Sans, sans-serif",
@@ -32,9 +40,12 @@ const theme = createTheme({
 
 createRoot(document.getElementById("root")!).render(
   <MantineProvider defaultColorScheme="light" theme={theme}>
-    <Notifications position="top-right" />
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    <ModalsProvider>
+      <NavigationProgress color="amber" size={4} />
+      <Notifications position="top-right" />
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </ModalsProvider>
   </MantineProvider>,
 );

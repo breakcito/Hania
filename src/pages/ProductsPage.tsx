@@ -31,6 +31,7 @@ import {
   Edit,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { formatNumber } from "../utils/formatNumber";
 
 export const ProductsPage: React.FC = () => {
   const [products, setProducts] = useState<any[]>([]);
@@ -358,13 +359,13 @@ export const ProductsPage: React.FC = () => {
                       <Table.Td style={{ textAlign: "right" }}>
                         <Text size="sm" fw={600} c="dark.7">
                           {p.currency === "USD" ? "$ " : "S/ "}
-                          {Number(p.unit_value || 0).toFixed(2)}
+                          {formatNumber(p.unit_value || 0, 6)}
                         </Text>
                       </Table.Td>
                       <Table.Td style={{ textAlign: "right" }}>
                         <Text size="sm" fw={700} c="green.9">
                           {p.currency === "USD" ? "$ " : "S/ "}
-                          {Number(p.unit_price).toFixed(2)}
+                          {formatNumber(p.unit_price, 6)}
                         </Text>
                       </Table.Td>
                       <Table.Td style={{ textAlign: "center" }}>
@@ -498,7 +499,7 @@ export const ProductsPage: React.FC = () => {
               label="Valor Unitario"
               description={
                 igvType === "10"
-                  ? `IGV (18%): ${(unitValue * 0.18).toFixed(2)} • Total: ${(unitValue * 1.18).toFixed(2)}`
+                  ? `IGV (18%): ${formatNumber(unitValue * 0.18)} • Total: ${formatNumber(unitValue * 1.18)}`
                   : "Exonerado / Inafecto de IGV"
               }
               decimalScale={4}

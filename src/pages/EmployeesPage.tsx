@@ -220,11 +220,13 @@ export const EmployeesPage: React.FC = () => {
   };
 
   // Consulta automática DNI ante RENIEC
-  const handleLookupDni = async () => {
-    if (!documentNumber.trim() || documentType !== "1") return;
+  const lastLookedUpDniRef = React.useRef<string>("");
+  const handleLookupDni = async (overrideDni?: unknown) => {
+    const cleanDni = (typeof overrideDni === "string" ? overrideDni : documentNumber).trim();
+    if (!cleanDni || documentType !== "1") return;
     setIsSearchingDoc(true);
     try {
-      const res = await apiRequest(`/services/dni/${documentNumber.trim()}`);
+      const res = await apiRequest(`/services/dni/${cleanDni}`);
       if (res.data) {
         setFirstName(res.data.nombres || "");
         setLastName(
@@ -253,6 +255,15 @@ export const EmployeesPage: React.FC = () => {
       setIsSearchingDoc(false);
     }
   };
+
+  useEffect(() => {
+    if (!opened || editingEmployee) return;
+    const clean = documentNumber.trim();
+    if (documentType === "1" && clean.length === 8 && /^\d+$/.test(clean) && lastLookedUpDniRef.current !== clean) {
+      lastLookedUpDniRef.current = clean;
+      handleLookupDni(clean);
+    }
+  }, [opened, editingEmployee, documentNumber, documentType]);
 
   const handleOpenCreate = () => {
     resetForm();
