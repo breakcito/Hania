@@ -1,4 +1,11 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+} from "react";
 import { Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
@@ -22,7 +29,7 @@ export interface Company {
   is_active: boolean;
   detraction_percent_default?: number | null;
   facturador_company_id?: string | null;
-  factos_company_id?: string | null;
+  haniafacs_company_id?: string | null;
   email?: string | null;
   phone?: string | null;
   logo_url?: string | null;
@@ -69,7 +76,9 @@ const getDefaultDateRange = () => {
   };
 };
 
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
   const { isAuthenticated } = useAuth();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [activeCompany, setActiveCompany] = useState<Company | null>(null);
@@ -101,7 +110,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         centered: true,
         children: (
           <Text size="sm">
-            Tienes un registro en proceso. Si sales ahora perderás los datos ingresados.
+            Tienes un registro en proceso. Si sales ahora perderás los datos
+            ingresados.
           </Text>
         ),
         labels: { confirm: "Salir y perder datos", cancel: "Seguir editando" },
@@ -145,11 +155,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const visibleCompanies = useMemo(() => {
     if (isTestMode) {
       // Solo empresas de prueba (is_production === false o ruc 20000000001)
-      const testList = companies.filter((c) => c.is_production === false || c.ruc === "20000000001" || c.business_name.toUpperCase().includes("PRUEBA"));
+      const testList = companies.filter(
+        (c) =>
+          c.is_production === false ||
+          c.ruc === "20000000001" ||
+          c.business_name.toUpperCase().includes("PRUEBA"),
+      );
       return testList.length > 0 ? testList : companies;
     } else {
       // Modo producción: excluir empresa de prueba
-      return companies.filter((c) => c.is_production !== false && c.ruc !== "20000000001" && !c.business_name.toUpperCase().includes("PRUEBA"));
+      return companies.filter(
+        (c) =>
+          c.is_production !== false &&
+          c.ruc !== "20000000001" &&
+          !c.business_name.toUpperCase().includes("PRUEBA"),
+      );
     }
   }, [companies, isTestMode]);
 
@@ -159,15 +179,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (isTestMode) {
       // Autoseleccionar la empresa de prueba
-      const testCompany = visibleCompanies.find((c) => c.is_production === false || c.ruc === "20000000001") || visibleCompanies[0];
+      const testCompany =
+        visibleCompanies.find(
+          (c) => c.is_production === false || c.ruc === "20000000001",
+        ) || visibleCompanies[0];
       if (!activeCompany || activeCompany.id !== testCompany.id) {
         setActiveCompany(testCompany);
       }
     } else {
       // Autoseleccionar empresa matriz o primera real
-      const currentStillValid = activeCompany && visibleCompanies.some((c) => c.id === activeCompany.id);
+      const currentStillValid =
+        activeCompany &&
+        visibleCompanies.some((c) => c.id === activeCompany.id);
       if (!currentStillValid) {
-        const matrix = visibleCompanies.find((c) => c.is_matrix) || visibleCompanies[0];
+        const matrix =
+          visibleCompanies.find((c) => c.is_matrix) || visibleCompanies[0];
         if (!activeCompany || activeCompany.id !== matrix.id) {
           setActiveCompany(matrix);
         }
@@ -175,10 +201,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [isTestMode, visibleCompanies]);
 
-  // Conexión SSE para recibir notificaciones en tiempo real cuando Factos procese comprobantes ante SUNAT
+  // Conexión SSE para recibir notificaciones en tiempo real cuando Haniafacs procese comprobantes ante SUNAT
   useEffect(() => {
     if (!isAuthenticated) return;
-    const baseUrl = (import.meta.env.VITE_API_URL || "http://localhost:8000/api").replace(/\/$/, "");
+    const baseUrl = (
+      import.meta.env.VITE_API_URL || "http://localhost:8000/api"
+    ).replace(/\/$/, "");
     const es = new EventSource(`${baseUrl}/webhooks/stream`);
 
     es.onmessage = (evt) => {
@@ -186,22 +214,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const payload = JSON.parse(evt.data);
         if (payload.type === "document" && payload.data) {
           const doc = payload.data;
-          window.dispatchEvent(new CustomEvent("hania:document-updated", { detail: doc }));
-          if (payload.event === "document.accepted" || doc.status === "accepted") {
+          window.dispatchEvent(
+            new CustomEvent("hania:document-updated", { detail: doc }),
+          );
+          if (
+            payload.event === "document.accepted" ||
+            doc.status === "accepted"
+          ) {
             playSunatSound("accepted");
             notifications.show({
               title: "Comprobante Aceptado por SUNAT",
               message: `${doc.document_number || `${doc.series}-${doc.correlative}`}: ${doc.sunat_description || "Aceptado oficialmente por SUNAT."}`,
               color: "teal",
             });
-          } else if (payload.event === "document.rejected" || doc.status === "rejected") {
+          } else if (
+            payload.event === "document.rejected" ||
+            doc.status === "rejected"
+          ) {
             playSunatSound("rejected");
             notifications.show({
               title: "Comprobante Rechazado por SUNAT",
               message: `${doc.document_number || `${doc.series}-${doc.correlative}`}: ${doc.sunat_description || "Rechazado por SUNAT."}`,
               color: "red",
             });
-          } else if (payload.event === "document.voided" || doc.status === "voided") {
+          } else if (
+            payload.event === "document.voided" ||
+            doc.status === "voided"
+          ) {
             playSunatSound("voided");
             notifications.show({
               title: "Comprobante Anulado en SUNAT",
@@ -222,22 +261,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         } else if (payload.type === "despatch" && payload.data) {
           const gre = payload.data;
-          window.dispatchEvent(new CustomEvent("hania:despatch-updated", { detail: gre }));
-          if (payload.event === "despatch.accepted" || gre.status === "accepted") {
+          window.dispatchEvent(
+            new CustomEvent("hania:despatch-updated", { detail: gre }),
+          );
+          if (
+            payload.event === "despatch.accepted" ||
+            gre.status === "accepted"
+          ) {
             playSunatSound("accepted");
             notifications.show({
               title: "Guía de Remisión Aceptada por SUNAT",
               message: `${gre.despatch_number || `${gre.series}-${gre.correlative}`}: ${gre.sunat_description || "Aceptada oficialmente por SUNAT."}`,
               color: "teal",
             });
-          } else if (payload.event === "despatch.rejected" || gre.status === "rejected") {
+          } else if (
+            payload.event === "despatch.rejected" ||
+            gre.status === "rejected"
+          ) {
             playSunatSound("rejected");
             notifications.show({
               title: "Guía de Remisión Rechazada por SUNAT",
               message: `${gre.despatch_number || `${gre.series}-${gre.correlative}`}: ${gre.sunat_description || "Rechazada por SUNAT."}`,
               color: "red",
             });
-          } else if (payload.event === "despatch.voided" || gre.status === "voided") {
+          } else if (
+            payload.event === "despatch.voided" ||
+            gre.status === "voided"
+          ) {
             playSunatSound("voided");
             notifications.show({
               title: "Guía de Remisión Anulada",

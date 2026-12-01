@@ -55,7 +55,7 @@ export const CompaniesPage: React.FC = () => {
   const [isSearching, setIsSearching] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Modal para habilitar facturación en Factos con Certificado Digital
+  // Modal para habilitar facturación en Haniafacs con Certificado Digital
   const [certModalOpened, setCertModalOpened] = useState(false);
   const [certCompany, setCertCompany] = useState<any | null>(null);
   const [solUser, setSolUser] = useState("");
@@ -64,7 +64,7 @@ export const CompaniesPage: React.FC = () => {
   const [certFile, setCertFile] = useState<File | null>(null);
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
-  const [isEnablingFactos, setIsEnablingFactos] = useState(false);
+  const [isEnablingHaniafacs, setIsEnablingHaniafacs] = useState(false);
 
   const handleOpenEnableFacturador = (comp: any) => {
     setCertCompany(comp);
@@ -97,7 +97,7 @@ export const CompaniesPage: React.FC = () => {
       return;
     }
 
-    setIsEnablingFactos(true);
+    setIsEnablingHaniafacs(true);
     try {
       const formData = new FormData();
       formData.append("sol_user", solUser.trim());
@@ -115,7 +115,7 @@ export const CompaniesPage: React.FC = () => {
 
       notifications.show({
         title: "Facturación Habilitada",
-        message: `La empresa ${certCompany.business_name} quedó registrada y lista para emitir con Factos.`,
+        message: `La empresa ${certCompany.business_name} quedó registrada y lista para emitir con Haniafacs.`,
         color: "teal",
       });
 
@@ -128,7 +128,7 @@ export const CompaniesPage: React.FC = () => {
         color: "red",
       });
     } finally {
-      setIsEnablingFactos(false);
+      setIsEnablingHaniafacs(false);
     }
   };
 
@@ -196,7 +196,9 @@ export const CompaniesPage: React.FC = () => {
 
   const lastLookedUpRucRef = React.useRef<string>("");
   const handleLookup = async (overrideRuc?: unknown) => {
-    const cleanRuc = (typeof overrideRuc === "string" ? overrideRuc : ruc).trim();
+    const cleanRuc = (
+      typeof overrideRuc === "string" ? overrideRuc : ruc
+    ).trim();
     if (cleanRuc.length !== 11) {
       notifications.show({
         title: "Atención",
@@ -238,7 +240,11 @@ export const CompaniesPage: React.FC = () => {
   useEffect(() => {
     if (!opened || editingCompany) return;
     const clean = ruc.trim();
-    if (clean.length === 11 && /^\d+$/.test(clean) && lastLookedUpRucRef.current !== clean) {
+    if (
+      clean.length === 11 &&
+      /^\d+$/.test(clean) &&
+      lastLookedUpRucRef.current !== clean
+    ) {
       lastLookedUpRucRef.current = clean;
       handleLookup(clean);
     }
@@ -423,7 +429,7 @@ export const CompaniesPage: React.FC = () => {
                     <Table.Td style={{ textAlign: "center" }}>
                       <Group justify="center" gap="xs">
                         {comp.facturador_company_id ? (
-                          <Tooltip label="Vinculada al facturador Factos para emitir CPE y GRE">
+                          <Tooltip label="Vinculada al facturador Haniafacs para emitir CPE y GRE">
                             <Badge
                               color="teal"
                               variant="light"
@@ -433,7 +439,7 @@ export const CompaniesPage: React.FC = () => {
                             </Badge>
                           </Tooltip>
                         ) : (
-                          <Tooltip label="Habilitar en Factos con Certificado Digital y Usuario SOL">
+                          <Tooltip label="Habilitar en Haniafacs con Certificado Digital y Usuario SOL">
                             <Button
                               size="compact-xs"
                               variant="light"
@@ -725,11 +731,11 @@ export const CompaniesPage: React.FC = () => {
         </Box>
       </Modal>
 
-      {/* Modal Habilitar Facturación en Factos */}
+      {/* Modal Habilitar Facturación en Haniafacs */}
       <Modal
         opened={certModalOpened}
         onClose={() => setCertModalOpened(false)}
-        title="Habilitar Facturación Electrónica (Factos - SUNAT)"
+        title="Habilitar Facturación Electrónica (Haniafacs - SUNAT)"
         centered
         size="md"
       >
@@ -804,11 +810,11 @@ export const CompaniesPage: React.FC = () => {
             </Button>
             <Button
               color="amber"
-              loading={isEnablingFactos}
+              loading={isEnablingHaniafacs}
               onClick={handleEnableFacturador}
               style={{ backgroundColor: "#D97706" }}
             >
-              Habilitar y Guardar en Factos
+              Habilitar y Guardar en Haniafacs
             </Button>
           </Group>
         </Box>

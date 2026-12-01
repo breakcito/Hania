@@ -128,7 +128,13 @@ const RELATED_DOC_TYPES = [
 ];
 
 export const DespatchCreatePage: React.FC = () => {
-  const { activeCompany, isTestMode, setIsTestMode, setHasUnsavedChanges, confirmLeaveIfDirty } = useApp();
+  const {
+    activeCompany,
+    isTestMode,
+    setIsTestMode,
+    setHasUnsavedChanges,
+    confirmLeaveIfDirty,
+  } = useApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const editGreId = searchParams.get("editGreId");
@@ -283,7 +289,9 @@ export const DespatchCreatePage: React.FC = () => {
         setVehicles(vList || []);
 
         const carriersData = Array.isArray(carList) ? carList : [];
-        const hasDefault = carriersData.some((c: any) => c.ruc === DEFAULT_CARRIER.ruc);
+        const hasDefault = carriersData.some(
+          (c: any) => c.ruc === DEFAULT_CARRIER.ruc,
+        );
         const mergedCarriers = hasDefault
           ? carriersData
           : [DEFAULT_CARRIER, ...carriersData];
@@ -691,14 +699,21 @@ export const DespatchCreatePage: React.FC = () => {
   useEffect(() => {
     const dirty = Boolean(
       destAddress.trim() ||
-        driverDni.trim() ||
-        vehiclePlate.trim() ||
-        observations.trim() ||
-        relatedDocuments.length > 0,
+      driverDni.trim() ||
+      vehiclePlate.trim() ||
+      observations.trim() ||
+      relatedDocuments.length > 0,
     );
     setHasUnsavedChanges(dirty);
     return () => setHasUnsavedChanges(false);
-  }, [destAddress, driverDni, vehiclePlate, observations, relatedDocuments.length, setHasUnsavedChanges]);
+  }, [
+    destAddress,
+    driverDni,
+    vehiclePlate,
+    observations,
+    relatedDocuments.length,
+    setHasUnsavedChanges,
+  ]);
 
   // Autocompletar licencia con el DNI y auto-buscar conductor al completar 8 dígitos
   useEffect(() => {
@@ -717,7 +732,11 @@ export const DespatchCreatePage: React.FC = () => {
   // Auto-buscar RUC de destinatario, proveedor y transportista al llegar a 11 dígitos
   useEffect(() => {
     const clean = recipientRuc.trim();
-    if (clean.length === 11 && /^\d+$/.test(clean) && lastRecipientLookupRef.current !== clean) {
+    if (
+      clean.length === 11 &&
+      /^\d+$/.test(clean) &&
+      lastRecipientLookupRef.current !== clean
+    ) {
       if (activeCompany && clean === activeCompany.ruc) {
         lastRecipientLookupRef.current = clean;
         return;
@@ -729,7 +748,11 @@ export const DespatchCreatePage: React.FC = () => {
 
   useEffect(() => {
     const clean = supplierRuc.trim();
-    if (clean.length === 11 && /^\d+$/.test(clean) && lastSupplierLookupRef.current !== clean) {
+    if (
+      clean.length === 11 &&
+      /^\d+$/.test(clean) &&
+      lastSupplierLookupRef.current !== clean
+    ) {
       lastSupplierLookupRef.current = clean;
       handleLookupSupplier(clean);
     }
@@ -737,7 +760,11 @@ export const DespatchCreatePage: React.FC = () => {
 
   useEffect(() => {
     const clean = carrierRuc.trim();
-    if (clean.length === 11 && /^\d+$/.test(clean) && lastCarrierLookupRef.current !== clean) {
+    if (
+      clean.length === 11 &&
+      /^\d+$/.test(clean) &&
+      lastCarrierLookupRef.current !== clean
+    ) {
       lastCarrierLookupRef.current = clean;
       handleLookupCarrier(clean);
     }
@@ -745,7 +772,9 @@ export const DespatchCreatePage: React.FC = () => {
 
   // Buscar DNI del conductor en RENIEC (o en el padrón de choferes registrados)
   const handleLookupDriverDni = async (overrideDni?: unknown) => {
-    const cleanDni = (typeof overrideDni === "string" ? overrideDni : driverDni).trim();
+    const cleanDni = (
+      typeof overrideDni === "string" ? overrideDni : driverDni
+    ).trim();
     if (!cleanDni) {
       notifications.show({
         title: "Atención",
@@ -818,7 +847,9 @@ export const DespatchCreatePage: React.FC = () => {
   };
 
   const handleLookupRecipient = async (overrideRuc?: unknown) => {
-    const ruc = (typeof overrideRuc === "string" ? overrideRuc : recipientRuc).trim();
+    const ruc = (
+      typeof overrideRuc === "string" ? overrideRuc : recipientRuc
+    ).trim();
     if (!ruc) {
       notifications.show({
         title: "Atención",
@@ -863,7 +894,9 @@ export const DespatchCreatePage: React.FC = () => {
   };
 
   const handleLookupSupplier = async (overrideRuc?: unknown) => {
-    const ruc = (typeof overrideRuc === "string" ? overrideRuc : supplierRuc).trim();
+    const ruc = (
+      typeof overrideRuc === "string" ? overrideRuc : supplierRuc
+    ).trim();
     if (!ruc) return;
     setIsSearchingSupplier(true);
     try {
@@ -898,7 +931,9 @@ export const DespatchCreatePage: React.FC = () => {
   };
 
   const handleLookupCarrier = async (overrideRuc?: unknown) => {
-    const ruc = (typeof overrideRuc === "string" ? overrideRuc : carrierRuc).trim();
+    const ruc = (
+      typeof overrideRuc === "string" ? overrideRuc : carrierRuc
+    ).trim();
     if (!ruc) {
       notifications.show({
         title: "Atención",
@@ -943,12 +978,12 @@ export const DespatchCreatePage: React.FC = () => {
     }
   };
 
-  const handleSyncPurchasesFromFactos = async () => {
+  const handleSyncPurchasesFromHaniafacs = async () => {
     if (!activeCompany) return;
     setSyncingPurchases(true);
     try {
       await apiRequest(
-        `/purchases/sync-factos?company_id=${activeCompany.id}`,
+        `/purchases/sync-haniafacs?company_id=${activeCompany.id}`,
         {
           method: "POST",
         },
@@ -956,13 +991,13 @@ export const DespatchCreatePage: React.FC = () => {
       await loadPurchases();
       notifications.show({
         title: "Compras Sincronizadas",
-        message: "Se actualizaron las facturas de proveedores desde Factos",
+        message: "Se actualizaron las facturas de proveedores desde Haniafacs",
         color: "teal",
       });
     } catch (err: any) {
       notifications.show({
         title: "Aviso",
-        message: err.message || "No se pudo sincronizar con Factos",
+        message: err.message || "No se pudo sincronizar con Haniafacs",
         color: "orange",
       });
     } finally {
@@ -1112,7 +1147,9 @@ export const DespatchCreatePage: React.FC = () => {
       );
       const computedWeight =
         cargoWeightSum > 0 ? Number(cargoWeightSum.toFixed(3)) : totalWeight;
-      const firstUnit = String(items[0]?.unit_code || weightUnit || "TNE").toUpperCase();
+      const firstUnit = String(
+        items[0]?.unit_code || weightUnit || "TNE",
+      ).toUpperCase();
       const computedWeightUnit = firstUnit === "KGM" ? "KGM" : "TNE";
 
       const payload: any = {
@@ -1446,9 +1483,9 @@ export const DespatchCreatePage: React.FC = () => {
               color="blue"
               leftSection={<RefreshCw size={14} />}
               loading={syncingPurchases}
-              onClick={handleSyncPurchasesFromFactos}
+              onClick={handleSyncPurchasesFromHaniafacs}
             >
-              Sincronizar Compras desde Factos
+              Sincronizar Compras desde Haniafacs
             </Button>
           )}
         </Group>

@@ -80,7 +80,7 @@ export const ReportsPage: React.FC = () => {
   const [purchases, setPurchases] = useState<any[]>([]);
   const [comparison, setComparison] = useState<any | null>(null);
   const [loadingPurchases, setLoadingPurchases] = useState<boolean>(false);
-  const [syncingFactos, setSyncingFactos] = useState<boolean>(false);
+  const [syncingHaniafacs, setSyncingHaniafacs] = useState<boolean>(false);
   const [downloadingTxt, setDownloadingTxt] = useState<boolean>(false);
 
   // Modal Registrar Factura de Compra
@@ -139,26 +139,26 @@ export const ReportsPage: React.FC = () => {
 
   const handleSyncPurchases = async () => {
     if (!activeCompany) return;
-    setSyncingFactos(true);
+    setSyncingHaniafacs(true);
     try {
       const res = await apiRequest(
-        `/purchases/sync-factos?company_id=${activeCompany.id}`,
+        `/purchases/sync-haniafacs?company_id=${activeCompany.id}`,
         { method: "POST" },
       );
       notifications.show({
         title: "Sincronización Completada",
-        message: `Se sincronizaron ${res.synced_count ?? 0} comprobantes de compra desde Factos.`,
+        message: `Se sincronizaron ${res.synced_count ?? 0} comprobantes de compra desde Haniafacs.`,
         color: "teal",
       });
       loadPurchasesAndComparison();
     } catch (err: any) {
       notifications.show({
         title: "Aviso de Sincronización",
-        message: err.message || "No se pudo sincronizar con Factos",
+        message: err.message || "No se pudo sincronizar con Haniafacs",
         color: "orange",
       });
     } finally {
-      setSyncingFactos(false);
+      setSyncingHaniafacs(false);
     }
   };
 
@@ -259,7 +259,7 @@ export const ReportsPage: React.FC = () => {
 
       notifications.show({
         title: "Compra Registrada",
-        message: "Comprobante de compra guardado y respaldado en Factos",
+        message: "Comprobante de compra guardado y respaldado en Haniafacs",
         color: "teal",
       });
       setPurchaseModalOpened(false);
@@ -436,9 +436,9 @@ export const ReportsPage: React.FC = () => {
                 Exportación .TXT
               </Title>
               <Text size="xs" c="dimmed">
-                Sincronice las compras desde Factos, previsualice la información
-                completa (con descripción de bienes e importes) y exporte a
-                formato estructurado .TXT
+                Sincronice las compras desde Haniafacs, previsualice la
+                información completa (con descripción de bienes e importes) y
+                exporte a formato estructurado .TXT
               </Text>
             </div>
           </Group>
@@ -449,10 +449,10 @@ export const ReportsPage: React.FC = () => {
               variant="light"
               color="blue"
               leftSection={<RefreshCw size={14} />}
-              loading={syncingFactos}
+              loading={syncingHaniafacs}
               onClick={handleSyncPurchases}
             >
-              Sincronizar Compras desde Factos
+              Sincronizar Compras desde Haniafacs
             </Button>
             <Button
               size="xs"
@@ -527,8 +527,9 @@ export const ReportsPage: React.FC = () => {
                 S/ {formatNumber(comparison.sales?.total || 0)}
               </Text>
               <Text size="11px" c="dimmed">
-                Base Gravada: S/ {formatNumber(comparison.sales?.taxable_base || 0)} • IGV:
-                S/ {formatNumber(comparison.sales?.igv || 0)}
+                Base Gravada: S/{" "}
+                {formatNumber(comparison.sales?.taxable_base || 0)} • IGV: S/{" "}
+                {formatNumber(comparison.sales?.igv || 0)}
               </Text>
             </Card>
 
@@ -545,8 +546,9 @@ export const ReportsPage: React.FC = () => {
                 S/ {formatNumber(comparison.purchases?.total || 0)}
               </Text>
               <Text size="11px" c="dimmed">
-                Base Gravada: S/ {formatNumber(comparison.purchases?.taxable_base || 0)} •
-                IGV: S/ {formatNumber(comparison.purchases?.igv || 0)}
+                Base Gravada: S/{" "}
+                {formatNumber(comparison.purchases?.taxable_base || 0)} • IGV:
+                S/ {formatNumber(comparison.purchases?.igv || 0)}
               </Text>
             </Card>
 
@@ -564,7 +566,10 @@ export const ReportsPage: React.FC = () => {
               </Text>
               <Text size="11px" c="dimmed">
                 Rentabilidad sobre ventas:{" "}
-                {formatNumber(comparison.comparison?.gross_margin_percentage || 0)}%
+                {formatNumber(
+                  comparison.comparison?.gross_margin_percentage || 0,
+                )}
+                %
               </Text>
             </Card>
 
@@ -600,7 +605,7 @@ export const ReportsPage: React.FC = () => {
           <Alert color="gray" variant="light">
             <Text size="xs">
               No hay comprobantes de compra en el rango seleccionado. Use los
-              botones <b>«Sincronizar Compras desde Factos»</b> o{" "}
+              botones <b>«Sincronizar Compras desde Haniafacs»</b> o{" "}
               <b>«+ Registrar Compra Manual»</b>.
             </Text>
           </Alert>
@@ -684,9 +689,7 @@ export const ReportsPage: React.FC = () => {
                       </Text>
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
-                      <Text size="xs">
-                        {formatNumber(p.other_taxes || 0)}
-                      </Text>
+                      <Text size="xs">{formatNumber(p.other_taxes || 0)}</Text>
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
                       <Text size="xs" fw={700}>
