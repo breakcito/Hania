@@ -590,7 +590,10 @@ export const InvoiceCreatePage: React.FC = () => {
           email: qcEmail.trim() || undefined,
         }),
       });
-      setCatalogClients((prev) => [...prev, saved]);
+      setCatalogClients((prev) => [
+        ...prev.filter((c) => c.id !== saved.id),
+        saved,
+      ]);
       setSelectedClientId(saved.id.toString());
       setClientDocType(saved.doc_type);
       setClientDocNumber(saved.doc_number);
@@ -1714,7 +1717,8 @@ export const InvoiceCreatePage: React.FC = () => {
                     Digitar anticipo previo al sistema" si fue emitido antes.
                   </Text>
                 ) : (
-                  <Table verticalSpacing={4} striped withTableBorder>
+                  <Table.ScrollContainer minWidth={680}>
+                    <Table verticalSpacing={4} striped withTableBorder>
                     <Table.Thead>
                       <Table.Tr>
                         <Table.Th>Comprobante</Table.Th>
@@ -1783,7 +1787,8 @@ export const InvoiceCreatePage: React.FC = () => {
                         );
                       })}
                     </Table.Tbody>
-                  </Table>
+                    </Table>
+                  </Table.ScrollContainer>
                 )}
               </Paper>
 

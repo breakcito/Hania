@@ -186,8 +186,9 @@ export const BankAccountsPage: React.FC = () => {
         is_default: isDefault,
       };
 
+      let savedAccount: any;
       if (editingAccount) {
-        await apiRequest(`/bank-accounts/${editingAccount.id}`, {
+        savedAccount = await apiRequest(`/bank-accounts/${editingAccount.id}`, {
           method: "PUT",
           body: JSON.stringify(payload),
         });
@@ -197,7 +198,7 @@ export const BankAccountsPage: React.FC = () => {
           color: "teal",
         });
       } else {
-        await apiRequest("/bank-accounts", {
+        savedAccount = await apiRequest("/bank-accounts", {
           method: "POST",
           body: JSON.stringify(payload),
         });
@@ -208,9 +209,32 @@ export const BankAccountsPage: React.FC = () => {
         });
       }
 
+      setAccounts((prev) => {
+        const normalized = savedAccount.is_default
+          ? prev.map((a) =>
+              a.id !== savedAccount.id &&
+              a.currency === savedAccount.currency &&
+              a.account_type === savedAccount.account_type
+                ? { ...a, is_default: false }
+                : a,
+            )
+          : prev;
+        const exists = normalized.some((a) => a.id === savedAccount.id);
+        const next = exists
+          ? normalized.map((a) =>
+              a.id === savedAccount.id ? savedAccount : a,
+            )
+          : [...normalized, savedAccount];
+        return [...next].sort((a, b) => {
+          if (Boolean(a.is_default) !== Boolean(b.is_default)) {
+            return a.is_default ? -1 : 1;
+          }
+          return a.id - b.id;
+        });
+      });
+
       setModalOpened(false);
       resetForm();
-      loadData();
     } catch (err: any) {
       notifications.show({
         title: "Error al guardar",
@@ -241,7 +265,7 @@ export const BankAccountsPage: React.FC = () => {
             message: "La cuenta bancaria ha sido retirada",
             color: "teal",
           });
-          loadData();
+          setAccounts((prev) => prev.filter((a) => a.id !== id));
         } catch (err: any) {
           notifications.show({
             title: "Error",
@@ -342,8 +366,9 @@ export const BankAccountsPage: React.FC = () => {
         logo: bankLogoInput.trim() || null,
         is_national: bankIsNationalInput,
       };
+      let savedBank: any;
       if (editingBank) {
-        await apiRequest(`/banks/${editingBank.id}`, {
+        savedBank = await apiRequest(`/banks/${editingBank.id}`, {
           method: "PUT",
           body: JSON.stringify(payload),
         });
@@ -353,7 +378,7 @@ export const BankAccountsPage: React.FC = () => {
           color: "teal",
         });
       } else {
-        await apiRequest("/banks", {
+        savedBank = await apiRequest("/banks", {
           method: "POST",
           body: JSON.stringify(payload),
         });
@@ -363,8 +388,19 @@ export const BankAccountsPage: React.FC = () => {
           color: "teal",
         });
       }
+      setBanks((prev) => {
+        const exists = prev.some((b) => b.id === savedBank.id);
+        const next = exists
+          ? prev.map((b) => (b.id === savedBank.id ? savedBank : b))
+          : [...prev, savedBank];
+        return sortBanksPriority(next);
+      });
+      setAccounts((prev) =>
+        prev.map((acc) =>
+          acc.bank_id === savedBank.id ? { ...acc, bank: savedBank } : acc,
+        ),
+      );
       resetBankForm();
-      loadData();
     } catch (err: any) {
       notifications.show({
         title: "Error al guardar banco",

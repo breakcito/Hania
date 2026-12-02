@@ -42,7 +42,7 @@ const ProtectedRoute: React.FC<{
 
   if (isLoading) {
     return (
-      <Center style={{ minHeight: "100vh" }}>
+      <Center style={{ minHeight: "100dvh" }}>
         <Loader size="lg" color="amber" />
       </Center>
     );

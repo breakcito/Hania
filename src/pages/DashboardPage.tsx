@@ -42,34 +42,51 @@ import { useApp } from "../context/AppContext";
 import { formatNumber } from "../utils/formatNumber";
 
 export const DashboardPage: React.FC = () => {
-  const { activeCompany, isTestMode, startDate, endDate } = useApp();
+  const {
+    activeCompany,
+    isLoadingCompanies,
+    isTestMode,
+    startDate,
+    endDate,
+  } = useApp();
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const activeCompanyId = activeCompany?.id ?? null;
 
   useEffect(() => {
+    // Esperar a que AppContext resuelva la empresa activa tras iniciar sesión
+    if (!activeCompanyId) return;
+
+    let cancelled = false;
     async function loadStats() {
       setLoading(true);
       try {
         const queryParams = new URLSearchParams();
-        if (activeCompany)
-          queryParams.set("company_id", activeCompany.id.toString());
+        queryParams.set("company_id", activeCompanyId!.toString());
         queryParams.set("is_test_mode", isTestMode ? "true" : "false");
         if (startDate) queryParams.set("start_date", startDate);
         if (endDate) queryParams.set("end_date", endDate);
         const res = await apiRequest(
           `/dashboard/stats?${queryParams.toString()}`,
         );
-        setStats(res);
+        if (!cancelled) {
+          setStats(res);
+        }
       } catch (err) {
         console.error("Error loading dashboard stats:", err);
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
     loadStats();
-  }, [activeCompany, isTestMode, startDate, endDate]);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCompanyId, isTestMode, startDate, endDate]);
 
-  if (loading || !stats) {
+  if (loading || isLoadingCompanies || !stats) {
     return (
       <Center style={{ minHeight: "60vh" }}>
         <Loader size="lg" color="amber" />

@@ -110,8 +110,9 @@ export const SeriesPage: React.FC = () => {
         is_active: true,
       };
 
+      let savedSeries: any;
       if (editingSeries) {
-        await apiRequest(`/series/${editingSeries.id}`, {
+        savedSeries = await apiRequest(`/series/${editingSeries.id}`, {
           method: "PUT",
           body: JSON.stringify(payload),
         });
@@ -121,7 +122,7 @@ export const SeriesPage: React.FC = () => {
           color: "teal",
         });
       } else {
-        await apiRequest("/series", {
+        savedSeries = await apiRequest("/series", {
           method: "POST",
           body: JSON.stringify(payload),
         });
@@ -132,12 +133,25 @@ export const SeriesPage: React.FC = () => {
         });
       }
 
+      setSeriesList((prev) => {
+        const exists = prev.some((s) => s.id === savedSeries.id);
+        const next = exists
+          ? prev.map((s) => (s.id === savedSeries.id ? savedSeries : s))
+          : [...prev, savedSeries];
+        return [...next].sort((a, b) => {
+          const typeDiff = String(a.document_type || "").localeCompare(
+            String(b.document_type || ""),
+          );
+          if (typeDiff !== 0) return typeDiff;
+          return String(a.series || "").localeCompare(String(b.series || ""));
+        });
+      });
+
       setModalOpened(false);
       setEditingSeries(null);
       setSeriesCode("");
       setCorrelativeStart(0);
       setDescription("");
-      loadSeries();
     } catch (err: any) {
       notifications.show({
         title: "Error al registrar",
@@ -166,7 +180,7 @@ export const SeriesPage: React.FC = () => {
             message: "La serie ha sido desactivada",
             color: "teal",
           });
-          loadSeries();
+          setSeriesList((prev) => prev.filter((s) => s.id !== id));
         } catch (err: any) {
           notifications.show({
             title: "Error",

@@ -120,61 +120,69 @@ export const LoginPage: React.FC = () => {
     <Box
       style={{
         position: "relative",
-        width: "100vw",
-        height: "100vh",
-        overflow: "hidden",
+        width: "100%",
+        minHeight: "100dvh",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
+        padding: "24px 16px",
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         backgroundColor: "#070b14",
       }}
     >
-      {/* Background Slideshow with Smooth Crossfade and Distinct Motion */}
-      {SLIDES.map((slide, index) => {
-        const isActive = index === activeSlide;
-        return (
-          <Box
-            key={index}
-            style={{
-              position: "absolute",
-              inset: 0,
-              opacity: isActive ? 1 : 0,
-              transition: "opacity 1800ms ease-in-out",
-              pointerEvents: "none",
-              zIndex: 0,
-            }}
-          >
-            <img
-              key={slideKeys[index]}
-              src={slide.src}
-              alt=""
-              className={isActive ? slide.animClass : ""}
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                transformOrigin: "center center",
-                willChange: "transform",
-              }}
-            />
-          </Box>
-        );
-      })}
-
-      {/* Cinematic Dark Vignette & Backdrop Filter */}
+      {/* Background Slideshow Container (clamped to viewport without clipping foreground card) */}
       <Box
         style={{
-          position: "absolute",
+          position: "fixed",
           inset: 0,
-          background:
-            "radial-gradient(ellipse at center, rgba(11, 17, 32, 0.45) 0%, rgba(8, 12, 22, 0.78) 60%, rgba(4, 7, 14, 0.94) 100%)",
-          backdropFilter: "blur(2.5px)",
-          WebkitBackdropFilter: "blur(2.5px)",
-          zIndex: 1,
+          overflow: "hidden",
           pointerEvents: "none",
+          zIndex: 0,
         }}
-      />
+      >
+        {SLIDES.map((slide, index) => {
+          const isActive = index === activeSlide;
+          return (
+            <Box
+              key={index}
+              style={{
+                position: "absolute",
+                inset: 0,
+                opacity: isActive ? 1 : 0,
+                transition: "opacity 1800ms ease-in-out",
+                pointerEvents: "none",
+              }}
+            >
+              <img
+                key={slideKeys[index]}
+                src={slide.src}
+                alt=""
+                className={isActive ? slide.animClass : ""}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  transformOrigin: "center center",
+                  willChange: "transform",
+                }}
+              />
+            </Box>
+          );
+        })}
+
+        {/* Cinematic Dark Vignette & Backdrop Filter */}
+        <Box
+          style={{
+            position: "absolute",
+            inset: 0,
+            background:
+              "radial-gradient(ellipse at center, rgba(11, 17, 32, 0.45) 0%, rgba(8, 12, 22, 0.78) 60%, rgba(4, 7, 14, 0.94) 100%)",
+            backdropFilter: "blur(2.5px)",
+            WebkitBackdropFilter: "blur(2.5px)",
+            pointerEvents: "none",
+          }}
+        />
+      </Box>
 
       {/* Elegant Centered Glassmorphic Login Card */}
       <Box
@@ -183,7 +191,6 @@ export const LoginPage: React.FC = () => {
           zIndex: 2,
           width: "100%",
           maxWidth: 400,
-          margin: "0 20px 50px 20px",
           padding: "40px 36px",
           borderRadius: 24,
           background: "rgba(15, 23, 42, 0.12)",

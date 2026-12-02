@@ -36,7 +36,7 @@ import provinciasData from "../ubigeo/provincias.json";
 import distritosData from "../ubigeo/distritos.json";
 
 export const CompaniesPage: React.FC = () => {
-  const { companies, activeCompany, refreshCompanies } = useApp();
+  const { companies, activeCompany, upsertCompany, removeCompany } = useApp();
 
   const [opened, setOpened] = useState(false);
   const [editingCompany, setEditingCompany] = useState<any | null>(null);
@@ -108,7 +108,7 @@ export const CompaniesPage: React.FC = () => {
       if (clientSecret.trim())
         formData.append("client_secret", clientSecret.trim());
 
-      await apiRequest(`/companies/${certCompany.id}/enable-facturador`, {
+      const updated = await apiRequest(`/companies/${certCompany.id}/enable-facturador`, {
         method: "POST",
         body: formData,
       });
@@ -120,7 +120,7 @@ export const CompaniesPage: React.FC = () => {
       });
 
       setCertModalOpened(false);
-      refreshCompanies();
+      upsertCompany(updated);
     } catch (err: any) {
       notifications.show({
         title: "Error al habilitar",
@@ -266,8 +266,9 @@ export const CompaniesPage: React.FC = () => {
         logo_url: logoUrl.trim() || null,
       };
 
+      let savedCompany: any;
       if (editingCompany) {
-        await apiRequest(`/companies/${editingCompany.id}`, {
+        savedCompany = await apiRequest(`/companies/${editingCompany.id}`, {
           method: "PUT",
           body: JSON.stringify(payload),
         });
@@ -277,7 +278,7 @@ export const CompaniesPage: React.FC = () => {
           color: "teal",
         });
       } else {
-        await apiRequest("/companies", {
+        savedCompany = await apiRequest("/companies", {
           method: "POST",
           body: JSON.stringify({
             ...payload,
@@ -291,7 +292,7 @@ export const CompaniesPage: React.FC = () => {
         });
       }
       setOpened(false);
-      await refreshCompanies();
+      upsertCompany(savedCompany);
     } catch (err: any) {
       notifications.show({
         title: "Error",
@@ -307,7 +308,8 @@ export const CompaniesPage: React.FC = () => {
     if (!companyToDelete) return;
     setIsDeleting(true);
     try {
-      await apiRequest(`/companies/${companyToDelete.id}`, {
+      const deletedId = companyToDelete.id;
+      await apiRequest(`/companies/${deletedId}`, {
         method: "DELETE",
       });
       notifications.show({
@@ -316,7 +318,7 @@ export const CompaniesPage: React.FC = () => {
         color: "teal",
       });
       setCompanyToDelete(null);
-      await refreshCompanies();
+      removeCompany(deletedId);
     } catch (err: any) {
       notifications.show({
         title: "Error",
@@ -610,14 +612,14 @@ export const CompaniesPage: React.FC = () => {
                   selectedDepObj &&
                   selectedProvObj
                 ) {
-                  const dCode =
-                    selectedProvObj.id_ubigeo === "3285"
-                      ? "07"
-                      : String(selectedDepObj.codigo_ubigeo).padStart(2, "0");
-                  const pCode =
-                    selectedProvObj.id_ubigeo === "3285"
-                      ? "01"
-                      : String(selectedProvObj.codigo_ubigeo).padStart(2, "0");
+                  const dCode = String(selectedDepObj.codigo_ubigeo).padStart(
+                    2,
+                    "0",
+                  );
+                  const pCode = String(selectedProvObj.codigo_ubigeo).padStart(
+                    2,
+                    "0",
+                  );
                   const diCode = String(matched.codigo_ubigeo).padStart(2, "0");
                   setUbigeo(`${dCode}${pCode}${diCode}`);
                 } else if (!val) {

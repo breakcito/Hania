@@ -125,24 +125,32 @@ export const ProductsPage: React.FC = () => {
         is_service: isService,
       };
 
+      let savedProduct: any;
       if (editingProduct) {
-        await apiRequest(`/products/${editingProduct.id}`, {
+        savedProduct = await apiRequest(`/products/${editingProduct.id}`, {
           method: "PUT",
           body: JSON.stringify(payload),
         });
         notifications.show({ title: "Producto Actualizado", message: "Catálogo actualizado con éxito", color: "teal" });
       } else {
-        await apiRequest("/products", {
+        savedProduct = await apiRequest("/products", {
           method: "POST",
           body: JSON.stringify(payload),
         });
         notifications.show({ title: "Guardado", message: "Producto registrado exitosamente en catálogo", color: "teal" });
       }
 
+      setProducts((prev) => {
+        const exists = prev.some((p) => p.id === savedProduct.id);
+        const next = exists
+          ? prev.map((p) => (p.id === savedProduct.id ? savedProduct : p))
+          : [...prev, savedProduct];
+        return [...next].sort((a, b) => a.id - b.id);
+      });
+
       setOpened(false);
       setEditingProduct(null);
       resetForm();
-      loadInitialData();
     } catch (err: any) {
       notifications.show({ title: "Error", message: err.message, color: "red" });
     } finally {
@@ -154,14 +162,15 @@ export const ProductsPage: React.FC = () => {
     if (!productToDelete) return;
     setIsDeleting(true);
     try {
-      await apiRequest(`/products/${productToDelete.id}`, { method: "DELETE" });
+      const deletedId = productToDelete.id;
+      await apiRequest(`/products/${deletedId}`, { method: "DELETE" });
       notifications.show({
         title: "Producto Desactivado",
         message: `${productToDelete.description} fue desactivado lógicamente`,
         color: "teal",
       });
+      setProducts((prev) => prev.filter((p) => p.id !== deletedId));
       setProductToDelete(null);
-      loadInitialData();
     } catch (err: any) {
       notifications.show({ title: "Error", message: err.message, color: "red" });
     } finally {
@@ -370,11 +379,11 @@ export const ProductsPage: React.FC = () => {
                       </Table.Td>
                       <Table.Td style={{ textAlign: "center" }}>
                         {p.has_detraction ? (
-                          <Badge color="orange" size="xs" variant="filled">
+                          <Badge color="orange" size="sm" variant="filled">
                             {p.detraction_percent}% (Cod {p.detraction_code})
                           </Badge>
                         ) : (
-                          <Text size="xs" c="dimmed">
+                          <Text size="sm" c="dimmed">
                             No
                           </Text>
                         )}

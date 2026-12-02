@@ -198,9 +198,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
       styles={{
         main: {
           backgroundColor: isTestMode ? "#FFFBEB" : "#F8FAFC",
-          minHeight: "100vh",
+          minHeight: "100dvh",
+          width: "100%",
+          minWidth: 0,
           transition: "background-color 0.2s ease",
-          overflowX: "hidden",
         },
       }}
     >
@@ -213,7 +214,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
       >
         <Group justify="space-between" h="100%" wrap="nowrap" gap="xs">
           {/* Lado Izquierdo: Burger + Logo + Empresa + Modo Prueba */}
-          <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+          <Group gap="xs" wrap="nowrap" style={{ minWidth: 0, flex: "1 1 auto" }}>
             <Burger
               opened={mobileOpened}
               onClick={toggleMobile}
@@ -257,7 +258,11 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
 
             {/* Selector de Empresa Activa */}
             {visibleCompanies.length > 0 && (
-              <Box w={{ sm: 170, lg: 220 }} visibleFrom="sm">
+              <Box
+                w={{ sm: 170, lg: 250 }}
+                style={{ minWidth: 0, flexShrink: 1 }}
+                visibleFrom="sm"
+              >
                 <Select
                   size="xs"
                   placeholder="Seleccionar Empresa"
@@ -393,7 +398,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
 
             {/* Usuario y Cierre de Sesión */}
             <Group gap="xs" wrap="nowrap">
-              <Box style={{ textAlign: "right" }} visibleFrom="md">
+              <Box
+                style={{ textAlign: "right", maxWidth: 160, minWidth: 0 }}
+                visibleFrom="md"
+              >
                 <Text size="xs" fw={600} c="dark.8" lineClamp={1}>
                   {user?.full_name || user?.username}
                 </Text>

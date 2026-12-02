@@ -96,8 +96,9 @@ export const VehiclesPage: React.FC = () => {
         tuce: tuce.trim().toUpperCase() || undefined,
       };
 
+      let savedVehicle: any;
       if (editingVehicle) {
-        await apiRequest(`/vehicles/${editingVehicle.id}`, {
+        savedVehicle = await apiRequest(`/vehicles/${editingVehicle.id}`, {
           method: "PUT",
           body: JSON.stringify(payload),
         });
@@ -107,7 +108,7 @@ export const VehiclesPage: React.FC = () => {
           color: "teal",
         });
       } else {
-        await apiRequest("/vehicles", {
+        savedVehicle = await apiRequest("/vehicles", {
           method: "POST",
           body: JSON.stringify(payload),
         });
@@ -118,10 +119,21 @@ export const VehiclesPage: React.FC = () => {
         });
       }
 
+      setVehicles((prev) => {
+        const exists = prev.some((v) => v.id === savedVehicle.id);
+        const next = exists
+          ? prev.map((v) => (v.id === savedVehicle.id ? savedVehicle : v))
+          : [...prev, savedVehicle];
+        return [...next].sort((a, b) =>
+          String(a.plate_number || "").localeCompare(
+            String(b.plate_number || ""),
+          ),
+        );
+      });
+
       setOpened(false);
       setEditingVehicle(null);
       resetForm();
-      loadVehicles();
     } catch (err: any) {
       notifications.show({ title: "Error", message: err.message, color: "red" });
     } finally {
@@ -133,14 +145,15 @@ export const VehiclesPage: React.FC = () => {
     if (!vehicleToDelete) return;
     setIsDeleting(true);
     try {
-      await apiRequest(`/vehicles/${vehicleToDelete.id}`, { method: "DELETE" });
+      const deletedId = vehicleToDelete.id;
+      await apiRequest(`/vehicles/${deletedId}`, { method: "DELETE" });
       notifications.show({
         title: "Vehículo Desactivado",
         message: `Placa ${vehicleToDelete.plate_number} desactivada`,
         color: "teal",
       });
+      setVehicles((prev) => prev.filter((v) => v.id !== deletedId));
       setVehicleToDelete(null);
-      loadVehicles();
     } catch (err: any) {
       notifications.show({ title: "Error", message: err.message, color: "red" });
     } finally {

@@ -45,29 +45,6 @@ export function resolveUbigeoCode(code: string): {
   const provCode = clean.slice(2, 4);
   const distCode = clean.slice(4, 6);
 
-  // Caso especial Callao (07xxxx está bajo departamento Lima 3926 con prov 3285)
-  if (deptCode === "07") {
-    const limaDept = departamentos.find((d) => d.codigo_ubigeo === "15");
-    const callaoProv = (
-      provinciasMap[limaDept?.id_ubigeo || "3926"] || []
-    ).find((p) => p.id_ubigeo === "3285");
-    if (limaDept && callaoProv) {
-      const dist = (distritosMap[callaoProv.id_ubigeo] || []).find(
-        (di) => di.codigo_ubigeo.padStart(2, "0") === distCode,
-      );
-      if (dist) {
-        return {
-          deptId: limaDept.id_ubigeo,
-          provId: callaoProv.id_ubigeo,
-          distId: dist.id_ubigeo,
-          department: "CALLAO",
-          province: "CALLAO",
-          district: dist.nombre_ubigeo.toUpperCase(),
-        };
-      }
-    }
-  }
-
   const dept = departamentos.find(
     (d) => d.codigo_ubigeo.padStart(2, "0") === deptCode,
   );
@@ -75,8 +52,7 @@ export function resolveUbigeoCode(code: string): {
 
   const provs = provinciasMap[dept.id_ubigeo] || [];
   const prov = provs.find(
-    (p) =>
-      p.id_ubigeo !== "3285" && p.codigo_ubigeo.padStart(2, "0") === provCode,
+    (p) => p.codigo_ubigeo.padStart(2, "0") === provCode,
   );
   if (!prov) return null;
 
@@ -132,14 +108,8 @@ export function resolveUbigeoFromEntity(
               (raw.length === 2 && di.codigo_ubigeo.padStart(2, "0") === raw),
           ) || dists[0];
         if (dist) {
-          const dCode =
-            prov.id_ubigeo === "3285"
-              ? "07"
-              : dept.codigo_ubigeo.padStart(2, "0");
-          const pCode =
-            prov.id_ubigeo === "3285"
-              ? "01"
-              : prov.codigo_ubigeo.padStart(2, "0");
+          const dCode = dept.codigo_ubigeo.padStart(2, "0");
+          const pCode = prov.codigo_ubigeo.padStart(2, "0");
           const diCode = dist.codigo_ubigeo.padStart(2, "0");
           return `${dCode}${pCode}${diCode}`;
         }
@@ -164,17 +134,14 @@ function buildUbigeoDetails(
   );
   if (!dept || !prov || !dist) return null;
 
-  const dCode =
-    prov.id_ubigeo === "3285" ? "07" : dept.codigo_ubigeo.padStart(2, "0");
-  const pCode =
-    prov.id_ubigeo === "3285" ? "01" : prov.codigo_ubigeo.padStart(2, "0");
+  const dCode = dept.codigo_ubigeo.padStart(2, "0");
+  const pCode = prov.codigo_ubigeo.padStart(2, "0");
   const diCode = dist.codigo_ubigeo.padStart(2, "0");
   const fullCode = `${dCode}${pCode}${diCode}`;
 
   return {
     ubigeo: fullCode,
-    department:
-      prov.id_ubigeo === "3285" ? "CALLAO" : dept.nombre_ubigeo.toUpperCase(),
+    department: dept.nombre_ubigeo.toUpperCase(),
     province: prov.nombre_ubigeo.toUpperCase(),
     district: dist.nombre_ubigeo.toUpperCase(),
   };

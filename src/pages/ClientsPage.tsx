@@ -200,8 +200,9 @@ export const ClientsPage: React.FC = () => {
         state_sunat: stateSunat,
       };
 
+      let savedClient: any;
       if (editingClient) {
-        await apiRequest(`/clients/${editingClient.id}`, {
+        savedClient = await apiRequest(`/clients/${editingClient.id}`, {
           method: "PUT",
           body: JSON.stringify(payload),
         });
@@ -211,7 +212,7 @@ export const ClientsPage: React.FC = () => {
           color: "teal",
         });
       } else {
-        await apiRequest("/clients", {
+        savedClient = await apiRequest("/clients", {
           method: "POST",
           body: JSON.stringify(payload),
         });
@@ -222,10 +223,19 @@ export const ClientsPage: React.FC = () => {
         });
       }
 
+      setClients((prev) => {
+        const exists = prev.some((c) => c.id === savedClient.id);
+        const next = exists
+          ? prev.map((c) => (c.id === savedClient.id ? savedClient : c))
+          : [...prev, savedClient];
+        return [...next].sort((a, b) =>
+          String(a.name || "").localeCompare(String(b.name || "")),
+        );
+      });
+
       setOpened(false);
       setEditingClient(null);
       resetForm();
-      loadClients();
     } catch (err: any) {
       notifications.show({
         title: "Error",
@@ -241,14 +251,15 @@ export const ClientsPage: React.FC = () => {
     if (!clientToDelete) return;
     setIsDeleting(true);
     try {
-      await apiRequest(`/clients/${clientToDelete.id}`, { method: "DELETE" });
+      const deletedId = clientToDelete.id;
+      await apiRequest(`/clients/${deletedId}`, { method: "DELETE" });
       notifications.show({
         title: "Cliente Desactivado",
         message: `${clientToDelete.name} fue desactivado lógicamente`,
         color: "teal",
       });
+      setClients((prev) => prev.filter((c) => c.id !== deletedId));
       setClientToDelete(null);
-      loadClients();
     } catch (err: any) {
       notifications.show({
         title: "Error",

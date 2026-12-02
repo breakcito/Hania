@@ -348,8 +348,9 @@ export const EmployeesPage: React.FC = () => {
         permissions: createSystemAccess ? selectedModules : undefined,
       };
 
+      let savedEmployee: any;
       if (editingEmployee) {
-        await apiRequest(`/employees/${editingEmployee.id}`, {
+        savedEmployee = await apiRequest(`/employees/${editingEmployee.id}`, {
           method: "PUT",
           body: JSON.stringify(payload),
         });
@@ -359,7 +360,7 @@ export const EmployeesPage: React.FC = () => {
           color: "teal",
         });
       } else {
-        await apiRequest("/employees", {
+        savedEmployee = await apiRequest("/employees", {
           method: "POST",
           body: JSON.stringify(payload),
         });
@@ -370,9 +371,24 @@ export const EmployeesPage: React.FC = () => {
         });
       }
 
+      setEmployees((prev) => {
+        const exists = prev.some((e) => e.id === savedEmployee.id);
+        const next = exists
+          ? prev.map((e) => (e.id === savedEmployee.id ? savedEmployee : e))
+          : [...prev, savedEmployee];
+        return [...next].sort((a, b) => {
+          const lastDiff = String(a.last_name || "").localeCompare(
+            String(b.last_name || ""),
+          );
+          if (lastDiff !== 0) return lastDiff;
+          return String(a.first_name || "").localeCompare(
+            String(b.first_name || ""),
+          );
+        });
+      });
+
       setOpened(false);
       resetForm();
-      loadEmployees();
     } catch (err: any) {
       notifications.show({
         title: "Error",
@@ -388,7 +404,8 @@ export const EmployeesPage: React.FC = () => {
     if (!employeeToDelete) return;
     setIsDeleting(true);
     try {
-      await apiRequest(`/employees/${employeeToDelete.id}`, {
+      const deletedId = employeeToDelete.id;
+      await apiRequest(`/employees/${deletedId}`, {
         method: "DELETE",
       });
       notifications.show({
@@ -396,8 +413,8 @@ export const EmployeesPage: React.FC = () => {
         message: `${employeeToDelete.full_name} fue desactivado lógicamente`,
         color: "teal",
       });
+      setEmployees((prev) => prev.filter((e) => e.id !== deletedId));
       setEmployeeToDelete(null);
-      loadEmployees();
     } catch (err: any) {
       notifications.show({
         title: "Error",
@@ -560,7 +577,7 @@ export const EmployeesPage: React.FC = () => {
                   <Table.Th>NOMBRES COMPLETOS</Table.Th>
                   <Table.Th>DATOS DE CONTACTO</Table.Th>
                   <Table.Th>LICENCIA MTC</Table.Th>
-                  <Table.Th>ACCESO AL SISTEMA</Table.Th>
+                  <Table.Th style={{ textAlign: "center" }}>ACCESO AL SISTEMA</Table.Th>
                   <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
                 </Table.Tr>
               </Table.Thead>

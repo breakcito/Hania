@@ -150,8 +150,9 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
         is_primary: isPrimary,
       };
 
+      let saved: any;
       if (editingId !== null) {
-        await apiRequest(`/establishments/${editingId}`, {
+        saved = await apiRequest(`/establishments/${editingId}`, {
           method: "PUT",
           body: JSON.stringify(body),
         });
@@ -161,7 +162,7 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
           color: "teal",
         });
       } else {
-        await apiRequest("/establishments", {
+        saved = await apiRequest("/establishments", {
           method: "POST",
           body: JSON.stringify(body),
         });
@@ -173,10 +174,27 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
         });
       }
 
-      resetForm(
-        editingId !== null ? establishments.length : establishments.length + 1,
-      );
-      loadEstablishments();
+      let nextCount = establishments.length;
+      setEstablishments((prev) => {
+        const normalized = saved.is_primary
+          ? prev.map((item) =>
+              item.id === saved.id ? item : { ...item, is_primary: false },
+            )
+          : prev;
+        const exists = normalized.some((item) => item.id === saved.id);
+        const updated = exists
+          ? normalized.map((item) => (item.id === saved.id ? saved : item))
+          : [...normalized, saved];
+        nextCount = updated.length;
+        return [...updated].sort((a, b) => {
+          if (Boolean(a.is_primary) !== Boolean(b.is_primary)) {
+            return a.is_primary ? -1 : 1;
+          }
+          return String(a.code || "").localeCompare(String(b.code || ""));
+        });
+      });
+
+      resetForm(nextCount);
     } catch (err: any) {
       notifications.show({
         title: "Error",
@@ -191,15 +209,16 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
   const handleDelete = async (id: number) => {
     try {
       await apiRequest(`/establishments/${id}`, { method: "DELETE" });
+      const remainingCount = Math.max(0, establishments.length - 1);
+      setEstablishments((prev) => prev.filter((item) => item.id !== id));
       if (editingId === id) {
-        resetForm();
+        resetForm(remainingCount);
       }
       notifications.show({
         title: "Establecimiento eliminado",
         message: "Se desactivó el establecimiento",
         color: "teal",
       });
-      loadEstablishments();
     } catch (err: any) {
       notifications.show({
         title: "Error",

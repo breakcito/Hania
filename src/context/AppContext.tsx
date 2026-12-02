@@ -48,6 +48,8 @@ interface AppContextType {
   setEndDate: (val: string) => void;
   isLoadingCompanies: boolean;
   refreshCompanies: () => Promise<void>;
+  upsertCompany: (company: Company) => void;
+  removeCompany: (companyId: number) => void;
   hasUnsavedChanges: boolean;
   setHasUnsavedChanges: (val: boolean) => void;
   confirmLeaveIfDirty: (onConfirm: () => void) => void;
@@ -317,6 +319,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [isAuthenticated]);
 
+  const upsertCompany = useCallback((company: Company) => {
+    setCompanies((prev) => {
+      const exists = prev.some((c) => c.id === company.id);
+      const next = exists
+        ? prev.map((c) => (c.id === company.id ? company : c))
+        : [...prev, company];
+      return [...next].sort((a, b) => {
+        if (Boolean(a.is_matrix) !== Boolean(b.is_matrix)) {
+          return a.is_matrix ? -1 : 1;
+        }
+        return a.id - b.id;
+      });
+    });
+    setActiveCompany((prev) => (prev && prev.id === company.id ? company : prev));
+  }, []);
+
+  const removeCompany = useCallback((companyId: number) => {
+    setCompanies((prev) => prev.filter((c) => c.id !== companyId));
+  }, []);
+
   const handleSetTestMode = (val: boolean) => {
     setIsTestModeState(val);
     localStorage.setItem("hania_test_mode", val ? "true" : "false");
@@ -337,6 +359,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         setEndDate,
         isLoadingCompanies,
         refreshCompanies: loadCompanies,
+        upsertCompany,
+        removeCompany,
         hasUnsavedChanges,
         setHasUnsavedChanges,
         confirmLeaveIfDirty,

@@ -130,7 +130,7 @@ export const DespatchesListPage: React.FC = () => {
     }
     setIsVoiding(true);
     try {
-      await apiRequest(`/despatches/${voidGre.id}/void`, {
+      const updatedGre = await apiRequest(`/despatches/${voidGre.id}/void`, {
         method: "POST",
         body: JSON.stringify({ reason: voidReason.trim() }),
       });
@@ -139,9 +139,11 @@ export const DespatchesListPage: React.FC = () => {
         message: "La guía fue anulada correctamente",
         color: "teal",
       });
+      setDespatches((prev) =>
+        prev.map((g) => (g.id === updatedGre.id ? updatedGre : g)),
+      );
       setVoidGre(null);
       setVoidReason("");
-      loadDespatches();
     } catch (err: any) {
       notifications.show({
         title: "Error",
@@ -157,14 +159,15 @@ export const DespatchesListPage: React.FC = () => {
     if (!greToDelete) return;
     setIsDeletingGre(true);
     try {
-      await apiRequest(`/despatches/${greToDelete.id}`, { method: "DELETE" });
+      const deletedId = greToDelete.id;
+      await apiRequest(`/despatches/${deletedId}`, { method: "DELETE" });
       notifications.show({
         title: "Guía Archivada",
         message: `${greToDelete.despatch_number} fue archivada lógicamente (se preserva en base de datos)`,
         color: "teal",
       });
+      setDespatches((prev) => prev.filter((g) => g.id !== deletedId));
       setGreToDelete(null);
-      loadDespatches();
     } catch (err: any) {
       notifications.show({
         title: "Error",

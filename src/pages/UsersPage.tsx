@@ -80,6 +80,7 @@ export const UsersPage: React.FC = () => {
 
     setIsSaving(true);
     try {
+      let savedUser: any;
       if (editingUser) {
         const payload: any = {
           full_name: fullName.trim() || undefined,
@@ -88,13 +89,13 @@ export const UsersPage: React.FC = () => {
         if (password.trim()) {
           payload.password = password.trim();
         }
-        await apiRequest(`/auth/users/${editingUser.id}`, {
+        savedUser = await apiRequest(`/auth/users/${editingUser.id}`, {
           method: "PUT",
           body: JSON.stringify(payload),
         });
         notifications.show({ title: "Usuario Actualizado", message: `Datos de ${editingUser.username} guardados correctamente`, color: "teal" });
       } else {
-        await apiRequest("/auth/users", {
+        savedUser = await apiRequest("/auth/users", {
           method: "POST",
           body: JSON.stringify({
             username: username.trim(),
@@ -105,9 +106,15 @@ export const UsersPage: React.FC = () => {
         });
         notifications.show({ title: "Usuario Creado", message: `Usuario ${username} registrado correctamente`, color: "teal" });
       }
+      setUsers((prev) => {
+        const exists = prev.some((u) => u.id === savedUser.id);
+        const next = exists
+          ? prev.map((u) => (u.id === savedUser.id ? savedUser : u))
+          : [...prev, savedUser];
+        return [...next].sort((a, b) => a.id - b.id);
+      });
       setOpened(false);
       resetForm();
-      loadUsers();
     } catch (err: any) {
       notifications.show({ title: "Error", message: err.message, color: "red" });
     } finally {
@@ -119,14 +126,17 @@ export const UsersPage: React.FC = () => {
     if (!userToDelete) return;
     setIsDeleting(true);
     try {
-      await apiRequest(`/auth/users/${userToDelete.id}`, { method: "DELETE" });
+      const deletedId = userToDelete.id;
+      await apiRequest(`/auth/users/${deletedId}`, { method: "DELETE" });
       notifications.show({
         title: "Cuenta Desactivada",
         message: `El usuario ${userToDelete.username} fue desactivado lógicamente`,
         color: "teal",
       });
+      setUsers((prev) =>
+        prev.map((u) => (u.id === deletedId ? { ...u, is_active: false } : u)),
+      );
       setUserToDelete(null);
-      loadUsers();
     } catch (err: any) {
       notifications.show({ title: "Error", message: err.message, color: "red" });
     } finally {
@@ -258,7 +268,8 @@ export const UsersPage: React.FC = () => {
             <Loader color="indigo" />
           </Center>
         ) : (
-          <Table verticalSpacing="sm" striped highlightOnHover>
+          <Table.ScrollContainer minWidth={600}>
+            <Table verticalSpacing="sm" striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>USUARIO</Table.Th>
@@ -342,7 +353,8 @@ export const UsersPage: React.FC = () => {
                 );
               })}
             </Table.Tbody>
-          </Table>
+            </Table>
+          </Table.ScrollContainer>
         )}
       </Paper>
 

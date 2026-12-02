@@ -175,7 +175,7 @@ export const DocumentsListPage: React.FC = () => {
 
     setIsVoiding(true);
     try {
-      await apiRequest(`/documents/${voidDoc.id}/void`, {
+      const updatedDoc = await apiRequest(`/documents/${voidDoc.id}/void`, {
         method: "POST",
         body: JSON.stringify({ reason: voidReason.trim() }),
       });
@@ -184,9 +184,11 @@ export const DocumentsListPage: React.FC = () => {
         message: `${voidDoc.series}-${voidDoc.correlative} fue dado de baja correctamente`,
         color: "teal",
       });
+      setDocuments((prev) =>
+        prev.map((d) => (d.id === updatedDoc.id ? updatedDoc : d)),
+      );
       setVoidDoc(null);
       setVoidReason("");
-      loadDocs();
     } catch (err: any) {
       notifications.show({
         title: "Error",
@@ -202,14 +204,15 @@ export const DocumentsListPage: React.FC = () => {
     if (!docToDelete) return;
     setIsDeletingDoc(true);
     try {
-      await apiRequest(`/documents/${docToDelete.id}`, { method: "DELETE" });
+      const deletedId = docToDelete.id;
+      await apiRequest(`/documents/${deletedId}`, { method: "DELETE" });
       notifications.show({
         title: "Comprobante Archivado",
         message: `${docToDelete.series}-${docToDelete.correlative} fue archivado lógicamente (se mantiene en base de datos)`,
         color: "teal",
       });
+      setDocuments((prev) => prev.filter((d) => d.id !== deletedId));
       setDocToDelete(null);
-      loadDocs();
     } catch (err: any) {
       notifications.show({
         title: "Error",
