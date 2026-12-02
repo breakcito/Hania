@@ -429,7 +429,7 @@ export const ClientsPage: React.FC = () => {
                   <Table.Th style={{ textAlign: "center" }}>
                     ESTADO SUNAT
                   </Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
+                  <Table.Th style={{ textAlign: "center" }}>ACCIONES</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -444,7 +444,7 @@ export const ClientsPage: React.FC = () => {
                         {c.doc_type === "6" ? "RUC" : "DNI"}: {c.doc_number}
                       </Badge>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td maw={325}>
                       <Text fw={600} size="sm" c="blue.9">
                         {c.name}
                       </Text>
@@ -454,7 +454,7 @@ export const ClientsPage: React.FC = () => {
                         </Text>
                       )}
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td maw={250}>
                       <Text size="xs" lineClamp={2}>
                         {c.address || "Sin dirección registrada"}
                       </Text>
@@ -465,20 +465,16 @@ export const ClientsPage: React.FC = () => {
                       )}
                     </Table.Td>
                     <Table.Td>
-                      {c.phone && (
-                        <Group gap={4}>
-                          <Phone size={12} color="#6B7280" />
-                          <Text size="xs">{c.phone}</Text>
-                        </Group>
-                      )}
-                      {c.email && (
-                        <Group gap={4}>
-                          <Mail size={12} color="#6B7280" />
-                          <Text size="xs" c="dimmed">
-                            {c.email}
-                          </Text>
-                        </Group>
-                      )}
+                      <Group gap={4}>
+                        <Phone size={12} color="#6B7280" />
+                        <Text size="sm">{c.phone || "-"}</Text>
+                      </Group>
+                      <Group gap={4}>
+                        <Mail size={12} color="#6B7280" />
+                        <Text size="sm" c="dimmed">
+                          {c.email || "-"}
+                        </Text>
+                      </Group>
                     </Table.Td>
                     <Table.Td style={{ textAlign: "center" }}>
                       {c.credit_days_default && c.credit_days_default > 0 ? (
@@ -502,8 +498,8 @@ export const ClientsPage: React.FC = () => {
                           : c.condition_sunat || "ACTIVO"}
                       </Badge>
                     </Table.Td>
-                    <Table.Td style={{ textAlign: "right" }}>
-                      <Group gap="xs" justify="flex-end">
+                    <Table.Td style={{ textAlign: "center" }}>
+                      <Group gap="xs" justify="center">
                         <Tooltip label="Gestionar Establecimientos / Locales Anexos">
                           <ActionIcon
                             color="amber"
@@ -553,7 +549,7 @@ export const ClientsPage: React.FC = () => {
             </Text>
           </Group>
         }
-        size="lg"
+        size="md"
         centered
       >
         <Box>
@@ -626,7 +622,7 @@ export const ClientsPage: React.FC = () => {
 
           <Group grow mb="sm">
             <TextInput
-              label="Correo Electrónico (Facturación)"
+              label="Correo Electrónico"
               placeholder="facturacion@empresa.com"
               value={email}
               onChange={(e) => setEmail(e.currentTarget.value)}

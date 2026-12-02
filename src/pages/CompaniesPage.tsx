@@ -412,7 +412,7 @@ export const CompaniesPage: React.FC = () => {
                     </Table.Td>
                     <Table.Td>
                       <Text size="xs">{comp.address || "-"}</Text>
-                      <Text size="11px" c="dimmed">
+                      <Text size="xs" c="dimmed">
                         {comp.district} - {comp.province} - {comp.department}{" "}
                         (Ubigeo: {comp.ubigeo})
                       </Text>

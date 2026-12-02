@@ -37,6 +37,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { formatLocalIsoDate } from "../utils/date";
 import { useApp } from "../context/AppContext";
 import {
   UbigeoSelector,
@@ -146,14 +147,14 @@ export const DespatchCreatePage: React.FC = () => {
   const [typeCode, setTypeCode] = useState<string>("09"); // 09=GRE Remitente, 31=GRE Transportista
   const [series, setSeries] = useState<string>("T001");
   const [availableSeries, setAvailableSeries] = useState<any[]>([]);
-  const [issueDate, setIssueDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
+  const [issueDate, setIssueDate] = useState<string>(() =>
+    formatLocalIsoDate(),
   );
-  const [transferDate, setTransferDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
+  const [transferDate, setTransferDate] = useState<string>(() =>
+    formatLocalIsoDate(),
   );
-  const [deliveryDate, setDeliveryDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
+  const [deliveryDate, setDeliveryDate] = useState<string>(() =>
+    formatLocalIsoDate(),
   );
   const [transferReason, setTransferReason] = useState<string>("07"); // 07=Transformación, 02=Compra, 04=Entre establecimientos, 01=Venta
   const [transportMode, setTransportMode] = useState<string>("01"); // 01=Público, 02=Privado

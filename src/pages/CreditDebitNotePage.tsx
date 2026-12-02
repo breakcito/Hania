@@ -21,6 +21,7 @@ import {
 import { notifications } from "@mantine/notifications";
 import { Send, Search, Plus, Trash2 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { formatLocalIsoDate, addDaysLocalIso } from "../utils/date";
 import { useApp } from "../context/AppContext";
 import { playSunatSound } from "../utils/sounds";
 import { warnIfRucNotActiveOrHabido } from "../utils/rucValidation";
@@ -52,8 +53,8 @@ export const CreditDebitNotePage: React.FC = () => {
 
   const [noteType, setNoteType] = useState<string>("07"); // 07=Nota de Crédito, 08=Nota de Débito
   const [series, setSeries] = useState<string>("FC01");
-  const [issueDate, setIssueDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
+  const [issueDate, setIssueDate] = useState<string>(() =>
+    formatLocalIsoDate(),
   );
   const [currency, setCurrency] = useState<string>("PEN");
 
@@ -87,9 +88,7 @@ export const CreditDebitNotePage: React.FC = () => {
   >([
     {
       number: 1,
-      due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split("T")[0],
+      due_date: addDaysLocalIso(30),
       amount: 0,
     },
   ]);
@@ -273,11 +272,7 @@ export const CreditDebitNotePage: React.FC = () => {
     if (Array.isArray(doc.installments) && doc.installments.length > 0) {
       const mappedInsts = doc.installments.map((inst: any, idx: number) => ({
         number: Number(inst.number) || idx + 1,
-        due_date:
-          inst.due_date ||
-          new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-            .toISOString()
-            .split("T")[0],
+        due_date: inst.due_date || addDaysLocalIso(30),
         amount: Number(inst.amount) || 0,
       }));
       const sumInsts = mappedInsts.reduce(
@@ -292,11 +287,7 @@ export const CreditDebitNotePage: React.FC = () => {
       setNoteInstallments([
         {
           number: 1,
-          due_date:
-            doc.due_date ||
-            new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-              .toISOString()
-              .split("T")[0],
+          due_date: doc.due_date || addDaysLocalIso(30),
           amount: origTotal,
         },
       ]);
@@ -418,9 +409,7 @@ export const CreditDebitNotePage: React.FC = () => {
       ...prev,
       {
         number: prev.length + 1,
-        due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-          .toISOString()
-          .split("T")[0],
+        due_date: addDaysLocalIso(30),
         amount: 0,
       },
     ]);

@@ -27,7 +27,6 @@ interface UbigeoSelectorProps {
   value: string;
   onChange: (ubigeo: string, details?: UbigeoDetails) => void;
   size?: "xs" | "sm" | "md";
-  showCodeInput?: boolean;
 }
 
 export function resolveUbigeoCode(code: string): {
@@ -51,9 +50,7 @@ export function resolveUbigeoCode(code: string): {
   if (!dept) return null;
 
   const provs = provinciasMap[dept.id_ubigeo] || [];
-  const prov = provs.find(
-    (p) => p.codigo_ubigeo.padStart(2, "0") === provCode,
-  );
+  const prov = provs.find((p) => p.codigo_ubigeo.padStart(2, "0") === provCode);
   if (!prov) return null;
 
   const dists = distritosMap[prov.id_ubigeo] || [];
@@ -151,7 +148,6 @@ export const UbigeoSelector: React.FC<UbigeoSelectorProps> = ({
   value,
   onChange,
   size = "xs",
-  showCodeInput = true,
 }) => {
   const [deptId, setDeptId] = useState<string | null>(null);
   const [provId, setProvId] = useState<string | null>(null);
@@ -262,7 +258,7 @@ export const UbigeoSelector: React.FC<UbigeoSelectorProps> = ({
 
   return (
     <Grid>
-      <Grid.Col span={{ base: 12, sm: showCodeInput ? 3.5 : 4 }}>
+      <Grid.Col span={{ base: 12, sm: 4 }}>
         <Select
           label="Departamento"
           placeholder="Elegir..."
@@ -273,7 +269,7 @@ export const UbigeoSelector: React.FC<UbigeoSelectorProps> = ({
           onChange={handleDeptChange}
         />
       </Grid.Col>
-      <Grid.Col span={{ base: 12, sm: showCodeInput ? 3.5 : 4 }}>
+      <Grid.Col span={{ base: 12, sm: 4 }}>
         <Select
           label="Provincia"
           placeholder="Elegir..."
@@ -285,7 +281,7 @@ export const UbigeoSelector: React.FC<UbigeoSelectorProps> = ({
           onChange={handleProvChange}
         />
       </Grid.Col>
-      <Grid.Col span={{ base: 12, sm: showCodeInput ? 3.5 : 4 }}>
+      <Grid.Col span={{ base: 12, sm: 4 }}>
         <Select
           label="Distrito"
           placeholder="Elegir..."
@@ -297,18 +293,16 @@ export const UbigeoSelector: React.FC<UbigeoSelectorProps> = ({
           onChange={handleDistChange}
         />
       </Grid.Col>
-      {showCodeInput && (
-        <Grid.Col span={{ base: 12, sm: 1.5 }}>
-          <TextInput
-            label="Ubigeo"
-            size={size}
-            value={value}
-            onChange={(e) => onChange(e.currentTarget.value.toUpperCase())}
-            maxLength={6}
-            placeholder="150101"
-          />
-        </Grid.Col>
-      )}
+      <Grid.Col span={{ base: 12 }}>
+        <TextInput
+          label="Ubigeo"
+          size={size}
+          value={value}
+          onChange={(e) => onChange(e.currentTarget.value.toUpperCase())}
+          maxLength={6}
+          placeholder="150101"
+        />
+      </Grid.Col>
     </Grid>
   );
 };

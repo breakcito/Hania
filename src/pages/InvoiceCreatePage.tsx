@@ -39,21 +39,17 @@ import { useAuth } from "../context/AuthContext";
 import { playSunatSound } from "../utils/sounds";
 import { warnIfRucNotActiveOrHabido } from "../utils/rucValidation";
 import { formatNumber } from "../utils/formatNumber";
+import { formatLocalIsoDate, addDaysLocalIso } from "../utils/date";
 
 const ADVANCE_DESCRIPTION_SUFFIX = "****Pago Anticipado***";
 
 const addDaysIso = (baseIsoDate: string, days: number): string => {
   const base = new Date(`${baseIsoDate}T00:00:00`);
   if (Number.isNaN(base.getTime())) {
-    return new Date(Date.now() + days * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .split("T")[0];
+    return addDaysLocalIso(days);
   }
   base.setDate(base.getDate() + days);
-  const y = base.getFullYear();
-  const m = String(base.getMonth() + 1).padStart(2, "0");
-  const d = String(base.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return formatLocalIsoDate(base);
 };
 
 export const DEFAULT_INVOICE_OBSERVATION =
@@ -72,12 +68,12 @@ export const InvoiceCreatePage: React.FC = () => {
   const [exchangeRate, setExchangeRate] = useState<number>(3.75);
   const [loadingExchangeRate, setLoadingExchangeRate] =
     useState<boolean>(false);
-  const [issueDate, setIssueDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
+  const [issueDate, setIssueDate] = useState<string>(() =>
+    formatLocalIsoDate(),
   );
   const [paymentMethod, setPaymentMethod] = useState<string>("credito");
   const [creditDueDate, setCreditDueDate] = useState<string>(() =>
-    addDaysIso(new Date().toISOString().split("T")[0], 15),
+    addDaysIso(formatLocalIsoDate(), 15),
   );
   const [creditInstallmentsCount, setCreditInstallmentsCount] =
     useState<number>(1);
@@ -564,9 +560,7 @@ export const InvoiceCreatePage: React.FC = () => {
     }
     if (c.credit_days_default && c.credit_days_default > 0) {
       setPaymentMethod("credito");
-      const d = new Date();
-      d.setDate(d.getDate() + c.credit_days_default);
-      setCreditDueDate(d.toISOString().split("T")[0]);
+      setCreditDueDate(addDaysLocalIso(c.credit_days_default));
       notifications.show({
         title: "Condición a Crédito",
         message: `Aplicado plazo de ${c.credit_days_default} días registrado para ${c.name}`,
@@ -1163,7 +1157,7 @@ export const InvoiceCreatePage: React.FC = () => {
                     ...updated[0],
                     description: updated[0].description
                       ? `${updated[0].description} ****Pago Anticipado***`
-                      : "Mineral chancado y molido de plata ****Pago Anticipado***",
+                      : "MINERAL CHANCADO Y MOLIDO DE PLATA ****Pago Anticipado***",
                   };
                   setItems(updated);
                 }
@@ -1577,7 +1571,7 @@ export const InvoiceCreatePage: React.FC = () => {
                   <Table.Td>
                     <TextInput
                       size="xs"
-                      value={item.description}
+                      value={item.description?.toUpperCase()}
                       onChange={(e) =>
                         handleItemChange(
                           idx,
@@ -2222,7 +2216,7 @@ export const InvoiceCreatePage: React.FC = () => {
                           : prev.filter((id) => id !== acc.id),
                       );
                     }}
-                    label={`${acc.bank?.name || "Banco"} (${acc.currency}) — ${acc.account_number}${acc.alias ? ` (${acc.alias})` : ""}`}
+                    label={`${acc.bank?.name || "Banco"} (${acc.currency} ${acc.is_detraction ? " - DETRACCIÓN" : ""}) — ${acc.account_number}${acc.alias ? ` (${acc.alias})` : ""}`}
                   />
                 );
               })}
@@ -2324,7 +2318,7 @@ export const InvoiceCreatePage: React.FC = () => {
                       Detracción ({detractionPercent}%):
                     </Text>
                     <Text size="sm" fw={600} c="dark.7" style={{ width: 120 }}>
-                      - S/ {formatNumber(detractionAmountPen, 0)}
+                      S/ {formatNumber(detractionAmountPen, 0)}
                     </Text>
                   </Group>
                   {/* {currency === "USD" && (

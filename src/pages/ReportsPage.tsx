@@ -38,18 +38,19 @@ import {
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
 import { formatNumber } from "../utils/formatNumber";
+import { formatLocalIsoDate } from "../utils/date";
 
 export const ReportsPage: React.FC = () => {
   const { activeCompany, isTestMode, startDate, endDate } = useApp();
 
   // Filtros de Fechas
   const today = new Date();
-  const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
-    .toISOString()
-    .split("T")[0];
-  const lastDayOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0)
-    .toISOString()
-    .split("T")[0];
+  const firstDayOfMonth = formatLocalIsoDate(
+    new Date(today.getFullYear(), today.getMonth(), 1),
+  );
+  const lastDayOfMonth = formatLocalIsoDate(
+    new Date(today.getFullYear(), today.getMonth() + 1, 0),
+  );
 
   const [salesStartDate, setSalesStartDate] = useState<string>(
     startDate || firstDayOfMonth,
@@ -92,8 +93,8 @@ export const ReportsPage: React.FC = () => {
   const [pTypeCode, setPTypeCode] = useState<string>("01");
   const [pSeries, setPSeries] = useState<string>("F001");
   const [pCorrelative, setPCorrelative] = useState<string>("");
-  const [pIssueDate, setPIssueDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
+  const [pIssueDate, setPIssueDate] = useState<string>(() =>
+    formatLocalIsoDate(),
   );
   const [pCurrency, setPCurrency] = useState<string>("PEN");
   const [pExchangeRate, setPExchangeRate] = useState<number>(3.75);

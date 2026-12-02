@@ -294,8 +294,8 @@ export const DocumentsListPage: React.FC = () => {
         style={{ backgroundColor: "#FFFFFF" }}
       >
         <form onSubmit={handleSearchSubmit}>
-          <Group justify="space-between" wrap="wrap" gap="xs">
-            <Group style={{ flex: 1 }} wrap="wrap" gap="xs">
+          <Group justify="space-between" wrap="wrap" gap="sm">
+            <Group style={{ flex: 1 }} wrap="wrap" gap="sm">
               <TextInput
                 placeholder="Buscar por cliente, RUC o número de comprobante..."
                 value={search}
@@ -353,7 +353,7 @@ export const DocumentsListPage: React.FC = () => {
           <Center p="xl">
             <Box ta="center">
               <FileSpreadsheet size={48} color="#94A3B8" />
-              <Text c="dimmed" mt="xs">
+              <Text c="dimmed" mt="sm">
                 No se encontraron comprobantes con los filtros seleccionados
               </Text>
             </Box>
@@ -381,7 +381,7 @@ export const DocumentsListPage: React.FC = () => {
                       <Table.Td>
                         <Group gap={6}>
                           <Badge
-                            size="xs"
+                            size="sm"
                             variant="light"
                             color={
                               doc.type_code === "01"
@@ -403,19 +403,19 @@ export const DocumentsListPage: React.FC = () => {
                         </Group>
                         <Group gap={4} mt={2}>
                           {doc.is_test_mode && (
-                            <Badge size="xs" color="yellow" variant="filled">
+                            <Badge size="sm" color="yellow" variant="filled">
                               Modo Prueba
                             </Badge>
                           )}
                           {doc.is_advance && (
-                            <Badge size="xs" color="cyan" variant="filled">
+                            <Badge size="sm" color="cyan" variant="filled">
                               ANTICIPO • Saldo:{" "}
                               {doc.currency === "PEN" ? "S/" : "$"}{" "}
                               {formatNumber(doc.advance_balance ?? 0)}
                             </Badge>
                           )}
                           {doc.has_deductions && (
-                            <Badge size="xs" color="indigo" variant="light">
+                            <Badge size="sm" color="indigo" variant="light">
                               Deduce Anticipo
                             </Badge>
                           )}
@@ -423,8 +423,8 @@ export const DocumentsListPage: React.FC = () => {
                       </Table.Td>
 
                       <Table.Td>
-                        <Text size="xs">{doc.issue_date}</Text>
-                        <Text size="10px" c="dimmed">
+                        <Text size="sm">{doc.issue_date}</Text>
+                        <Text size="xs" c="dimmed">
                           {doc.payment_method === "credito"
                             ? "Al Crédito"
                             : "Contado"}
@@ -432,7 +432,7 @@ export const DocumentsListPage: React.FC = () => {
                       </Table.Td>
 
                       <Table.Td>
-                        <Text size="xs" fw={600} lineClamp={1}>
+                        <Text size="sm" fw={600} lineClamp={1}>
                           {doc.client_name}
                         </Text>
                         <Text size="11px" c="dimmed">
@@ -446,7 +446,7 @@ export const DocumentsListPage: React.FC = () => {
                           {formatNumber(doc.total)}
                         </Text>
                         {doc.detraction && (
-                          <Text size="10px" c="orange.8">
+                          <Text size="xs" c="orange.8">
                             Detracción: S/{" "}
                             {formatNumber(doc.detraction.amount || 0, 0)}
                           </Text>
@@ -458,14 +458,14 @@ export const DocumentsListPage: React.FC = () => {
                           {badgeInfo.label}
                         </Badge>
                         {/* {doc.sunat_description && (
-                        <Text size="10px" c="dimmed" lineClamp={1} mt={2}>
+                        <Text size="xs" c="dimmed" lineClamp={1} mt={2}>
                           {doc.sunat_description}
                         </Text>
                       )} */}
                       </Table.Td>
 
                       <Table.Td style={{ textAlign: "right" }}>
-                        <Group gap="xs" justify="flex-end">
+                        <Group gap="sm" justify="flex-end">
                           {doc.pdf_url && (
                             <Tooltip label="Ver / Imprimir PDF">
                               <ActionIcon
@@ -515,8 +515,9 @@ export const DocumentsListPage: React.FC = () => {
                           )}
 
                           {doc.status !== "voided" &&
-                            (doc.type_code === "01" || doc.type_code === "03") && (
-                              <Tooltip label="Anular / Dar de Baja (Nota de Crédito)">
+                            (doc.type_code === "01" ||
+                              doc.type_code === "03") && (
+                              <Tooltip label="Anular (Nota de Crédito)">
                                 <ActionIcon
                                   component={Link}
                                   to={`/notas-credito-debito?docId=${doc.id}&affectedType=${doc.type_code}&affectedSeries=${doc.series}&affectedCorr=${doc.correlative}&clientDoc=${doc.client_doc_number}&clientName=${encodeURIComponent(doc.client_name)}&amount=${doc.total_taxable}&currency=${doc.currency}&reasonCode=01`}
@@ -580,8 +581,8 @@ export const DocumentsListPage: React.FC = () => {
         centered
         size="md"
       >
-        <Box p="xs">
-          <Text size="sm" mb="xs">
+        <Box p="sm">
+          <Text size="sm" mb="sm">
             Está a punto de dar de baja el comprobante{" "}
             <b>
               {voidDoc?.series}-{voidDoc?.correlative}
@@ -617,7 +618,7 @@ export const DocumentsListPage: React.FC = () => {
         centered
         size="sm"
       >
-        <Box p="xs">
+        <Box p="sm">
           <Text size="sm" mb="sm">
             ¿Desea archivar el comprobante{" "}
             <b>
@@ -625,7 +626,7 @@ export const DocumentsListPage: React.FC = () => {
             </b>
             ?
           </Text>
-          <Text size="xs" c="dimmed" mb="lg">
+          <Text size="sm" c="dimmed" mb="lg">
             Se aplicará eliminación lógica. El comprobante dejará de mostrarse
             en la bandeja activa, pero se preservará íntegramente en la base de
             datos para cumplimiento tributario y fiscalizaciones de SUNAT.
