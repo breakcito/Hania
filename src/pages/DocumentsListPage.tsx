@@ -28,8 +28,9 @@ import {
   Ban,
   FileSpreadsheet,
   FileDiff,
+  RefreshCw,
 } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { ApiError, apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
 import { formatNumber } from "../utils/formatNumber";
 
@@ -51,6 +52,9 @@ export const DocumentsListPage: React.FC = () => {
   // Modal de Eliminación Lógica
   const [docToDelete, setDocToDelete] = useState<any | null>(null);
   const [isDeletingDoc, setIsDeletingDoc] = useState(false);
+
+  // Consulta manual de estado por fila
+  const [syncingIds, setSyncingIds] = useState<Record<number, boolean>>({});
   // const [isDownloadingExcel, setIsDownloadingExcel] = useState(false);
 
   // const handleDownloadExcel = async () => {
@@ -197,6 +201,55 @@ export const DocumentsListPage: React.FC = () => {
       });
     } finally {
       setIsVoiding(false);
+    }
+  };
+
+  const handleSyncStatus = async (doc: any) => {
+    if (!doc?.id || syncingIds[doc.id]) return;
+    setSyncingIds((prev) => ({ ...prev, [doc.id]: true }));
+    try {
+      const updatedDoc = await apiRequest(`/documents/${doc.id}/sync-status`, {
+        method: "POST",
+      });
+      setDocuments((prev) =>
+        prev.map((d) => (d.id === updatedDoc.id ? { ...d, ...updatedDoc } : d)),
+      );
+      const isStillWaiting = [
+        "pending",
+        "sending",
+        "processing",
+        "waiting_sunat",
+      ].includes(updatedDoc.status);
+      if (isStillWaiting) {
+        notifications.show({
+          title: "Sin cambios",
+          message: "Sigue en espera en el facturador",
+          color: "blue",
+        });
+      } else {
+        const info = getStatusBadgeInfo(updatedDoc.status);
+        notifications.show({
+          title: "Estado actualizado",
+          message: `Estado actualizado: ${info.label}`,
+          color: info.color,
+        });
+      }
+    } catch (err: any) {
+      const isUnavailable = err instanceof ApiError && err.status === 502;
+      notifications.show({
+        title: isUnavailable
+          ? "Facturador no disponible"
+          : "Error al consultar estado",
+        message:
+          err?.message || "No se pudo consultar el estado en el facturador",
+        color: "red",
+      });
+    } finally {
+      setSyncingIds((prev) => {
+        const next = { ...prev };
+        delete next[doc.id];
+        return next;
+      });
     }
   };
 
@@ -466,6 +519,22 @@ export const DocumentsListPage: React.FC = () => {
 
                       <Table.Td style={{ textAlign: "right" }}>
                         <Group gap="sm" justify="flex-end">
+                          {doc.facturador_document_id &&
+                            doc.status !== "voided" && (
+                              <Tooltip label="Consultar estado">
+                                <ActionIcon
+                                  variant="light"
+                                  color="indigo"
+                                  size="sm"
+                                  loading={Boolean(syncingIds[doc.id])}
+                                  disabled={Boolean(syncingIds[doc.id])}
+                                  onClick={() => handleSyncStatus(doc)}
+                                >
+                                  <RefreshCw size={14} />
+                                </ActionIcon>
+                              </Tooltip>
+                            )}
+
                           {doc.pdf_url && (
                             <Tooltip label="Ver / Imprimir PDF">
                               <ActionIcon
