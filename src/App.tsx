@@ -19,6 +19,7 @@ import { BankAccountsPage } from "./pages/BankAccountsPage";
 import { SeriesPage } from "./pages/SeriesPage";
 import { EmployeesPage } from "./pages/EmployeesPage";
 import { VehiclesPage } from "./pages/VehiclesPage";
+import { SettingsPage } from "./pages/SettingsPage";
 
 const MODULE_ROUTES: Record<string, string> = {
   dashboard: "/",
@@ -208,6 +209,15 @@ export function App() {
             element={
               <ProtectedRoute requiredPermission="vehicles">
                 <VehiclesPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute>
+                <SettingsPage />
               </ProtectedRoute>
             }
           />
