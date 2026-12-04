@@ -29,6 +29,7 @@ import {
   Boxes,
   Zap,
   Edit,
+  RefreshCw,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { formatNumber } from "../utils/formatNumber";
@@ -222,6 +223,14 @@ export const ProductsPage: React.FC = () => {
         </div>
         <Group>
           <Button
+            variant="default"
+            leftSection={<RefreshCw size={15} />}
+            loading={loading}
+            onClick={loadInitialData}
+          >
+            Recargar
+          </Button>
+          <Button
             leftSection={<Plus size={16} />}
             color="indigo"
             style={{ backgroundColor: "#1E3A8A" }}
@@ -328,17 +337,19 @@ export const ProductsPage: React.FC = () => {
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>DESCRIPCIÓN</Table.Th>
-                  <Table.Th>UNIDAD</Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>
+                  <Table.Th style={{ textAlign: "center" }}>UNIDAD</Table.Th>
+                  <Table.Th style={{ textAlign: "center" }}>
                     VALOR UNIT. (SIN IGV)
                   </Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>
+                  <Table.Th style={{ textAlign: "center" }}>
                     PRECIO (CON IGV)
                   </Table.Th>
                   <Table.Th style={{ textAlign: "center" }}>
                     DETRACCIÓN
                   </Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
+                  <Table.Th w={200} style={{ textAlign: "center" }}>
+                    ACCIONES
+                  </Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -360,18 +371,18 @@ export const ProductsPage: React.FC = () => {
                           </Badge>
                         )}
                       </Table.Td>
-                      <Table.Td>
+                      <Table.Td style={{ textAlign: "center" }}>
                         <Badge variant="light" color="blue" size="sm">
                           {p.unit_code}
                         </Badge>
                       </Table.Td>
-                      <Table.Td style={{ textAlign: "right" }}>
+                      <Table.Td style={{ textAlign: "center" }}>
                         <Text size="sm" fw={600} c="dark.7">
                           {p.currency === "USD" ? "$ " : "S/ "}
                           {formatNumber(p.unit_value || 0, 6)}
                         </Text>
                       </Table.Td>
-                      <Table.Td style={{ textAlign: "right" }}>
+                      <Table.Td style={{ textAlign: "center" }}>
                         <Text size="sm" fw={700} c="green.9">
                           {p.currency === "USD" ? "$ " : "S/ "}
                           {formatNumber(p.unit_price, 6)}
@@ -388,8 +399,8 @@ export const ProductsPage: React.FC = () => {
                           </Text>
                         )}
                       </Table.Td>
-                      <Table.Td style={{ textAlign: "right" }}>
-                        <Group gap="xs" justify="flex-end">
+                      <Table.Td style={{ textAlign: "center" }}>
+                        <Group gap="xs" justify="center">
                           <Tooltip label="Editar producto o servicio">
                             <ActionIcon
                               color="blue"

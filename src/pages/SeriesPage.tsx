@@ -31,14 +31,27 @@ import {
   RotateCw,
   Edit,
   Trash2,
+  Building,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
 
 export const SeriesPage: React.FC = () => {
-  const { activeCompany } = useApp();
+  const { activeCompany, companies } = useApp();
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(
+    activeCompany ? String(activeCompany.id) : null,
+  );
   const [seriesList, setSeriesList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (activeCompany?.id) {
+      setSelectedCompanyId(String(activeCompany.id));
+    }
+  }, [activeCompany?.id]);
+
+  const selectedCompany =
+    companies.find((c) => String(c.id) === selectedCompanyId) || activeCompany;
 
   // Modal Crear / Editar Serie
   const [modalOpened, setModalOpened] = useState(false);
@@ -50,10 +63,10 @@ export const SeriesPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const loadSeries = async () => {
-    if (!activeCompany) return;
+    if (!selectedCompany) return;
     setLoading(true);
     try {
-      const data = await apiRequest(`/series?company_id=${activeCompany.id}`);
+      const data = await apiRequest(`/series?company_id=${selectedCompany.id}`);
       setSeriesList(data || []);
     } catch (err: any) {
       notifications.show({
@@ -68,7 +81,7 @@ export const SeriesPage: React.FC = () => {
 
   useEffect(() => {
     loadSeries();
-  }, [activeCompany]);
+  }, [selectedCompany?.id]);
 
   const handleOpenCreate = () => {
     setEditingSeries(null);
@@ -90,7 +103,7 @@ export const SeriesPage: React.FC = () => {
 
   const handleSaveSeries = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeCompany || !seriesCode.trim()) {
+    if (!selectedCompany || !seriesCode.trim()) {
       notifications.show({
         title: "Campo requerido",
         message: "Ingrese el código de la serie (Ej. F002, B002, T002)",
@@ -102,7 +115,7 @@ export const SeriesPage: React.FC = () => {
     setIsSubmitting(true);
     try {
       const payload = {
-        company_id: activeCompany.id,
+        company_id: selectedCompany.id,
         document_type: docType,
         series: seriesCode.trim().toUpperCase(),
         correlative_current: Number(correlativeStart) || 0,
@@ -210,18 +223,18 @@ export const SeriesPage: React.FC = () => {
           </Title>
           <Text size="sm" c="dimmed">
             Control de numeración oficial para{" "}
-            <strong>{activeCompany?.business_name}</strong>
+            <strong>{selectedCompany?.business_name}</strong>
           </Text>
         </div>
 
         <Group>
           <Button
-            leftSection={<RotateCw size={16} />}
+            leftSection={<RotateCw size={15} />}
             variant="default"
             onClick={loadSeries}
             loading={loading}
           >
-            Actualizar
+            Recargar
           </Button>
           <Button
             leftSection={<Plus size={16} />}
@@ -311,17 +324,20 @@ export const SeriesPage: React.FC = () => {
         >
           <Group justify="space-between" mb="xs">
             <Text size="xs" fw={700} c="teal.8">
-              GUÍAS DE REMISIÓN (09)
+              GUÍAS DE REMISIÓN (09 / 31)
             </Text>
             <Truck size={18} color="#0D9488" />
           </Group>
           <Text size="xl" fw={700}>
-            {seriesList.find((s) => s.document_type === "09")?.series || "T001"}
+            {seriesList
+              .filter(
+                (s) => s.document_type === "09" || s.document_type === "31",
+              )
+              .map((s) => s.series)
+              .join(", ") || "T001, V001"}
           </Text>
           <Text size="xs" c="dimmed">
-            Último N°:{" "}
-            {seriesList.find((s) => s.document_type === "09")
-              ?.correlative_current || 0}
+            Remitente (09) y Transportista (31)
           </Text>
         </Card>
       </SimpleGrid>
@@ -333,10 +349,25 @@ export const SeriesPage: React.FC = () => {
         p="md"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Group justify="space-between" mb="md">
-          <Title order={4} style={{ color: "#1E293B" }}>
-            Listado de Series Autorizadas
-          </Title>
+        <Group justify="space-between" mb="md" wrap="wrap" gap="sm">
+          <Group gap="sm">
+            <Title order={4} style={{ color: "#1E293B" }}>
+              Listado de Series
+            </Title>
+            <Select
+              placeholder="Filtrar por empresa"
+              leftSection={<Building size={15} />}
+              searchable
+              allowDeselect={false}
+              w={{ base: "100%", sm: 300 }}
+              data={companies.map((c) => ({
+                value: String(c.id),
+                label: `${c.business_name} (${c.ruc})`,
+              }))}
+              value={selectedCompany ? String(selectedCompany.id) : null}
+              onChange={(val) => val && setSelectedCompanyId(val)}
+            />
+          </Group>
           <Badge color="gray" variant="light">
             {seriesList.length} Series registradas
           </Badge>
@@ -351,13 +382,23 @@ export const SeriesPage: React.FC = () => {
             <Table verticalSpacing="sm" striped highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Tipo de Comprobante</Table.Th>
-                  <Table.Th>Código Serie</Table.Th>
-                  <Table.Th>Último Correlativo Emitido</Table.Th>
-                  <Table.Th>Próximo Correlativo</Table.Th>
+                  <Table.Th w={225} style={{ textAlign: "left" }}>
+                    Tipo de Comprobante
+                  </Table.Th>
+                  <Table.Th w={120} style={{ textAlign: "left" }}>
+                    Código Serie
+                  </Table.Th>
+                  <Table.Th w={220} style={{ textAlign: "center" }}>
+                    Último Correlativo Emitido
+                  </Table.Th>
+                  <Table.Th w={220} style={{ textAlign: "center" }}>
+                    Próximo Correlativo
+                  </Table.Th>
                   <Table.Th>Descripción / Uso</Table.Th>
-                  <Table.Th>Estado</Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>Acciones</Table.Th>
+                  <Table.Th w={80}>Estado</Table.Th>
+                  <Table.Th w={200} style={{ textAlign: "center" }}>
+                    Acciones
+                  </Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -386,7 +427,7 @@ export const SeriesPage: React.FC = () => {
                           </Text>
                         </Group>
                       </Table.Td>
-                      <Table.Td>
+                      <Table.Td style={{ textAlign: "center" }}>
                         <Text
                           size="sm"
                           fw={600}
@@ -395,7 +436,7 @@ export const SeriesPage: React.FC = () => {
                           {ser.correlative_current}
                         </Text>
                       </Table.Td>
-                      <Table.Td>
+                      <Table.Td style={{ textAlign: "center" }}>
                         <Badge color="teal" variant="filled" size="sm">
                           {ser.series}-{String(nextCorr).padStart(8, "0")}
                         </Badge>
@@ -416,8 +457,8 @@ export const SeriesPage: React.FC = () => {
                           </Badge>
                         )}
                       </Table.Td>
-                      <Table.Td style={{ textAlign: "right" }}>
-                        <Group gap="xs" justify="flex-end">
+                      <Table.Td style={{ textAlign: "center" }}>
+                        <Group gap="xs" justify="center">
                           <Tooltip label="Editar serie o correlativo">
                             <ActionIcon
                               color="blue"

@@ -1214,7 +1214,7 @@ export const InvoiceCreatePage: React.FC = () => {
               allowDeselect={false}
             />
             {nextCorrelativePreview && (
-              <Text size="10px" c="teal.7" fw={700} mt={2}>
+              <Text size="xs" c="teal.7" fw={700} mt={2}>
                 Próximo: {nextCorrelativePreview}
               </Text>
             )}
@@ -1269,7 +1269,7 @@ export const InvoiceCreatePage: React.FC = () => {
           </Grid.Col>
           <Grid.Col span={{ base: 6, sm: 6, md: 3 }}>
             <TextInput
-              label="Orden de Compra (O/C)"
+              label="Orden de Compra (opc.)"
               placeholder="Ej. OC-2026-001 (opcional)"
               maxLength={50}
               value={purchaseOrder.toUpperCase()}
@@ -1713,74 +1713,74 @@ export const InvoiceCreatePage: React.FC = () => {
                 ) : (
                   <Table.ScrollContainer minWidth={680}>
                     <Table verticalSpacing={4} striped withTableBorder>
-                    <Table.Thead>
-                      <Table.Tr>
-                        <Table.Th>Comprobante</Table.Th>
-                        <Table.Th>Fecha</Table.Th>
-                        <Table.Th>Descripción / Ref.</Table.Th>
-                        <Table.Th>Importe Original</Table.Th>
-                        <Table.Th>Ya Aplicado</Table.Th>
-                        <Table.Th>Saldo Disponible</Table.Th>
-                        <Table.Th></Table.Th>
-                      </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                      {availableClientAdvances.map((adv) => {
-                        const alreadySelected = appliedAdvances.some(
-                          (a) => a.advance_document_id === adv.id,
-                        );
-                        return (
-                          <Table.Tr key={adv.id}>
-                            <Table.Td>
-                              <Text size="xs" fw={700}>
-                                {adv.series}-{adv.correlative}
-                              </Text>
-                            </Table.Td>
-                            <Table.Td>
-                              <Text size="xs">{adv.issue_date}</Text>
-                            </Table.Td>
-                            <Table.Td>
-                              <Text size="xs" lineClamp={1}>
-                                {adv.description}
-                              </Text>
-                            </Table.Td>
-                            <Table.Td>
-                              <Text size="xs">
-                                {adv.currency === "PEN" ? "S/" : "$"}{" "}
-                                {formatNumber(adv.original_amount)}
-                              </Text>
-                            </Table.Td>
-                            <Table.Td>
-                              <Text size="xs" c="dimmed">
-                                {adv.currency === "PEN" ? "S/" : "$"}{" "}
-                                {formatNumber(adv.applied_amount)}
-                              </Text>
-                            </Table.Td>
-                            <Table.Td>
-                              <Text size="xs" fw={700} c="teal.8">
-                                {adv.currency === "PEN" ? "S/" : "$"}{" "}
-                                {formatNumber(adv.balance)}
-                              </Text>
-                            </Table.Td>
-                            <Table.Td>
-                              <Button
-                                size="compact-xs"
-                                color="blue"
-                                variant={alreadySelected ? "light" : "filled"}
-                                disabled={alreadySelected}
-                                onClick={() =>
-                                  handleSelectAvailableAdvance(adv)
-                                }
-                              >
-                                {alreadySelected
-                                  ? "Seleccionado"
-                                  : "Aplicar Anticipo"}
-                              </Button>
-                            </Table.Td>
-                          </Table.Tr>
-                        );
-                      })}
-                    </Table.Tbody>
+                      <Table.Thead>
+                        <Table.Tr>
+                          <Table.Th>Comprobante</Table.Th>
+                          <Table.Th>Fecha</Table.Th>
+                          <Table.Th>Descripción / Ref.</Table.Th>
+                          <Table.Th>Importe Original</Table.Th>
+                          <Table.Th>Ya Aplicado</Table.Th>
+                          <Table.Th>Saldo Disponible</Table.Th>
+                          <Table.Th></Table.Th>
+                        </Table.Tr>
+                      </Table.Thead>
+                      <Table.Tbody>
+                        {availableClientAdvances.map((adv) => {
+                          const alreadySelected = appliedAdvances.some(
+                            (a) => a.advance_document_id === adv.id,
+                          );
+                          return (
+                            <Table.Tr key={adv.id}>
+                              <Table.Td>
+                                <Text size="xs" fw={700}>
+                                  {adv.series}-{adv.correlative}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <Text size="xs">{adv.issue_date}</Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <Text size="xs" lineClamp={1}>
+                                  {adv.description}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <Text size="xs">
+                                  {adv.currency === "PEN" ? "S/" : "$"}{" "}
+                                  {formatNumber(adv.original_amount)}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <Text size="xs" c="dimmed">
+                                  {adv.currency === "PEN" ? "S/" : "$"}{" "}
+                                  {formatNumber(adv.applied_amount)}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <Text size="xs" fw={700} c="teal.8">
+                                  {adv.currency === "PEN" ? "S/" : "$"}{" "}
+                                  {formatNumber(adv.balance)}
+                                </Text>
+                              </Table.Td>
+                              <Table.Td>
+                                <Button
+                                  size="compact-xs"
+                                  color="blue"
+                                  variant={alreadySelected ? "light" : "filled"}
+                                  disabled={alreadySelected}
+                                  onClick={() =>
+                                    handleSelectAvailableAdvance(adv)
+                                  }
+                                >
+                                  {alreadySelected
+                                    ? "Seleccionado"
+                                    : "Aplicar Anticipo"}
+                                </Button>
+                              </Table.Td>
+                            </Table.Tr>
+                          );
+                        })}
+                      </Table.Tbody>
                     </Table>
                   </Table.ScrollContainer>
                 )}

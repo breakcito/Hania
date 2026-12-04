@@ -31,6 +31,7 @@ import {
   Mail,
   Edit,
   MapPin,
+  RefreshCw,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { warnIfRucNotActiveOrHabido } from "../utils/rucValidation";
@@ -312,14 +313,24 @@ export const ClientsPage: React.FC = () => {
             • Datos tributarios SUNAT
           </Text>
         </div>
-        <Button
-          leftSection={<Plus size={16} />}
-          color="indigo"
-          style={{ backgroundColor: "#1E3A8A" }}
-          onClick={handleOpenCreate}
-        >
-          Nuevo Cliente
-        </Button>
+        <Group gap="xs">
+          <Button
+            variant="default"
+            leftSection={<RefreshCw size={15} />}
+            loading={loading}
+            onClick={loadClients}
+          >
+            Recargar
+          </Button>
+          <Button
+            leftSection={<Plus size={16} />}
+            color="indigo"
+            style={{ backgroundColor: "#1E3A8A" }}
+            onClick={handleOpenCreate}
+          >
+            Nuevo Cliente
+          </Button>
+        </Group>
       </Group>
 
       {/* Tarjetas de Resumen */}

@@ -122,7 +122,7 @@ export const DocumentsListPage: React.FC = () => {
       const q = new URLSearchParams();
       q.set("company_id", activeCompany.id.toString());
       q.set("is_test_mode", isTestMode ? "true" : "false");
-      if (typeCode) q.set("type_code", typeCode);
+      q.set("type_code", typeCode || "01,03");
       if (status) q.set("status", status);
       if (search.trim()) q.set("search", search.trim());
       if (startDate) q.set("start_date", startDate);
@@ -316,6 +316,14 @@ export const DocumentsListPage: React.FC = () => {
         </div>
 
         <Group>
+          <Button
+            variant="default"
+            leftSection={<RefreshCw size={15} />}
+            loading={loading}
+            onClick={loadDocs}
+          >
+            Recargar
+          </Button>
           {/* <Button
             leftSection={<Download size={16} />}
             color="teal"
@@ -364,8 +372,6 @@ export const DocumentsListPage: React.FC = () => {
                 data={[
                   { value: "01", label: "Facturas (01)" },
                   { value: "03", label: "Boletas (03)" },
-                  { value: "07", label: "Notas de Crédito (07)" },
-                  { value: "08", label: "Notas de Débito (08)" },
                 ]}
                 w={{ base: "100%", sm: 170 }}
               />
@@ -421,7 +427,7 @@ export const DocumentsListPage: React.FC = () => {
                   <Table.Th>Cliente / Destinatario</Table.Th>
                   <Table.Th>Importe Total</Table.Th>
                   <Table.Th>Estado SUNAT</Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>
+                  <Table.Th w={250} style={{ textAlign: "center" }}>
                     Descargas & Acciones
                   </Table.Th>
                 </Table.Tr>
@@ -517,8 +523,8 @@ export const DocumentsListPage: React.FC = () => {
                       )} */}
                       </Table.Td>
 
-                      <Table.Td style={{ textAlign: "right" }}>
-                        <Group gap="sm" justify="flex-end">
+                      <Table.Td style={{ textAlign: "center" }}>
+                        <Group gap="sm" justify="center">
                           {doc.facturador_document_id &&
                             doc.status !== "voided" && (
                               <Tooltip label="Consultar estado">
@@ -589,7 +595,7 @@ export const DocumentsListPage: React.FC = () => {
                               <Tooltip label="Anular (Nota de Crédito)">
                                 <ActionIcon
                                   component={Link}
-                                  to={`/notas-credito-debito?docId=${doc.id}&affectedType=${doc.type_code}&affectedSeries=${doc.series}&affectedCorr=${doc.correlative}&clientDoc=${doc.client_doc_number}&clientName=${encodeURIComponent(doc.client_name)}&amount=${doc.total_taxable}&currency=${doc.currency}&reasonCode=01`}
+                                  to={`/notas-credito-debito/nueva?docId=${doc.id}&affectedType=${doc.type_code}&affectedSeries=${doc.series}&affectedCorr=${doc.correlative}&clientDoc=${doc.client_doc_number}&clientName=${encodeURIComponent(doc.client_name)}&amount=${doc.total_taxable}&currency=${doc.currency}&reasonCode=01`}
                                   variant="light"
                                   color="red"
                                   size="sm"
@@ -617,12 +623,12 @@ export const DocumentsListPage: React.FC = () => {
                               </Tooltip>
                             )}
 
-                          {(doc.type_code === "01" || doc.type_code === "03") &&
+                          {/* {(doc.type_code === "01" || doc.type_code === "03") &&
                             doc.status !== "voided" && (
                               <Tooltip label="Emitir Nota de Crédito / Débito">
                                 <ActionIcon
                                   component={Link}
-                                  to={`/notas-credito-debito?docId=${doc.id}&affectedType=${doc.type_code}&affectedSeries=${doc.series}&affectedCorr=${doc.correlative}&clientDoc=${doc.client_doc_number}&clientName=${encodeURIComponent(doc.client_name)}&amount=${doc.total_taxable}&currency=${doc.currency}`}
+                                  to={`/notas-credito-debito/nueva?docId=${doc.id}&affectedType=${doc.type_code}&affectedSeries=${doc.series}&affectedCorr=${doc.correlative}&clientDoc=${doc.client_doc_number}&clientName=${encodeURIComponent(doc.client_name)}&amount=${doc.total_taxable}&currency=${doc.currency}`}
                                   variant="light"
                                   color="orange"
                                   size="sm"
@@ -630,7 +636,7 @@ export const DocumentsListPage: React.FC = () => {
                                   <FileDiff size={14} />
                                 </ActionIcon>
                               </Tooltip>
-                            )}
+                            )} */}
                         </Group>
                       </Table.Td>
                     </Table.Tr>

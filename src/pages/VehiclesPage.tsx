@@ -18,7 +18,7 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { Plus, Trash2, Truck, Search, ShieldCheck, Edit } from "lucide-react";
+import { Plus, Trash2, Truck, Search, ShieldCheck, Edit, RefreshCw } from "lucide-react";
 import { apiRequest } from "../api/client";
 
 export const VehiclesPage: React.FC = () => {
@@ -191,14 +191,24 @@ export const VehiclesPage: React.FC = () => {
             Guías de Remisión Electrónica
           </Text>
         </div>
-        <Button
-          leftSection={<Plus size={16} />}
-          color="indigo"
-          style={{ backgroundColor: "#1E3A8A" }}
-          onClick={handleOpenCreate}
-        >
-          Nuevo Vehículo
-        </Button>
+        <Group gap="xs">
+          <Button
+            variant="default"
+            leftSection={<RefreshCw size={15} />}
+            loading={loading}
+            onClick={loadVehicles}
+          >
+            Recargar
+          </Button>
+          <Button
+            leftSection={<Plus size={16} />}
+            color="indigo"
+            style={{ backgroundColor: "#1E3A8A" }}
+            onClick={handleOpenCreate}
+          >
+            Nuevo Vehículo
+          </Button>
+        </Group>
       </Group>
 
       {/* Resumen */}
@@ -305,7 +315,9 @@ export const VehiclesPage: React.FC = () => {
                   <Table.Th>MARCA / MODELO</Table.Th>
                   <Table.Th>HABILITACIÓN MTC</Table.Th>
                   <Table.Th>TUCE</Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
+                  <Table.Th w={200} style={{ textAlign: "center" }}>
+                    ACCIONES
+                  </Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -369,8 +381,8 @@ export const VehiclesPage: React.FC = () => {
                         </Text>
                       )}
                     </Table.Td>
-                    <Table.Td style={{ textAlign: "right" }}>
-                      <Group gap="xs" justify="flex-end">
+                    <Table.Td style={{ textAlign: "center" }}>
+                      <Group gap="xs" justify="center">
                         <Tooltip label="Editar vehículo">
                           <ActionIcon
                             color="blue"
@@ -464,9 +476,7 @@ export const VehiclesPage: React.FC = () => {
               label="TUCE"
               placeholder="Ej. 15M24001234E"
               value={tuce}
-              onChange={(e) =>
-                setTuce(e.currentTarget.value.toUpperCase())
-              }
+              onChange={(e) => setTuce(e.currentTarget.value.toUpperCase())}
             />
           </Group>
 

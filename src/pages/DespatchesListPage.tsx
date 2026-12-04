@@ -27,6 +27,7 @@ import {
   Trash2,
   Edit,
   AlertTriangle,
+  RefreshCw,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
@@ -188,15 +189,25 @@ export const DespatchesListPage: React.FC = () => {
           </Title>
         </div>
 
-        <Button
-          component={Link}
-          to="/guias/nueva"
-          leftSection={<Plus size={16} />}
-          color="amber"
-          style={{ backgroundColor: "#D97706" }}
-        >
-          Emitir Nueva GRE
-        </Button>
+        <Group gap="xs">
+          <Button
+            variant="default"
+            leftSection={<RefreshCw size={15} />}
+            loading={loading}
+            onClick={loadDespatches}
+          >
+            Recargar
+          </Button>
+          <Button
+            component={Link}
+            to="/guias/nueva"
+            leftSection={<Plus size={16} />}
+            color="amber"
+            style={{ backgroundColor: "#D97706" }}
+          >
+            Emitir Nueva GRE
+          </Button>
+        </Group>
       </Group>
 
       <Paper

@@ -174,6 +174,11 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
     if (comp) setActiveCompany(comp);
   };
 
+  const formatDayMonth = (isoDate: string) => {
+    const parts = isoDate.split("-");
+    return parts.length === 3 ? `${parts[2]}-${parts[1]}` : isoDate;
+  };
+
   const resetCurrentMonth = () => {
     const now = new Date();
     const y = now.getFullYear();
@@ -333,7 +338,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
                         Periodo Mes
                       </Text>
                       <Text size="11px" fw={600} c="dark.8">
-                        {startDate.slice(5)} al {endDate.slice(5)}
+                        {formatDayMonth(startDate)} al {formatDayMonth(endDate)}
                       </Text>
                     </Box>
                   </UnstyledButton>
@@ -498,7 +503,12 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({
         <Box style={{ flex: 1, overflowY: "auto" }}>
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = location.pathname === item.path;
+            const isActive =
+              location.pathname === item.path ||
+              (item.path === "/comprobantes" &&
+                location.pathname === "/emitir-comprobante") ||
+              (item.path !== "/" &&
+                location.pathname.startsWith(`${item.path}/`));
             return (
               <UnstyledButton
                 key={item.path}

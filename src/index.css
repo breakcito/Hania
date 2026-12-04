@@ -17,8 +17,8 @@
   }
 }
 
-:is(input, select, textarea):disabled,
-[data-disabled] {
+:is(input:not([type="checkbox"]):not([type="radio"]):not(.mantine-Switch-input), select, textarea):disabled,
+[data-disabled]:not(.mantine-Switch-input):not(input[type="checkbox"]):not(input[type="radio"]) {
   color: #1a1a1a !important;
   -webkit-text-fill-color: #9f9f9f !important;
   opacity: 1 !important;

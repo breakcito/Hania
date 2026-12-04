@@ -32,6 +32,7 @@ import {
   Building,
   Edit,
   LandmarkIcon,
+  RefreshCw,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { useApp } from "../context/AppContext";
@@ -75,10 +76,22 @@ const sortBanksPriority = (list: any[]) => {
 };
 
 export const BankAccountsPage: React.FC = () => {
-  const { activeCompany } = useApp();
+  const { activeCompany, companies } = useApp();
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(
+    activeCompany ? String(activeCompany.id) : null,
+  );
   const [accounts, setAccounts] = useState<any[]>([]);
   const [banks, setBanks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (activeCompany?.id) {
+      setSelectedCompanyId(String(activeCompany.id));
+    }
+  }, [activeCompany?.id]);
+
+  const selectedCompany =
+    companies.find((c) => String(c.id) === selectedCompanyId) || activeCompany;
 
   // Modal Crear / Editar Cuenta
   const [modalOpened, setModalOpened] = useState(false);
@@ -116,11 +129,11 @@ export const BankAccountsPage: React.FC = () => {
   );
 
   const loadData = async () => {
-    if (!activeCompany) return;
+    if (!selectedCompany) return;
     setLoading(true);
     try {
       const [accsData, banksData] = await Promise.all([
-        apiRequest(`/bank-accounts?company_id=${activeCompany.id}`),
+        apiRequest(`/bank-accounts?company_id=${selectedCompany.id}`),
         apiRequest("/banks"),
       ]);
       setAccounts(accsData || []);
@@ -138,7 +151,7 @@ export const BankAccountsPage: React.FC = () => {
 
   useEffect(() => {
     loadData();
-  }, [activeCompany]);
+  }, [selectedCompany?.id]);
 
   const handleOpenCreate = () => {
     resetForm();
@@ -162,7 +175,7 @@ export const BankAccountsPage: React.FC = () => {
 
   const handleSaveAccount = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeCompany || !bankId || !accountNumber.trim()) {
+    if (!selectedCompany || !bankId || !accountNumber.trim()) {
       notifications.show({
         title: "Campos requeridos",
         message: "Seleccione un banco e ingrese el número de cuenta",
@@ -174,7 +187,7 @@ export const BankAccountsPage: React.FC = () => {
     setIsSubmitting(true);
     try {
       const payload = {
-        company_id: activeCompany.id,
+        company_id: selectedCompany.id,
         bank_id: Number(bankId),
         account_type: isDetraction ? "detraccion" : accountType,
         currency: currency,
@@ -221,9 +234,7 @@ export const BankAccountsPage: React.FC = () => {
           : prev;
         const exists = normalized.some((a) => a.id === savedAccount.id);
         const next = exists
-          ? normalized.map((a) =>
-              a.id === savedAccount.id ? savedAccount : a,
-            )
+          ? normalized.map((a) => (a.id === savedAccount.id ? savedAccount : a))
           : [...normalized, savedAccount];
         return [...next].sort((a, b) => {
           if (Boolean(a.is_default) !== Boolean(b.is_default)) {
@@ -421,15 +432,23 @@ export const BankAccountsPage: React.FC = () => {
       <Group justify="space-between" mb="lg">
         <div>
           <Title order={2} style={{ color: "#0F172A", fontWeight: 700 }}>
-            Cuentas Bancarias Empresariales
+            Cuentas Bancarias
           </Title>
           <Text size="sm" c="dimmed">
             Administración de cuentas corrientes, de ahorros y detracciones para{" "}
-            <strong>{activeCompany?.business_name}</strong>
+            <strong>{selectedCompany?.business_name}</strong>
           </Text>
         </div>
 
         <Group gap="sm">
+          <Button
+            variant="default"
+            leftSection={<RefreshCw size={15} />}
+            loading={loading}
+            onClick={loadData}
+          >
+            Recargar
+          </Button>
           <Button
             variant="light"
             color="teal"
@@ -539,10 +558,25 @@ export const BankAccountsPage: React.FC = () => {
         p="md"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Group justify="space-between" mb="md">
-          <Title order={4} style={{ color: "#1E293B" }}>
-            Listado Completo de Cuentas Registradas
-          </Title>
+        <Group justify="space-between" mb="md" wrap="wrap" gap="sm">
+          <Group gap="sm">
+            <Title order={4} style={{ color: "#1E293B" }}>
+              Lista de Cuentas Registradas
+            </Title>
+            <Select
+              placeholder="Filtrar por empresa"
+              leftSection={<Building size={15} />}
+              searchable
+              allowDeselect={false}
+              w={{ base: "100%", sm: 300 }}
+              data={companies.map((c) => ({
+                value: String(c.id),
+                label: `${c.business_name} (${c.ruc})`,
+              }))}
+              value={selectedCompany ? String(selectedCompany.id) : null}
+              onChange={(val) => val && setSelectedCompanyId(val)}
+            />
+          </Group>
           <Badge color="indigo" variant="light">
             {accounts.length} Cuentas asociadas
           </Badge>
@@ -569,8 +603,7 @@ export const BankAccountsPage: React.FC = () => {
                   <Table.Th>Número de Cuenta</Table.Th>
                   <Table.Th>Código Interbancario (CCI)</Table.Th>
                   <Table.Th>Alias / Descripción</Table.Th>
-                  <Table.Th>En PDF</Table.Th>
-                  <Table.Th>Predeterminada</Table.Th>
+                  <Table.Th style={{ textAlign: "center" }}>En PDF</Table.Th>
                   <Table.Th style={{ textAlign: "right" }}>Acciones</Table.Th>
                 </Table.Tr>
               </Table.Thead>
@@ -622,12 +655,14 @@ export const BankAccountsPage: React.FC = () => {
                       </Badge>
                     </Table.Td>
                     <Table.Td>
-                      <Badge
-                        size="xs"
-                        color={acc.currency === "PEN" ? "teal" : "orange"}
-                      >
-                        {acc.currency}
-                      </Badge>
+                      <Stack gap={4}>
+                        <Badge
+                          size="sm"
+                          color={acc.currency === "PEN" ? "teal" : "orange"}
+                        >
+                          {acc.currency}
+                        </Badge>
+                      </Stack>
                     </Table.Td>
                     <Table.Td>
                       <Text
@@ -640,7 +675,7 @@ export const BankAccountsPage: React.FC = () => {
                     </Table.Td>
                     <Table.Td>
                       <Text
-                        size="xs"
+                        size="sm"
                         c="dimmed"
                         style={{ fontFamily: "monospace" }}
                       >
@@ -670,13 +705,6 @@ export const BankAccountsPage: React.FC = () => {
                           }
                           label={acc.show_in_pdf ? "Visible" : "Oculta"}
                         />
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      {acc.is_default && (
-                        <Badge size="xs" color="indigo" variant="filled">
-                          Principal
-                        </Badge>
                       )}
                     </Table.Td>
                     <Table.Td style={{ textAlign: "right" }}>
@@ -800,8 +828,8 @@ export const BankAccountsPage: React.FC = () => {
               </Text>
               <Text size="xs" c="dimmed">
                 {canBeDetraction
-                  ? "Aplica para retención de detracciones del Banco de la Nación en Soles (PEN)"
-                  : "Solo disponible para Banco de la Nación y moneda Soles (PEN)"}
+                  ? "Aplica para retención de detracciones"
+                  : "Solo disponible para Banco de la Nación y moneda Soles"}
               </Text>
             </div>
             <Switch
@@ -818,30 +846,13 @@ export const BankAccountsPage: React.FC = () => {
                 Mostrar en Comprobantes (PDF)
               </Text>
               <Text size="xs" c="dimmed">
-                Incluye esta cuenta en el pie de página de facturas y boletas
-                emitidas
+                Incluye esta cuenta en el pie de página de facturas emitidas
               </Text>
             </div>
             <Switch
               checked={showInPdf}
               onChange={(e) => setShowInPdf(e.currentTarget.checked)}
               color="teal"
-            />
-          </Group>
-
-          <Group justify="space-between" mb="xl">
-            <div>
-              <Text size="sm" fw={500}>
-                Cuenta Principal Predeterminada
-              </Text>
-              <Text size="xs" c="dimmed">
-                Seleccionada por defecto en operaciones de esta moneda
-              </Text>
-            </div>
-            <Switch
-              checked={isDefault}
-              onChange={(e) => setIsDefault(e.currentTarget.checked)}
-              color="indigo"
             />
           </Group>
 

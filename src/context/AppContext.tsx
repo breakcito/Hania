@@ -29,6 +29,7 @@ export interface Company {
   is_active: boolean;
   detraction_percent_default?: number | null;
   facturador_company_id?: string | null;
+  facturador_configured?: boolean | null;
   haniafacs_company_id?: string | null;
   email?: string | null;
   phone?: string | null;

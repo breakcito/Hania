@@ -10,6 +10,7 @@ import { InvoiceCreatePage } from "./pages/InvoiceCreatePage";
 import { DespatchCreatePage } from "./pages/DespatchCreatePage";
 import { DespatchesListPage } from "./pages/DespatchesListPage";
 import { DocumentsListPage } from "./pages/DocumentsListPage";
+import { NotesListPage } from "./pages/NotesListPage";
 import { CreditDebitNotePage } from "./pages/CreditDebitNotePage";
 import { ClientsPage } from "./pages/ClientsPage";
 import { ProductsPage } from "./pages/ProductsPage";
@@ -118,6 +119,15 @@ export function App() {
 
           <Route
             path="/notas-credito-debito"
+            element={
+              <ProtectedRoute requiredPermission="notes">
+                <NotesListPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/notas-credito-debito/nueva"
             element={
               <ProtectedRoute requiredPermission="notes">
                 <CreditDebitNotePage />

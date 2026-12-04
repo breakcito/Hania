@@ -24,6 +24,7 @@ import {
   Clock,
   XCircle,
   Ban,
+  RefreshCw,
 } from "lucide-react";
 import {
   AreaChart,
@@ -52,38 +53,39 @@ export const DashboardPage: React.FC = () => {
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const activeCompanyId = activeCompany?.id ?? null;
+  const loadSeqRef = React.useRef(0);
+
+  const loadStats = async () => {
+    if (!activeCompanyId) return;
+    const reqSeq = ++loadSeqRef.current;
+    setLoading(true);
+    try {
+      const queryParams = new URLSearchParams();
+      queryParams.set("company_id", activeCompanyId.toString());
+      queryParams.set("is_test_mode", isTestMode ? "true" : "false");
+      if (startDate) queryParams.set("start_date", startDate);
+      if (endDate) queryParams.set("end_date", endDate);
+      const res = await apiRequest(
+        `/dashboard/stats?${queryParams.toString()}`,
+      );
+      if (reqSeq === loadSeqRef.current) {
+        setStats(res);
+      }
+    } catch (err) {
+      if (reqSeq === loadSeqRef.current) {
+        console.error("Error loading dashboard stats:", err);
+      }
+    } finally {
+      if (reqSeq === loadSeqRef.current) {
+        setLoading(false);
+      }
+    }
+  };
 
   useEffect(() => {
     // Esperar a que AppContext resuelva la empresa activa tras iniciar sesión
     if (!activeCompanyId) return;
-
-    let cancelled = false;
-    async function loadStats() {
-      setLoading(true);
-      try {
-        const queryParams = new URLSearchParams();
-        queryParams.set("company_id", activeCompanyId!.toString());
-        queryParams.set("is_test_mode", isTestMode ? "true" : "false");
-        if (startDate) queryParams.set("start_date", startDate);
-        if (endDate) queryParams.set("end_date", endDate);
-        const res = await apiRequest(
-          `/dashboard/stats?${queryParams.toString()}`,
-        );
-        if (!cancelled) {
-          setStats(res);
-        }
-      } catch (err) {
-        console.error("Error loading dashboard stats:", err);
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
     loadStats();
-    return () => {
-      cancelled = true;
-    };
   }, [activeCompanyId, isTestMode, startDate, endDate]);
 
   if (loading || isLoadingCompanies || !stats) {
@@ -147,6 +149,14 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         <Group>
+          <Button
+            variant="default"
+            leftSection={<RefreshCw size={15} />}
+            loading={loading}
+            onClick={loadStats}
+          >
+            Recargar
+          </Button>
           <Button
             component={Link}
             to="/emitir-comprobante"

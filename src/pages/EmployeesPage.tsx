@@ -33,6 +33,7 @@ import {
   CheckCheck,
   X,
   Edit2,
+  RefreshCw,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 
@@ -464,14 +465,24 @@ export const EmployeesPage: React.FC = () => {
             empresas y control de accesos al sistema
           </Text>
         </div>
-        <Button
-          leftSection={<Plus size={16} />}
-          color="indigo"
-          style={{ backgroundColor: "#1E3A8A" }}
-          onClick={handleOpenCreate}
-        >
-          Nuevo Trabajador
-        </Button>
+        <Group gap="xs">
+          <Button
+            variant="default"
+            leftSection={<RefreshCw size={15} />}
+            loading={loading}
+            onClick={loadEmployees}
+          >
+            Recargar
+          </Button>
+          <Button
+            leftSection={<Plus size={16} />}
+            color="indigo"
+            style={{ backgroundColor: "#1E3A8A" }}
+            onClick={handleOpenCreate}
+          >
+            Nuevo Trabajador
+          </Button>
+        </Group>
       </Group>
 
       {/* Tarjetas de Resumen */}
@@ -576,9 +587,15 @@ export const EmployeesPage: React.FC = () => {
                   <Table.Th>DOCUMENTO</Table.Th>
                   <Table.Th>NOMBRES COMPLETOS</Table.Th>
                   <Table.Th>DATOS DE CONTACTO</Table.Th>
-                  <Table.Th>LICENCIA MTC</Table.Th>
-                  <Table.Th style={{ textAlign: "center" }}>ACCESO AL SISTEMA</Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>ACCIONES</Table.Th>
+                  <Table.Th style={{ textAlign: "center" }}>
+                    LICENCIA MTC
+                  </Table.Th>
+                  <Table.Th style={{ textAlign: "center" }}>
+                    ACCESO AL SISTEMA
+                  </Table.Th>
+                  <Table.Th w={180} style={{ textAlign: "center" }}>
+                    ACCIONES
+                  </Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -603,7 +620,7 @@ export const EmployeesPage: React.FC = () => {
                         </Text>
                       )}
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td style={{ textAlign: "center" }}>
                       {emp.license_number ? (
                         <Badge color="violet" variant="outline" size="sm">
                           {emp.license_number}
@@ -614,9 +631,9 @@ export const EmployeesPage: React.FC = () => {
                         </Text>
                       )}
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td style={{ textAlign: "center" }}>
                       {emp.has_account ? (
-                        <Group gap="xs">
+                        <Group gap="xs" justify="center">
                           <Badge color="teal" variant="light" size="sm">
                             @{emp.username}
                           </Badge>
@@ -639,8 +656,8 @@ export const EmployeesPage: React.FC = () => {
                         </Badge>
                       )}
                     </Table.Td>
-                    <Table.Td style={{ textAlign: "right" }}>
-                      <Group gap="xs" justify="flex-end">
+                    <Table.Td style={{ textAlign: "center" }}>
+                      <Group gap="xs" justify="center">
                         <Tooltip label="Editar datos y accesos">
                           <ActionIcon
                             color="indigo"
@@ -792,9 +809,7 @@ export const EmployeesPage: React.FC = () => {
                     label="Usuario de Acceso"
                     placeholder="Ej. cmendoza"
                     value={username}
-                    onChange={(e) =>
-                      setUsername(e.currentTarget.value)
-                    }
+                    onChange={(e) => setUsername(e.currentTarget.value)}
                     leftSection={<KeyRound size={16} />}
                     required
                   />
@@ -807,13 +822,10 @@ export const EmployeesPage: React.FC = () => {
                     placeholder="••••••••"
                     type="password"
                     value={password}
-                    onChange={(e) =>
-                      setPassword(e.currentTarget.value)
-                    }
+                    onChange={(e) => setPassword(e.currentTarget.value)}
                     required={!editingEmployee}
                   />
                 </Group>
-
 
                 {/* Selector de Presets */}
                 <Select

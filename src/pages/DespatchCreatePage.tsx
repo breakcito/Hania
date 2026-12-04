@@ -1368,7 +1368,7 @@ export const DespatchCreatePage: React.FC = () => {
               description={
                 nextCorrelativePreview ? (
                   <Text component="span" size="xs" fw={700} c="teal.7">
-                    Próximo: {series}-{nextCorrelativePreview}
+                    Próximo: {nextCorrelativePreview}
                   </Text>
                 ) : undefined
               }

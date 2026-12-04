@@ -19,7 +19,7 @@ import {
   Badge,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { Send, Search, Plus, Trash2 } from "lucide-react";
+import { Send, Search, Plus, Trash2, ArrowLeft } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { formatLocalIsoDate, addDaysLocalIso } from "../utils/date";
 import { useApp } from "../context/AppContext";
@@ -704,7 +704,7 @@ export const CreditDebitNotePage: React.FC = () => {
         pdfTab.close();
       }
 
-      navigate("/comprobantes");
+      navigate("/notas-credito-debito");
     } catch (err: any) {
       if (pdfTab) {
         pdfTab.close();
@@ -723,13 +723,13 @@ export const CreditDebitNotePage: React.FC = () => {
     <Box>
       <Group justify="space-between" mb="lg" wrap="wrap" gap="xs">
         <Group wrap="wrap">
-          {/* <Button
+          <Button
             variant="subtle"
             leftSection={<ArrowLeft size={16} />}
-            onClick={() => navigate("/comprobantes")}
+            onClick={() => navigate("/notas-credito-debito")}
           >
-            Volver al Historial
-          </Button> */}
+            Volver al Listado
+          </Button>
           <div>
             <Title order={2} style={{ color: "#0F172A", fontWeight: 700 }}>
               Emisión de Notas de Crédito / Débito
