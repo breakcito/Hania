@@ -27,7 +27,6 @@ import {
   CheckSquare,
   Ban,
   FileSpreadsheet,
-  FileDiff,
   RefreshCw,
 } from "lucide-react";
 import { ApiError, apiRequest } from "../api/client";
