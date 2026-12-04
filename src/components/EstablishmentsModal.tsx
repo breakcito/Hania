@@ -359,10 +359,10 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
                 <Table.Tr>
                   <Table.Th>Código</Table.Th>
                   <Table.Th>Referencia</Table.Th>
-                  <Table.Th>Dirección</Table.Th>
-                  <Table.Th>Ubigeo</Table.Th>
-                  <Table.Th>Tipo</Table.Th>
-                  <Table.Th style={{ textAlign: "right" }}>Acciones</Table.Th>
+                  <Table.Th w={200}>Dirección</Table.Th>
+                  <Table.Th w={120}>Ubigeo</Table.Th>
+                  <Table.Th style={{ textAlign: "center" }}>Tipo</Table.Th>
+                  <Table.Th style={{ textAlign: "center" }}>Acciones</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -375,7 +375,7 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
                     }}
                   >
                     <Table.Td>
-                      <Badge size="xs" variant="outline" color="dark">
+                      <Badge size="sm" variant="outline" color="dark">
                         {est.code || "0000"}
                       </Badge>
                     </Table.Td>
@@ -391,25 +391,25 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
                       <Text size="xs" fw={600}>
                         {est.ubigeo}
                       </Text>
-                      <Text size="10px" c="dimmed">
+                      <Text size="11px" c="dimmed">
                         {[est.department, est.province, est.district]
                           .filter(Boolean)
                           .join(" - ")}
                       </Text>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td style={{ textAlign: "center" }}>
                       {est.is_primary ? (
-                        <Badge size="xs" color="teal">
+                        <Badge size="sm" color="teal">
                           Principal
                         </Badge>
                       ) : (
-                        <Badge size="xs" color="gray" variant="light">
+                        <Badge size="sm" color="gray" variant="light">
                           Anexo
                         </Badge>
                       )}
                     </Table.Td>
                     <Table.Td>
-                      <Group gap={4} justify="flex-end" wrap="nowrap">
+                      <Group gap={4} justify="center" wrap="nowrap">
                         <ActionIcon
                           color="blue"
                           variant="subtle"
