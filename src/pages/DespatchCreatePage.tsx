@@ -159,14 +159,32 @@ export const DespatchCreatePage: React.FC = () => {
   const [transferReason, setTransferReason] = useState<string>("07"); // 07=Transformación, 02=Compra, 04=Entre establecimientos, 01=Venta
   const [transportMode, setTransportMode] = useState<string>("01"); // 01=Público, 02=Privado
 
-  // Peso, peso referencial y observaciones
+  // Peso, bultos, peso referencial y observaciones
   const [totalWeight, setTotalWeight] = useState<number>(30);
   const [weightUnit, setWeightUnit] = useState<string>("TNE");
+  const [packagesCount, setPackagesCount] = useState<number>(1);
   const [isReferentialWeight, setIsReferentialWeight] =
     useState<boolean>(false);
   const [observations, setObservations] = useState<string>("");
 
+  // Remitente / Shipper (exclusivo GRE 31 - Transportista)
+  const [shipperDocType, setShipperDocType] = useState<string>("6");
+  const [shipperDocNumber, setShipperDocNumber] = useState<string>("");
+  const [shipperName, setShipperName] = useState<string>("");
+  const [shipperAddress, setShipperAddress] = useState<string>("");
+  const [isSearchingShipper, setIsSearchingShipper] = useState<boolean>(false);
+
+  // Datos específicos GRE 31 (Transportista)
+  const [freightPayer, setFreightPayer] = useState<string>("remitente");
+  const [indicatorM1L, setIndicatorM1L] = useState<boolean>(false);
+  const [isSubcontracted, setIsSubcontracted] = useState<boolean>(false);
+  const [subcontractorRuc, setSubcontractorRuc] = useState<string>("");
+  const [subcontractorName, setSubcontractorName] = useState<string>("");
+  const [isSearchingSubcontractor, setIsSearchingSubcontractor] =
+    useState<boolean>(false);
+
   // Destinatario
+  const [recipientDocType, setRecipientDocType] = useState<string>("6");
   const [recipientRuc, setRecipientRuc] = useState<string>("");
   const [recipientName, setRecipientName] = useState<string>("");
   const [recipientAddress, setRecipientAddress] = useState<string>("");
@@ -240,7 +258,8 @@ export const DespatchCreatePage: React.FC = () => {
     String(DEFAULT_CARRIER.id),
   );
 
-  // Datos Vehículo y Conductor (Obligatorio en Privado 02, Opcional en Público 01)
+  // Datos Vehículo y Conductor (Obligatorio en Privado 02 y GRE 31, Opcional en Público 01)
+  const [driverDocType, setDriverDocType] = useState<string>("1");
   const [driverDni, setDriverDni] = useState<string>("");
   const [driverName, setDriverName] = useState<string>("");
   const [driverLicense, setDriverLicense] = useState<string>("");
@@ -370,27 +389,31 @@ export const DespatchCreatePage: React.FC = () => {
   useEffect(() => {
     if (!activeCompany) return;
     if (!editGreId) {
-      setRecipientRuc(activeCompany.ruc || "");
-      setRecipientName(activeCompany.business_name || "");
-      setRecipientAddress(activeCompany.address || "");
-      setSelectedRecipientId("__company__");
+      if (typeCode === "09") {
+        setRecipientDocType("6");
+        setRecipientRuc(activeCompany.ruc || "");
+        setRecipientName(activeCompany.business_name || "");
+        setRecipientAddress(activeCompany.address || "");
+        setSelectedRecipientId("__company__");
+      }
       setOriginUbigeo(resolveUbigeoFromEntity(activeCompany));
       setOriginAddress(activeCompany.address || "");
     }
     loadCompanyEstablishments(activeCompany.id);
   }, [activeCompany, editGreId]);
 
-  // Si el motivo es traslado entre establecimientos de la misma empresa (04), asegurar destinatario = empresa emisora
+  // Si el motivo es traslado entre establecimientos de la misma empresa (04) en GRE 09, asegurar destinatario = empresa emisora
   useEffect(() => {
-    if (transferReason === "04" && activeCompany && !editGreId) {
+    if (typeCode === "09" && transferReason === "04" && activeCompany && !editGreId) {
+      setRecipientDocType("6");
       setRecipientRuc(activeCompany.ruc);
       setRecipientName(activeCompany.business_name);
       setRecipientAddress(activeCompany.address || "");
       setSelectedRecipientId("__company__");
     }
-  }, [transferReason, activeCompany, editGreId]);
+  }, [typeCode, transferReason, activeCompany, editGreId]);
 
-  // Cargar compras registradas cuando motivo es Compra (02)
+  // Cargar compras registradas cuando motivo es Compra (02) en GRE 09
   const loadPurchases = async () => {
     if (!activeCompany) return;
     try {
@@ -404,10 +427,10 @@ export const DespatchCreatePage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (transferReason === "02" && activeCompany) {
+    if (typeCode === "09" && transferReason === "02" && activeCompany) {
       loadPurchases();
     }
-  }, [transferReason, activeCompany]);
+  }, [typeCode, transferReason, activeCompany]);
 
   // Cargar datos si estamos corrigiendo/reemplazando una guía existente (editGreId)
   useEffect(() => {
@@ -424,6 +447,7 @@ export const DespatchCreatePage: React.FC = () => {
         setTransportMode(gre.transport_mode || "01");
         setTotalWeight(Number(gre.total_weight) || 30);
         setWeightUnit(gre.weight_unit || "TNE");
+        setPackagesCount(Math.max(1, Number(gre.packages_count) || 1));
         setIsReferentialWeight(Boolean(gre.is_referential_weight));
         setObservations(gre.observations || "");
         if (gre.transfer_date) setTransferDate(gre.transfer_date);
@@ -437,7 +461,39 @@ export const DespatchCreatePage: React.FC = () => {
           setDestUbigeo(gre.destination.ubigeo || "");
           setDestAddress(gre.destination.address || "");
         }
+        if (gre.shipper) {
+          setShipperDocType(gre.shipper.doc_type || "6");
+          setShipperDocNumber(gre.shipper.doc_number || "");
+          setShipperName(gre.shipper.name || "");
+          setShipperAddress(gre.shipper.address || "");
+        }
+        if (gre.freight_payer) {
+          setFreightPayer(gre.freight_payer);
+        }
+        const loadedMtc =
+          gre.mtc ?? gre.carrier_mtc ?? gre.carrier?.mtc ?? "";
+        if (loadedMtc) {
+          setCarrierMtc(loadedMtc);
+        }
+        if (Array.isArray(gre.indicators)) {
+          setIndicatorM1L(
+            gre.indicators.includes("SUNAT_Envio_IndicadorTrasladoVehiculoM1L"),
+          );
+          setIsSubcontracted(
+            gre.indicators.includes(
+              "SUNAT_Envio_IndicadorTransporteSubcontratado",
+            ) || Boolean(gre.subcontractor),
+          );
+        } else if (gre.indicators && typeof gre.indicators === "object") {
+          setIndicatorM1L(Boolean(gre.indicators.m1_or_l));
+          setIsSubcontracted(Boolean(gre.indicators.subcontracted));
+        }
+        if (gre.subcontractor) {
+          setSubcontractorRuc(gre.subcontractor.doc_number || "");
+          setSubcontractorName(gre.subcontractor.name || "");
+        }
         if (gre.recipient) {
+          setRecipientDocType(gre.recipient.doc_type || "6");
           setRecipientRuc(gre.recipient.doc_number || "");
           setRecipientName(gre.recipient.name || "");
           setRecipientAddress(gre.recipient.address || "");
@@ -445,9 +501,12 @@ export const DespatchCreatePage: React.FC = () => {
         if (gre.carrier) {
           setCarrierRuc(gre.carrier.doc_number || "");
           setCarrierName(gre.carrier.name || "");
-          setCarrierMtc(gre.carrier.mtc || "");
+          if (gre.carrier.mtc) {
+            setCarrierMtc(gre.carrier.mtc);
+          }
         }
         if (gre.driver) {
+          setDriverDocType(gre.driver.doc_type || "1");
           setDriverDni(gre.driver.doc_number || "");
           setDriverName(gre.driver.name || "");
           setDriverLicense(gre.driver.license || "");
@@ -523,6 +582,7 @@ export const DespatchCreatePage: React.FC = () => {
       return;
     }
     if (recipientVal === "__company__" && activeCompany) {
+      setRecipientDocType("6");
       setRecipientRuc(activeCompany.ruc || "");
       setRecipientName(activeCompany.business_name || "");
       setRecipientAddress(activeCompany.address || "");
@@ -532,6 +592,7 @@ export const DespatchCreatePage: React.FC = () => {
     }
     const r = recipients.find((x) => x.id.toString() === recipientVal);
     if (!r) return;
+    setRecipientDocType(r.doc_type || "6");
     setRecipientRuc(r.doc_number);
     setRecipientName(r.name);
     setRecipientAddress(r.address || "");
@@ -574,6 +635,9 @@ export const DespatchCreatePage: React.FC = () => {
         return [...filtered, saved];
       });
       setSelectedRecipientId(String(saved.id));
+      setRecipientDocType(
+        saved.doc_type || (saved.doc_number?.length === 8 ? "1" : "6"),
+      );
       setRecipientRuc(saved.doc_number);
       setRecipientName(saved.name);
       setRecipientAddress(saved.address || "");
@@ -685,6 +749,7 @@ export const DespatchCreatePage: React.FC = () => {
     const d = drivers.find((x) => x.id.toString() === driverId);
     if (!d) return;
     lastDriverLookupRef.current = (d.document_number || "").trim();
+    setDriverDocType(d.document_type || "1");
     setDriverDni(d.document_number);
     setDriverName(d.full_name);
     setDriverLicense(d.license_number || d.document_number || "");
@@ -693,13 +758,16 @@ export const DespatchCreatePage: React.FC = () => {
   // Refs para auto-búsqueda sin duplicados
   const lastDriverLookupRef = React.useRef<string>("");
   const lastRecipientLookupRef = React.useRef<string>("");
+  const lastShipperLookupRef = React.useRef<string>("");
   const lastSupplierLookupRef = React.useRef<string>("");
   const lastCarrierLookupRef = React.useRef<string>(DEFAULT_CARRIER.ruc);
+  const lastSubcontractorLookupRef = React.useRef<string>("");
 
   // Marcar proceso en curso para advertencia al salir
   useEffect(() => {
     const dirty = Boolean(
       destAddress.trim() ||
+      shipperDocNumber.trim() ||
       driverDni.trim() ||
       vehiclePlate.trim() ||
       observations.trim() ||
@@ -709,6 +777,7 @@ export const DespatchCreatePage: React.FC = () => {
     return () => setHasUnsavedChanges(false);
   }, [
     destAddress,
+    shipperDocNumber,
     driverDni,
     vehiclePlate,
     observations,
@@ -716,8 +785,9 @@ export const DespatchCreatePage: React.FC = () => {
     setHasUnsavedChanges,
   ]);
 
-  // Autocompletar licencia con el DNI y auto-buscar conductor al completar 8 dígitos
+  // Autocompletar licencia con el DNI y auto-buscar conductor al completar 8 dígitos (solo cuando es DNI)
   useEffect(() => {
+    if (driverDocType !== "1") return;
     const clean = driverDni.trim();
     if (clean.length === 8 && /^\d+$/.test(clean)) {
       if (!driverLicense.trim() || /^\d{8}$/.test(driverLicense.trim())) {
@@ -728,24 +798,47 @@ export const DespatchCreatePage: React.FC = () => {
         handleLookupDriverDni(clean);
       }
     }
-  }, [driverDni]);
+  }, [driverDni, driverDocType]);
 
-  // Auto-buscar RUC de destinatario, proveedor y transportista al llegar a 11 dígitos
+  // Auto-buscar RUC/DNI de destinatario, remitente (GRE 31), proveedor, transportista y subcontratista
   useEffect(() => {
     const clean = recipientRuc.trim();
+    const expectedLen =
+      recipientDocType === "6" ? 11 : recipientDocType === "1" ? 8 : 0;
     if (
-      clean.length === 11 &&
+      expectedLen > 0 &&
+      clean.length === expectedLen &&
       /^\d+$/.test(clean) &&
-      lastRecipientLookupRef.current !== clean
+      lastRecipientLookupRef.current !== `${recipientDocType}:${clean}`
     ) {
-      if (activeCompany && clean === activeCompany.ruc) {
-        lastRecipientLookupRef.current = clean;
+      if (
+        recipientDocType === "6" &&
+        activeCompany &&
+        clean === activeCompany.ruc
+      ) {
+        lastRecipientLookupRef.current = `${recipientDocType}:${clean}`;
         return;
       }
-      lastRecipientLookupRef.current = clean;
-      handleLookupRecipient(clean);
+      lastRecipientLookupRef.current = `${recipientDocType}:${clean}`;
+      handleLookupRecipient(clean, recipientDocType);
     }
-  }, [recipientRuc, activeCompany]);
+  }, [recipientRuc, recipientDocType, activeCompany]);
+
+  useEffect(() => {
+    if (typeCode !== "31") return;
+    const clean = shipperDocNumber.trim();
+    const expectedLen =
+      shipperDocType === "6" ? 11 : shipperDocType === "1" ? 8 : 0;
+    if (
+      expectedLen > 0 &&
+      clean.length === expectedLen &&
+      /^\d+$/.test(clean) &&
+      lastShipperLookupRef.current !== `${shipperDocType}:${clean}`
+    ) {
+      lastShipperLookupRef.current = `${shipperDocType}:${clean}`;
+      handleLookupShipper(clean, shipperDocType);
+    }
+  }, [typeCode, shipperDocNumber, shipperDocType]);
 
   useEffect(() => {
     const clean = supplierRuc.trim();
@@ -760,6 +853,7 @@ export const DespatchCreatePage: React.FC = () => {
   }, [supplierRuc]);
 
   useEffect(() => {
+    if (typeCode !== "09" || transportMode !== "01") return;
     const clean = carrierRuc.trim();
     if (
       clean.length === 11 &&
@@ -769,7 +863,20 @@ export const DespatchCreatePage: React.FC = () => {
       lastCarrierLookupRef.current = clean;
       handleLookupCarrier(clean);
     }
-  }, [carrierRuc]);
+  }, [carrierRuc, typeCode, transportMode]);
+
+  useEffect(() => {
+    if (typeCode !== "31" || !isSubcontracted) return;
+    const clean = subcontractorRuc.trim();
+    if (
+      clean.length === 11 &&
+      /^\d+$/.test(clean) &&
+      lastSubcontractorLookupRef.current !== clean
+    ) {
+      lastSubcontractorLookupRef.current = clean;
+      handleLookupSubcontractor(clean);
+    }
+  }, [subcontractorRuc, typeCode, isSubcontracted]);
 
   // Buscar DNI del conductor en RENIEC (o en el padrón de choferes registrados)
   const handleLookupDriverDni = async (overrideDni?: unknown) => {
@@ -847,38 +954,64 @@ export const DespatchCreatePage: React.FC = () => {
     }
   };
 
-  const handleLookupRecipient = async (overrideRuc?: unknown) => {
-    const ruc = (
-      typeof overrideRuc === "string" ? overrideRuc : recipientRuc
+  const handleLookupRecipient = async (
+    overrideDoc?: unknown,
+    overrideDocType?: string,
+  ) => {
+    const doc = (
+      typeof overrideDoc === "string" ? overrideDoc : recipientRuc
     ).trim();
-    if (!ruc) {
+    const docType = overrideDocType ?? recipientDocType;
+    if (!doc) {
       notifications.show({
         title: "Atención",
-        message: "Ingrese el RUC del destinatario",
+        message: "Ingrese el número de documento del destinatario",
         color: "orange",
       });
       return;
     }
-    const localRecipient = recipients.find((r) => r.doc_number === ruc);
+    const localRecipient = recipients.find((r) => r.doc_number === doc);
     if (localRecipient) {
       handleSelectRecipient(localRecipient.id.toString());
     }
+    if (docType !== "6" && docType !== "1") return;
     setIsSearchingRecipient(true);
     try {
-      const res = await apiRequest(`/services/ruc/${ruc}`);
-      const d = res?.data || res;
-      if (d) {
-        setRecipientName(d.razon_social || "");
-        setRecipientAddress(d.direccion || "");
-        if (d.direccion) setOriginAddress(d.direccion);
-        if (d.ubigeo && d.ubigeo.length === 6) setOriginUbigeo(d.ubigeo);
-        const statusCheck = warnIfRucNotActiveOrHabido(d, ruc);
-        if (!statusCheck.hasWarning) {
-          notifications.show({
-            title: "SUNAT",
-            message: `Destinatario verificado: ${d.razon_social || ruc}`,
-            color: "teal",
-          });
+      if (docType === "6") {
+        const res = await apiRequest(`/services/ruc/${doc}`);
+        const d = res?.data || res;
+        if (d) {
+          setRecipientName(d.razon_social || "");
+          setRecipientAddress(d.direccion || "");
+          if (typeCode === "09") {
+            if (d.direccion) setOriginAddress(d.direccion);
+            if (d.ubigeo && d.ubigeo.length === 6) setOriginUbigeo(d.ubigeo);
+          }
+          const statusCheck = warnIfRucNotActiveOrHabido(d, doc);
+          if (!statusCheck.hasWarning) {
+            notifications.show({
+              title: "SUNAT",
+              message: `Destinatario verificado: ${d.razon_social || doc}`,
+              color: "teal",
+            });
+          }
+        }
+      } else if (docType === "1") {
+        const res = await apiRequest(`/services/dni/${doc}`);
+        const d = res?.data || res;
+        if (d) {
+          const fullName =
+            `${d.nombres || ""} ${d.apellido_paterno || ""} ${d.apellido_materno || ""}`.trim() ||
+            d.nombre_completo ||
+            "";
+          if (fullName) {
+            setRecipientName(fullName);
+            notifications.show({
+              title: "RENIEC",
+              message: `Destinatario verificado: ${fullName}`,
+              color: "teal",
+            });
+          }
         }
       }
     } catch (err: any) {
@@ -891,6 +1024,107 @@ export const DespatchCreatePage: React.FC = () => {
       }
     } finally {
       setIsSearchingRecipient(false);
+    }
+  };
+
+  const handleLookupShipper = async (
+    overrideDoc?: unknown,
+    overrideDocType?: string,
+  ) => {
+    const doc = (
+      typeof overrideDoc === "string" ? overrideDoc : shipperDocNumber
+    ).trim();
+    const docType = overrideDocType ?? shipperDocType;
+    if (!doc) {
+      notifications.show({
+        title: "Atención",
+        message: "Ingrese el número de documento del remitente",
+        color: "orange",
+      });
+      return;
+    }
+    if (docType !== "6" && docType !== "1") return;
+    setIsSearchingShipper(true);
+    try {
+      if (docType === "6") {
+        const res = await apiRequest(`/services/ruc/${doc}`);
+        const d = res?.data || res;
+        if (d) {
+          setShipperName(d.razon_social || "");
+          setShipperAddress(d.direccion || "");
+          const statusCheck = warnIfRucNotActiveOrHabido(d, doc);
+          if (!statusCheck.hasWarning) {
+            notifications.show({
+              title: "SUNAT",
+              message: `Remitente verificado: ${d.razon_social || doc}`,
+              color: "teal",
+            });
+          }
+        }
+      } else if (docType === "1") {
+        const res = await apiRequest(`/services/dni/${doc}`);
+        const d = res?.data || res;
+        if (d) {
+          const fullName =
+            `${d.nombres || ""} ${d.apellido_paterno || ""} ${d.apellido_materno || ""}`.trim() ||
+            d.nombre_completo ||
+            "";
+          if (fullName) {
+            setShipperName(fullName);
+            notifications.show({
+              title: "RENIEC",
+              message: `Remitente verificado: ${fullName}`,
+              color: "teal",
+            });
+          }
+        }
+      }
+    } catch (err: any) {
+      notifications.show({
+        title: "No encontrado",
+        message: err.message,
+        color: "red",
+      });
+    } finally {
+      setIsSearchingShipper(false);
+    }
+  };
+
+  const handleLookupSubcontractor = async (overrideRuc?: unknown) => {
+    const ruc = (
+      typeof overrideRuc === "string" ? overrideRuc : subcontractorRuc
+    ).trim();
+    if (!ruc) {
+      notifications.show({
+        title: "Atención",
+        message: "Ingrese el RUC del subcontratista",
+        color: "orange",
+      });
+      return;
+    }
+    setIsSearchingSubcontractor(true);
+    try {
+      const res = await apiRequest(`/services/ruc/${ruc}`);
+      const d = res?.data || res;
+      if (d) {
+        setSubcontractorName(d.razon_social || "");
+        const statusCheck = warnIfRucNotActiveOrHabido(d, ruc);
+        if (!statusCheck.hasWarning) {
+          notifications.show({
+            title: "Subcontratista Identificado",
+            message: d.razon_social,
+            color: "teal",
+          });
+        }
+      }
+    } catch (err: any) {
+      notifications.show({
+        title: "No encontrado",
+        message: err.message,
+        color: "orange",
+      });
+    } finally {
+      setIsSearchingSubcontractor(false);
     }
   };
 
@@ -1076,7 +1310,9 @@ export const DespatchCreatePage: React.FC = () => {
     const typeObj = RELATED_DOC_TYPES.find((t) => t.value === manualDocType);
     const issuerRuc =
       manualDocIssuerRuc.trim() ||
-      (transferReason === "02" ? supplierRuc.trim() : activeCompany?.ruc || "");
+      (typeCode === "09" && transferReason === "02"
+        ? supplierRuc.trim()
+        : activeCompany?.ruc || "");
     setRelatedDocuments([
       ...relatedDocuments,
       {
@@ -1089,7 +1325,7 @@ export const DespatchCreatePage: React.FC = () => {
         number: num,
         supplier_ruc: issuerRuc || undefined,
         supplier_name:
-          transferReason === "02" && supplierName.trim()
+          typeCode === "09" && transferReason === "02" && supplierName.trim()
             ? supplierName.trim()
             : undefined,
       },
@@ -1097,25 +1333,74 @@ export const DespatchCreatePage: React.FC = () => {
     setManualDocCorr("");
   };
 
+  const syncTotalWeightFromItems = (nextItems: any[]) => {
+    if (
+      nextItems.length > 0 &&
+      nextItems.every((it) => it.unit_code === "KGM" || it.unit_code === "TNE")
+    ) {
+      const sum = nextItems.reduce((acc, it) => {
+        const q = Number(it.quantity) || 0;
+        if (weightUnit === "KGM") {
+          return acc + (it.unit_code === "TNE" ? q * 1000 : q);
+        }
+        return acc + (it.unit_code === "KGM" ? q / 1000 : q);
+      }, 0);
+      if (sum > 0) {
+        setTotalWeight(Number(sum.toFixed(3)));
+      }
+    }
+  };
+
   const handleAddItem = () => {
-    setItems([
+    const next = [
       ...items,
       {
         internal_code: "",
         description: "Mineral en bruto sin procesar",
-        unit_code: "TNE",
+        unit_code: weightUnit === "KGM" ? "KGM" : "TNE",
         quantity: 1,
       },
-    ]);
+    ];
+    setItems(next);
+    syncTotalWeightFromItems(next);
   };
 
   const handleRemoveItem = (index: number) => {
-    setItems(items.filter((_, i) => i !== index));
+    const next = items.filter((_, i) => i !== index);
+    setItems(next);
+    syncTotalWeightFromItems(next);
   };
 
   const handleSubmit = async () => {
     if (!activeCompany) return;
-    if (!recipientRuc || !recipientName) {
+    const cleanSeries = series.trim().toUpperCase();
+    if (typeCode === "09" && !/^T[A-Z0-9]{3}$/.test(cleanSeries)) {
+      notifications.show({
+        title: "Serie inválida",
+        message:
+          "La serie de GRE Remitente (09) debe iniciar con T y tener 4 caracteres (ej. T001).",
+        color: "red",
+      });
+      return;
+    }
+    if (typeCode === "31" && !/^V[A-Z0-9]{3}$/.test(cleanSeries)) {
+      notifications.show({
+        title: "Serie inválida",
+        message:
+          "La serie de GRE Transportista (31) debe iniciar con V y tener 4 caracteres (ej. V001).",
+        color: "red",
+      });
+      return;
+    }
+    if (typeCode === "31" && (!shipperDocNumber.trim() || !shipperName.trim())) {
+      notifications.show({
+        title: "Faltan datos",
+        message: "Ingrese los datos del remitente (cargador)",
+        color: "red",
+      });
+      return;
+    }
+    if (!recipientRuc.trim() || !recipientName.trim()) {
       notifications.show({
         title: "Faltan datos",
         message: "Ingrese los datos del destinatario",
@@ -1129,6 +1414,51 @@ export const DespatchCreatePage: React.FC = () => {
         message:
           "Complete el Ubigeo y Dirección tanto de Partida como de Llegada",
         color: "red",
+      });
+      return;
+    }
+    if (
+      typeCode === "09" &&
+      transportMode === "01" &&
+      (!carrierRuc.trim() || !carrierName.trim())
+    ) {
+      notifications.show({
+        title: "Faltan datos del transportista",
+        message:
+          "Ingrese el RUC y Razón Social de la empresa de transporte público",
+        color: "red",
+      });
+      return;
+    }
+    if ((typeCode === "09" && transportMode === "02") || typeCode === "31") {
+      if (!driverDni.trim() || !driverName.trim() || !driverLicense.trim()) {
+        notifications.show({
+          title: "Faltan datos del conductor",
+          message:
+            "Ingrese el número de documento, nombres y N° de licencia del conductor",
+          color: "red",
+        });
+        return;
+      }
+      if (!vehiclePlate.trim()) {
+        notifications.show({
+          title: "Falta placa vehicular",
+          message: "Ingrese la placa principal del vehículo",
+          color: "red",
+        });
+        return;
+      }
+    }
+    if (
+      typeCode === "31" &&
+      isSubcontracted &&
+      (!subcontractorRuc.trim() || !subcontractorName.trim())
+    ) {
+      notifications.show({
+        title: "Falta Subcontratista",
+        message:
+          "Ingrese el RUC y Razón Social del subcontratista o desactive la opción Subcontratación",
+        color: "orange",
       });
       return;
     }
@@ -1147,31 +1477,28 @@ export const DespatchCreatePage: React.FC = () => {
         0,
       );
       const computedWeight =
-        cargoWeightSum > 0 ? Number(cargoWeightSum.toFixed(3)) : totalWeight;
-      const firstUnit = String(
-        items[0]?.unit_code || weightUnit || "TNE",
-      ).toUpperCase();
-      const computedWeightUnit = firstUnit === "KGM" ? "KGM" : "TNE";
+        Number(totalWeight) > 0
+          ? Number(Number(totalWeight).toFixed(3))
+          : cargoWeightSum > 0
+            ? Number(cargoWeightSum.toFixed(3))
+            : 1;
 
       const payload: any = {
         company_id: activeCompany.id,
         is_test_mode: isTestMode,
         type_code: typeCode,
-        series: series,
+        series: cleanSeries,
         issue_date: issueDate,
         transfer_date: transferDate,
-        delivery_date: deliveryDate || transferDate,
-        transport_mode: transportMode,
-        transfer_reason: transferReason,
         total_weight: computedWeight,
-        weight_unit: computedWeightUnit,
+        weight_unit: weightUnit || "TNE",
         is_referential_weight: isReferentialWeight,
         observations: observations.trim() || undefined,
         vehicle_certificate: vehicleCertificate.trim() || undefined,
         previous_despatch_id_to_void: editGreId ? Number(editGreId) : undefined,
-        packages_count: 1,
+        packages_count: Math.max(1, Math.floor(Number(packagesCount) || 1)),
         recipient: {
-          doc_type: "6",
+          doc_type: recipientDocType || "6",
           doc_number: recipientRuc.trim(),
           name: recipientName.trim(),
           address: recipientAddress.trim() || destAddress.trim(),
@@ -1194,18 +1521,48 @@ export const DespatchCreatePage: React.FC = () => {
         })),
       };
 
-      if (transportMode === "01") {
-        payload.carrier = {
-          doc_type: "6",
-          doc_number: carrierRuc.trim(),
-          name: carrierName.trim(),
-          mtc: carrierMtc.trim() || undefined,
+      if (typeCode === "09") {
+        payload.delivery_date = deliveryDate || transferDate;
+        payload.transport_mode = transportMode;
+        payload.transfer_reason = transferReason;
+        if (indicatorM1L) {
+          payload.indicators = ["SUNAT_Envio_IndicadorTrasladoVehiculoM1L"];
+        }
+        if (transportMode === "01") {
+          payload.carrier = {
+            doc_type: "6",
+            doc_number: carrierRuc.trim(),
+            name: carrierName.trim(),
+            mtc: carrierMtc.trim() || undefined,
+          };
+        }
+      } else if (typeCode === "31") {
+        const indicatorsList: string[] = [];
+        if (isSubcontracted) {
+          indicatorsList.push("SUNAT_Envio_IndicadorTransporteSubcontratado");
+        }
+        payload.shipper = {
+          doc_type: shipperDocType || "6",
+          doc_number: shipperDocNumber.trim(),
+          name: shipperName.trim(),
+          address: shipperAddress.trim() || undefined,
         };
+        payload.freight_payer = freightPayer;
+        payload.mtc = carrierMtc.trim() || undefined;
+        payload.indicators =
+          indicatorsList.length > 0 ? indicatorsList : undefined;
+        if (isSubcontracted && subcontractorRuc.trim()) {
+          payload.subcontractor = {
+            doc_type: "6",
+            doc_number: subcontractorRuc.trim(),
+            name: subcontractorName.trim(),
+          };
+        }
       }
 
       if (driverDni.trim() && driverName.trim()) {
         payload.driver = {
-          doc_type: "1",
+          doc_type: driverDocType || "1",
           doc_number: driverDni.trim(),
           name: driverName.trim(),
           license: driverLicense.trim(),
@@ -1213,10 +1570,12 @@ export const DespatchCreatePage: React.FC = () => {
       }
 
       if (vehiclePlate.trim()) {
+        const cleanCert = vehicleCertificate.trim() || undefined;
         payload.vehicle = {
           plate: vehiclePlate.trim().toUpperCase(),
           secondary_plate: secondaryPlate.trim().toUpperCase() || undefined,
-          tuce: vehicleCertificate.trim() || undefined,
+          certificate: cleanCert,
+          tuce: cleanCert,
         };
       }
 
@@ -1344,7 +1703,9 @@ export const DespatchCreatePage: React.FC = () => {
         style={{ backgroundColor: "#FFFFFF" }}
       >
         <Title order={5} mb="sm" style={{ color: "#0F172A" }}>
-          1. Datos de la Operación, Modalidad y Fechas del Traslado
+          {typeCode === "31"
+            ? "1. Datos de la Operación, Flete y Fechas del Traslado"
+            : "1. Datos de la Operación, Modalidad y Fechas del Traslado"}
         </Title>
         <Grid>
           <Grid.Col span={{ base: 12, sm: 2.5 }}>
@@ -1385,16 +1746,18 @@ export const DespatchCreatePage: React.FC = () => {
               }
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 3 }}>
-            <TextInput
-              label="Fecha Entrega de Bienes al Transportista"
-              type="date"
-              value={deliveryDate}
-              onChange={(e) =>
-                setDeliveryDate(e.currentTarget.value.toUpperCase())
-              }
-            />
-          </Grid.Col>
+          {typeCode === "09" && (
+            <Grid.Col span={{ base: 6, sm: 3 }}>
+              <TextInput
+                label="Fecha Entrega de Bienes al Transportista"
+                type="date"
+                value={deliveryDate}
+                onChange={(e) =>
+                  setDeliveryDate(e.currentTarget.value.toUpperCase())
+                }
+              />
+            </Grid.Col>
+          )}
           <Grid.Col span={{ base: 6, sm: 3 }}>
             <TextInput
               label="Fecha Inicio de Traslado"
@@ -1405,58 +1768,82 @@ export const DespatchCreatePage: React.FC = () => {
               }
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 4 }}>
-            <Select
-              label="Modalidad de Transporte"
-              value={transportMode}
-              onChange={(val) => val && setTransportMode(val)}
-              data={[
-                { value: "01", label: "01 - Transporte Público" },
-                { value: "02", label: "02 - Transporte Privado" },
-              ]}
-              allowDeselect={false}
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 8 }}>
-            <Select
-              label="Motivo del Traslado (Catálogo SUNAT)"
-              value={transferReason}
-              onChange={(val) => val && setTransferReason(val)}
-              data={[
-                {
-                  value: "07",
-                  label: "07 - Traslado de bienes para transformación",
-                },
-                { value: "02", label: "02 - Compra" },
-                {
-                  value: "04",
-                  label:
-                    "04 - Traslado entre establecimientos de la misma empresa",
-                },
-                { value: "01", label: "01 - Venta" },
-                {
-                  value: "14",
-                  label: "14 - Venta sujeta a confirmación del comprador",
-                },
-                { value: "08", label: "08 - Importación" },
-                { value: "09", label: "09 - Exportación" },
-                { value: "13", label: "13 - Otros" },
-              ]}
-              allowDeselect={false}
-            />
-          </Grid.Col>
+          {typeCode === "09" ? (
+            <>
+              <Grid.Col span={{ base: 12, sm: 4 }}>
+                <Select
+                  label="Modalidad de Transporte"
+                  value={transportMode}
+                  onChange={(val) => val && setTransportMode(val)}
+                  data={[
+                    { value: "01", label: "01 - Transporte Público" },
+                    { value: "02", label: "02 - Transporte Privado" },
+                  ]}
+                  allowDeselect={false}
+                />
+              </Grid.Col>
+              <Grid.Col span={{ base: 12, sm: 8 }}>
+                <Select
+                  label="Motivo del Traslado (Catálogo SUNAT)"
+                  value={transferReason}
+                  onChange={(val) => val && setTransferReason(val)}
+                  data={[
+                    {
+                      value: "07",
+                      label: "07 - Traslado de bienes para transformación",
+                    },
+                    { value: "02", label: "02 - Compra" },
+                    {
+                      value: "04",
+                      label:
+                        "04 - Traslado entre establecimientos de la misma empresa",
+                    },
+                    { value: "01", label: "01 - Venta" },
+                    {
+                      value: "14",
+                      label: "14 - Venta sujeta a confirmación del comprador",
+                    },
+                    { value: "08", label: "08 - Importación" },
+                    { value: "09", label: "09 - Exportación" },
+                    { value: "13", label: "13 - Otros" },
+                  ]}
+                  allowDeselect={false}
+                />
+              </Grid.Col>
+            </>
+          ) : (
+            <Grid.Col span={{ base: 12, sm: 3 }}>
+              <Select
+                label="Pagador del Flete"
+                value={freightPayer}
+                onChange={(val) => val && setFreightPayer(val)}
+                data={[
+                  { value: "remitente", label: "Remitente" },
+                  { value: "subcontratador", label: "Subcontratador" },
+                  { value: "tercero", label: "Tercero" },
+                ]}
+                allowDeselect={false}
+              />
+            </Grid.Col>
+          )}
         </Grid>
       </Paper>
 
-      {/* Sección de Documentos Relacionados (disponible para todos los motivos; en Compra 02 incluye Proveedor y Compras) */}
+      {/* Sección de Documentos Relacionados (disponible para todos los motivos; en Compra 02 de GRE 09 incluye Proveedor y Compras) */}
       <Paper
         withBorder
         p="md"
         radius="md"
         mb="md"
         style={{
-          backgroundColor: transferReason === "02" ? "#F0F9FF" : "#FFFFFF",
-          borderColor: transferReason === "02" ? "#BAE6FD" : undefined,
+          backgroundColor:
+            typeCode === "09" && transferReason === "02"
+              ? "#F0F9FF"
+              : "#FFFFFF",
+          borderColor:
+            typeCode === "09" && transferReason === "02"
+              ? "#BAE6FD"
+              : undefined,
         }}
       >
         <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
@@ -1464,20 +1851,23 @@ export const DespatchCreatePage: React.FC = () => {
             <Title
               order={5}
               style={{
-                color: transferReason === "02" ? "#0369A1" : "#0F172A",
+                color:
+                  typeCode === "09" && transferReason === "02"
+                    ? "#0369A1"
+                    : "#0F172A",
               }}
             >
-              {transferReason === "02"
+              {typeCode === "09" && transferReason === "02"
                 ? "Datos del Proveedor y Documentos Relacionados (Compra)"
                 : "Documentos Relacionados a la Guía (Opcional)"}
             </Title>
             <Text size="xs" c="dimmed">
-              {transferReason === "02"
+              {typeCode === "09" && transferReason === "02"
                 ? "Identifique al proveedor y asocie facturas u otros documentos que sustentan la carga"
                 : "Puede asociar facturas, boletas, guías u otros documentos relacionados al traslado"}
             </Text>
           </div>
-          {transferReason === "02" && (
+          {typeCode === "09" && transferReason === "02" && (
             <Button
               size="xs"
               variant="light"
@@ -1491,7 +1881,7 @@ export const DespatchCreatePage: React.FC = () => {
           )}
         </Group>
 
-        {transferReason === "02" && (
+        {typeCode === "09" && transferReason === "02" && (
           <Grid mb="sm">
             <Grid.Col span={{ base: 12, sm: 3.5 }}>
               <TextInput
@@ -1627,6 +2017,98 @@ export const DespatchCreatePage: React.FC = () => {
         )}
       </Paper>
 
+      {/* Remitente / Cargador (Solo para GRE Transportista 31) */}
+      {typeCode === "31" && (
+        <Paper
+          withBorder
+          p="md"
+          radius="md"
+          mb="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
+          <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
+            <div>
+              <Title order={5} style={{ color: "#0F172A" }}>
+                2A. Datos del Remitente (Cargador / Shipper)
+              </Title>
+              <Text size="xs" c="dimmed">
+                Persona o empresa que encarga el servicio de transporte de carga.
+              </Text>
+            </div>
+          </Group>
+          <Grid>
+            <Grid.Col span={{ base: 12, sm: 3 }}>
+              <Select
+                label="Tipo Doc. Remitente"
+                value={shipperDocType}
+                onChange={(val) => val && setShipperDocType(val)}
+                data={[
+                  { value: "6", label: "6 - RUC" },
+                  { value: "1", label: "1 - DNI" },
+                  { value: "4", label: "4 - Carnet de Extranjería" },
+                  { value: "7", label: "7 - Pasaporte" },
+                ]}
+                allowDeselect={false}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 3 }}>
+              <TextInput
+                label="N° Doc. Remitente"
+                placeholder={
+                  shipperDocType === "6" ? "Ej. 20100070970" : "N° Documento"
+                }
+                value={shipperDocNumber}
+                onChange={(e) =>
+                  setShipperDocNumber(e.currentTarget.value.toUpperCase())
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleLookupShipper();
+                  }
+                }}
+                rightSection={
+                  (shipperDocType === "6" || shipperDocType === "1") && (
+                    <Tooltip label="Buscar en SUNAT / RENIEC">
+                      <ActionIcon
+                        variant="filled"
+                        color="amber"
+                        style={{ backgroundColor: "#D97706" }}
+                        onClick={() => handleLookupShipper()}
+                        loading={isSearchingShipper}
+                        size="sm"
+                      >
+                        <Search size={14} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )
+                }
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 6 }}>
+              <TextInput
+                label="Razón Social / Nombre del Remitente"
+                placeholder="Nombre o Razón Social del remitente"
+                value={shipperName}
+                onChange={(e) =>
+                  setShipperName(e.currentTarget.value.toUpperCase())
+                }
+              />
+            </Grid.Col>
+            <Grid.Col span={12}>
+              <TextInput
+                label="Dirección del Remitente (Opcional)"
+                placeholder="Dirección fiscal o de referencia del remitente"
+                value={shipperAddress}
+                onChange={(e) =>
+                  setShipperAddress(e.currentTarget.value.toUpperCase())
+                }
+              />
+            </Grid.Col>
+          </Grid>
+        </Paper>
+      )}
+
       {/* 2. Destinatario (Lista independiente de clientes, por defecto empresa emisora) */}
       <Paper
         withBorder
@@ -1682,10 +2164,26 @@ export const DespatchCreatePage: React.FC = () => {
           </Group>
         </Group>
         <Grid>
-          <Grid.Col span={{ base: 12, sm: 4 }}>
+          <Grid.Col span={{ base: 12, sm: 3 }}>
+            <Select
+              label="Tipo Doc. Destinatario"
+              value={recipientDocType}
+              onChange={(val) => val && setRecipientDocType(val)}
+              data={[
+                { value: "6", label: "6 - RUC" },
+                { value: "1", label: "1 - DNI" },
+                { value: "4", label: "4 - Carnet de Extranjería" },
+                { value: "7", label: "7 - Pasaporte" },
+              ]}
+              allowDeselect={false}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 3 }}>
             <TextInput
-              label="RUC Destinatario"
-              placeholder="Ej. 20100070970"
+              label="N° Doc. Destinatario"
+              placeholder={
+                recipientDocType === "6" ? "Ej. 20100070970" : "N° Documento"
+              }
               value={recipientRuc}
               onChange={(e) =>
                 setRecipientRuc(e.currentTarget.value.toUpperCase())
@@ -1697,24 +2195,26 @@ export const DespatchCreatePage: React.FC = () => {
                 }
               }}
               rightSection={
-                <Tooltip label="Buscar RUC en SUNAT / Clientes">
-                  <ActionIcon
-                    variant="filled"
-                    color="amber"
-                    style={{ backgroundColor: "#D97706" }}
-                    onClick={handleLookupRecipient}
-                    loading={isSearchingRecipient}
-                    size="sm"
-                  >
-                    <Search size={14} />
-                  </ActionIcon>
-                </Tooltip>
+                (recipientDocType === "6" || recipientDocType === "1") && (
+                  <Tooltip label="Buscar en SUNAT / RENIEC / Clientes">
+                    <ActionIcon
+                      variant="filled"
+                      color="amber"
+                      style={{ backgroundColor: "#D97706" }}
+                      onClick={() => handleLookupRecipient()}
+                      loading={isSearchingRecipient}
+                      size="sm"
+                    >
+                      <Search size={14} />
+                    </ActionIcon>
+                  </Tooltip>
+                )
               }
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 8 }}>
+          <Grid.Col span={{ base: 12, sm: 6 }}>
             <TextInput
-              label="Razón Social Destinatario"
+              label="Razón Social / Nombre Destinatario"
               placeholder="Nombre o Razón Social del destinatario"
               value={recipientName}
               onChange={(e) =>
@@ -1937,18 +2437,23 @@ export const DespatchCreatePage: React.FC = () => {
         <Group justify="space-between" mb="sm">
           <div>
             <Title order={5} style={{ color: "#0F172A" }}>
-              4. Datos del{" "}
-              {transportMode === "01"
-                ? "Transportista Público, Vehículo y Conductor"
-                : "Vehículo y Conductor (Transporte Privado)"}
+              {typeCode === "31"
+                ? "4. Datos del Transportista Emisor, Vehículo y Conductor"
+                : `4. Datos del ${
+                    transportMode === "01"
+                      ? "Transportista Público, Vehículo y Conductor"
+                      : "Vehículo y Conductor (Transporte Privado)"
+                  }`}
             </Title>
             <Text size="xs" c="dimmed">
-              {transportMode === "01"
-                ? "Consigne los datos de la empresa de transporte público y, cuando corresponda, el vehículo (con TUCE) y conductor asignados"
-                : "Seleccione o digite el vehículo (placa y TUCE/Certificado de Habilitación) y conductor"}
+              {typeCode === "31"
+                ? "Consigne el Registro MTC del transportista emisor, indicadores opcionales, vehículo y conductor asignados"
+                : transportMode === "01"
+                  ? "Consigne los datos de la empresa de transporte público y, cuando corresponda, el vehículo (con TUCE) y conductor asignados"
+                  : "Seleccione o digite el vehículo (placa y TUCE/Certificado de Habilitación) y conductor"}
             </Text>
           </div>
-          {transportMode === "01" && (
+          {typeCode === "09" && transportMode === "01" && (
             <Select
               placeholder="Seleccionar transportista registrado..."
               size="xs"
@@ -1966,7 +2471,7 @@ export const DespatchCreatePage: React.FC = () => {
           )}
         </Group>
 
-        {transportMode === "01" && (
+        {typeCode === "09" && transportMode === "01" && (
           <>
             <Grid mb="sm">
               <Grid.Col span={{ base: 12, sm: 4 }}>
@@ -2028,6 +2533,91 @@ export const DespatchCreatePage: React.FC = () => {
           </>
         )}
 
+        {typeCode === "09" && (
+          <Switch
+            label="Traslado en vehículos M1 o L"
+            checked={indicatorM1L}
+            onChange={(e) => setIndicatorM1L(e.currentTarget.checked)}
+            color="amber"
+            mb="sm"
+          />
+        )}
+
+        {typeCode === "31" && (
+          <>
+            <Grid mb="sm" align="flex-end">
+              <Grid.Col span={{ base: 12, sm: 6 }}>
+                <TextInput
+                  label="Registro MTC del Transportista"
+                  value={carrierMtc}
+                  onChange={(e) =>
+                    setCarrierMtc(e.currentTarget.value.toUpperCase())
+                  }
+                  placeholder="Ej. 1518229CNG"
+                />
+              </Grid.Col>
+              <Grid.Col span={{ base: 12, sm: 6 }}>
+                <Switch
+                  label="Subcontratación de transporte"
+                  checked={isSubcontracted}
+                  onChange={(e) => setIsSubcontracted(e.currentTarget.checked)}
+                  color="orange"
+                  mb={6}
+                />
+              </Grid.Col>
+            </Grid>
+            {isSubcontracted && (
+              <Grid mb="sm">
+                <Grid.Col span={{ base: 12, sm: 4 }}>
+                  <TextInput
+                    label="RUC Subcontratista"
+                    placeholder="20XXXXXXXXX"
+                    value={subcontractorRuc}
+                    onChange={(e) =>
+                      setSubcontractorRuc(e.currentTarget.value.toUpperCase())
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleLookupSubcontractor();
+                      }
+                    }}
+                    rightSection={
+                      <Tooltip label="Buscar RUC del Subcontratista en SUNAT">
+                        <ActionIcon
+                          variant="filled"
+                          color="amber"
+                          style={{ backgroundColor: "#D97706" }}
+                          onClick={() => handleLookupSubcontractor()}
+                          loading={isSearchingSubcontractor}
+                          size="sm"
+                        >
+                          <Search size={14} />
+                        </ActionIcon>
+                      </Tooltip>
+                    }
+                  />
+                </Grid.Col>
+                <Grid.Col span={{ base: 12, sm: 8 }}>
+                  <TextInput
+                    label="Razón Social del Subcontratista"
+                    placeholder="Nombre o Razón Social del subcontratista"
+                    value={subcontractorName}
+                    onChange={(e) =>
+                      setSubcontractorName(e.currentTarget.value.toUpperCase())
+                    }
+                  />
+                </Grid.Col>
+              </Grid>
+            )}
+            <Divider
+              my="xs"
+              label="Datos del Vehículo y Conductor (Obligatorio en GRE Transportista)"
+              labelPosition="left"
+            />
+          </>
+        )}
+
         <Group justify="flex-end" mb="xs" gap="xs">
           <Select
             placeholder="Seleccionar conductor registrado..."
@@ -2060,7 +2650,7 @@ export const DespatchCreatePage: React.FC = () => {
         </Group>
 
         <Grid>
-          <Grid.Col span={{ base: 6, sm: 2 }}>
+          <Grid.Col span={{ base: 6, sm: 3 }}>
             <TextInput
               label="Placa Principal"
               value={vehiclePlate}
@@ -2070,7 +2660,7 @@ export const DespatchCreatePage: React.FC = () => {
               placeholder="Ej. T6M809"
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 2 }}>
+          <Grid.Col span={{ base: 6, sm: 3 }}>
             <TextInput
               label="Placa Carreta (Opc.)"
               value={secondaryPlate}
@@ -2080,7 +2670,7 @@ export const DespatchCreatePage: React.FC = () => {
               placeholder="Ej. A1B999"
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 3.5 }}>
+          <Grid.Col span={{ base: 12, sm: 6 }}>
             <TextInput
               label="N° de TUCE o Cert. Habilitación Vehicular"
               value={vehicleCertificate}
@@ -2091,14 +2681,27 @@ export const DespatchCreatePage: React.FC = () => {
             />
           </Grid.Col>
           <Grid.Col span={{ base: 6, sm: 2 }}>
+            <Select
+              label="Tipo Doc. Conductor"
+              value={driverDocType}
+              onChange={(val) => val && setDriverDocType(val)}
+              data={[
+                { value: "1", label: "1 - DNI" },
+                { value: "4", label: "4 - Carnet de Extranjería" },
+                { value: "7", label: "7 - Pasaporte" },
+              ]}
+              allowDeselect={false}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 6, sm: 3 }}>
             <TextInput
-              label="DNI Conductor"
+              label="N° Doc. Conductor"
               value={driverDni}
               onChange={(e) =>
                 setDriverDni(e.currentTarget.value.toUpperCase())
               }
-              placeholder="8 dígitos"
-              maxLength={8}
+              placeholder={driverDocType === "1" ? "8 dígitos" : "N° Documento"}
+              maxLength={driverDocType === "1" ? 8 : 15}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -2106,22 +2709,24 @@ export const DespatchCreatePage: React.FC = () => {
                 }
               }}
               rightSection={
-                <Tooltip label="Buscar nombres del conductor por DNI">
-                  <ActionIcon
-                    variant="filled"
-                    color="amber"
-                    style={{ backgroundColor: "#D97706" }}
-                    onClick={handleLookupDriverDni}
-                    loading={isSearchingDriver}
-                    size="sm"
-                  >
-                    <Search size={14} />
-                  </ActionIcon>
-                </Tooltip>
+                driverDocType === "1" && (
+                  <Tooltip label="Buscar nombres del conductor por DNI">
+                    <ActionIcon
+                      variant="filled"
+                      color="amber"
+                      style={{ backgroundColor: "#D97706" }}
+                      onClick={handleLookupDriverDni}
+                      loading={isSearchingDriver}
+                      size="sm"
+                    >
+                      <Search size={14} />
+                    </ActionIcon>
+                  </Tooltip>
+                )
               }
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 2.5 }}>
+          <Grid.Col span={{ base: 6, sm: 2 }}>
             <TextInput
               label="N° Licencia Conducir"
               value={driverLicense}
@@ -2131,7 +2736,7 @@ export const DespatchCreatePage: React.FC = () => {
               placeholder="Ej. D45892314"
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 12 }}>
+          <Grid.Col span={{ base: 12, sm: 5 }}>
             <TextInput
               label="Nombres y Apellidos del Conductor"
               value={driverName}
@@ -2184,6 +2789,44 @@ export const DespatchCreatePage: React.FC = () => {
           </Group>
         </Group>
 
+        <Grid mb="sm">
+          <Grid.Col span={{ base: 12, sm: 4 }}>
+            <NumberInput
+              label="Peso Bruto Total"
+              size="xs"
+              min={0.001}
+              decimalScale={3}
+              value={totalWeight}
+              onChange={(val) => setTotalWeight(Number(val) || 0)}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 6, sm: 4 }}>
+            <Select
+              label="Unidad de Medida del Peso"
+              size="xs"
+              value={weightUnit}
+              onChange={(val) => val && setWeightUnit(val)}
+              data={[
+                { value: "KGM", label: "KGM - Kilogramos" },
+                { value: "TNE", label: "TNE - Toneladas" },
+              ]}
+              allowDeselect={false}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 6, sm: 4 }}>
+            <NumberInput
+              label="N° de Bultos"
+              size="xs"
+              min={1}
+              allowDecimal={false}
+              value={packagesCount}
+              onChange={(val) =>
+                setPackagesCount(Math.max(1, Math.floor(Number(val) || 1)))
+              }
+            />
+          </Grid.Col>
+        </Grid>
+
         <Table.ScrollContainer minWidth={680}>
           <Table
             verticalSpacing="xs"
@@ -2235,6 +2878,7 @@ export const DespatchCreatePage: React.FC = () => {
                         const updated = [...items];
                         updated[idx].unit_code = val || "TNE";
                         setItems(updated);
+                        syncTotalWeightFromItems(updated);
                       }}
                       data={[
                         { value: "TNE", label: "TNE (Toneladas)" },
@@ -2254,6 +2898,7 @@ export const DespatchCreatePage: React.FC = () => {
                         const updated = [...items];
                         updated[idx].quantity = Number(val);
                         setItems(updated);
+                        syncTotalWeightFromItems(updated);
                       }}
                     />
                   </Table.Td>

@@ -20,6 +20,7 @@ import { SeriesPage } from "./pages/SeriesPage";
 import { EmployeesPage } from "./pages/EmployeesPage";
 import { VehiclesPage } from "./pages/VehiclesPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { InternLogsPage } from "./pages/InternLogsPage";
 
 const MODULE_ROUTES: Record<string, string> = {
   dashboard: "/",
@@ -39,7 +40,8 @@ const MODULE_ROUTES: Record<string, string> = {
 const ProtectedRoute: React.FC<{
   children: React.ReactNode;
   requiredPermission?: string | string[];
-}> = ({ children, requiredPermission }) => {
+  requireAdmin?: boolean;
+}> = ({ children, requiredPermission, requireAdmin }) => {
   const { user, isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
@@ -52,6 +54,10 @@ const ProtectedRoute: React.FC<{
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (requireAdmin && user?.role !== "ADMIN") {
+    return <Navigate to="/" replace />;
   }
 
   if (requiredPermission && user && user.role !== "ADMIN" && user.permissions) {
@@ -218,6 +224,15 @@ export function App() {
             element={
               <ProtectedRoute>
                 <SettingsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/intern-logs"
+            element={
+              <ProtectedRoute requireAdmin>
+                <InternLogsPage />
               </ProtectedRoute>
             }
           />

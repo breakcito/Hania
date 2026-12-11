@@ -43,6 +43,47 @@ import { formatLocalIsoDate, addDaysLocalIso } from "../utils/date";
 
 const ADVANCE_DESCRIPTION_SUFFIX = "****Pago Anticipado***";
 
+const FREE_IGV_TYPES = new Set([
+  "11",
+  "12",
+  "13",
+  "14",
+  "15",
+  "16",
+  "21",
+  "31",
+  "32",
+  "33",
+  "34",
+  "35",
+  "36",
+  "37",
+]);
+
+const IGV_TYPE_OPTIONS = [
+  { value: "10", label: "10 - Gravado (18%)" },
+  { value: "17", label: "17 - Gravado IVAP (18%)" },
+  { value: "20", label: "20 - Exonerado (0%)" },
+  { value: "30", label: "30 - Inafecto (0%)" },
+  { value: "40", label: "40 - Exportación (0%)" },
+  { value: "11", label: "11 - Gratuita Grav. Premio" },
+  { value: "13", label: "13 - Gratuita Grav. Retiro" },
+  { value: "15", label: "15 - Gratuita Grav. Bonificación" },
+  { value: "21", label: "21 - Gratuita Exonerada" },
+  { value: "31", label: "31 - Gratuita Inafecta Bonificación" },
+];
+
+const getIgvRate = (igvType?: string): number => {
+  const code = String(igvType || "10").trim();
+  return code === "10" || code === "17" ? 0.18 : 0;
+};
+
+const isFreeIgvType = (igvType?: string): boolean =>
+  FREE_IGV_TYPES.has(String(igvType || "10").trim());
+
+const q2 = (value: number): number =>
+  Math.round((value + Number.EPSILON) * 100) / 100;
+
 const addDaysIso = (baseIsoDate: string, days: number): string => {
   const base = new Date(`${baseIsoDate}T00:00:00`);
   if (Number.isNaN(base.getTime())) {
@@ -77,6 +118,9 @@ export const InvoiceCreatePage: React.FC = () => {
   );
   const [creditInstallmentsCount, setCreditInstallmentsCount] =
     useState<number>(1);
+  const [creditInstallmentDates, setCreditInstallmentDates] = useState<
+    string[]
+  >([]);
   const [purchaseOrder, setPurchaseOrder] = useState<string>("");
 
   // Cliente
@@ -198,7 +242,12 @@ export const InvoiceCreatePage: React.FC = () => {
       (p) => p.has_detraction,
     );
 
-    if (productsWithDetraction.length > 0 && !hasPrepayments && appliedAdvances.length === 0) {
+    if (
+      typeCode !== "03" &&
+      productsWithDetraction.length > 0 &&
+      !hasPrepayments &&
+      appliedAdvances.length === 0
+    ) {
       setHasDetraction(true);
       const uniqueCodes = Array.from(
         new Set(
@@ -272,11 +321,16 @@ export const InvoiceCreatePage: React.FC = () => {
         if (prods && prods.length > 0 && items.length === 0) {
           const first = prods[0];
           const qty = 1;
+          const itemIgvType = first.igv_type || "10";
+          const igvRate = getIgvRate(itemIgvType);
           const unitVal = Number(first.unit_value) || 0;
           const unitPrice =
-            Number(first.unit_price) || (unitVal > 0 ? unitVal * 1.18 : 0);
-          const igvAmt = unitVal * 0.18 * qty;
-          const total = unitVal * qty + igvAmt;
+            Number(first.unit_price) ||
+            (unitVal > 0 ? unitVal * (1 + igvRate) : 0);
+          const igvAmt = unitVal * igvRate * qty;
+          const total = isFreeIgvType(itemIgvType)
+            ? 0
+            : unitVal * qty + igvAmt;
 
           const initialItem = {
             product_id: first.id,
@@ -286,7 +340,7 @@ export const InvoiceCreatePage: React.FC = () => {
             quantity: qty,
             unit_value: unitVal,
             unit_price: unitPrice,
-            igv_type: first.igv_type || "10",
+            igv_type: itemIgvType,
             igv_amount: igvAmt,
             total: total,
           };
@@ -443,6 +497,24 @@ export const InvoiceCreatePage: React.FC = () => {
     }
   }, [issueDate]);
 
+  // Generar fechas escalonadas (+30 días por cuota) cuando cambia fecha base o número de cuotas
+  useEffect(() => {
+    const count = Math.max(1, Math.floor(Number(creditInstallmentsCount) || 1));
+    setCreditInstallmentDates(
+      Array.from({ length: count }, (_, idx) =>
+        addDaysIso(creditDueDate, idx * 30),
+      ),
+    );
+  }, [creditDueDate, creditInstallmentsCount]);
+
+  // Para Boleta de Venta (03): según reglas SUNAT, solo al contado y sin detracción
+  useEffect(() => {
+    if (typeCode === "03") {
+      setPaymentMethod("contado");
+      setHasDetraction(false);
+    }
+  }, [typeCode]);
+
   // Marcar formulario con cambios sin guardar si ya ingresó cliente o ítems
   useEffect(() => {
     const dirty = Boolean(clientDocNumber.trim() || clientName.trim() || items.length > 0);
@@ -558,7 +630,7 @@ export const InvoiceCreatePage: React.FC = () => {
     } catch {
       setClientEstablishments([]);
     }
-    if (c.credit_days_default && c.credit_days_default > 0) {
+    if (typeCode === "01" && c.credit_days_default && c.credit_days_default > 0) {
       setPaymentMethod("credito");
       setCreditDueDate(addDaysLocalIso(c.credit_days_default));
       notifications.show({
@@ -654,11 +726,13 @@ export const InvoiceCreatePage: React.FC = () => {
     if (!prod) return;
 
     const qty = 1;
+    const itemIgvType = prod.igv_type || "10";
+    const igvRate = getIgvRate(itemIgvType);
     const unitVal = Number(prod.unit_value) || 0;
     const unitPrice =
-      Number(prod.unit_price) || (unitVal > 0 ? unitVal * 1.18 : 0);
-    const igvAmt = unitVal * 0.18 * qty;
-    const total = unitVal * qty + igvAmt;
+      Number(prod.unit_price) || (unitVal > 0 ? unitVal * (1 + igvRate) : 0);
+    const igvAmt = unitVal * igvRate * qty;
+    const total = isFreeIgvType(itemIgvType) ? 0 : unitVal * qty + igvAmt;
 
     const newItem = {
       product_id: prod.id,
@@ -668,7 +742,7 @@ export const InvoiceCreatePage: React.FC = () => {
       quantity: qty,
       unit_value: unitVal,
       unit_price: unitPrice,
-      igv_type: prod.igv_type || "10",
+      igv_type: itemIgvType,
       igv_amount: igvAmt,
       total: total,
     };
@@ -697,31 +771,33 @@ export const InvoiceCreatePage: React.FC = () => {
     setItems(newItems);
   };
 
-  // Actualizar ítem (soporta modificar tanto unit_value como unit_price y sincronizarlos)
+  // Actualizar ítem (soporta modificar tanto unit_value como unit_price e igv_type y sincronizarlos)
   const handleItemChange = (index: number, field: string, val: any) => {
     const updated = [...items];
     const item = { ...updated[index], [field]: val };
+    const igvRate = getIgvRate(item.igv_type);
+    const isFree = isFreeIgvType(item.igv_type);
 
-    if (field === "unit_value") {
+    if (field === "unit_value" || field === "igv_type") {
       const q = Number(item.quantity) || 0;
-      const v = Number(val) || 0;
+      const v = Number(item.unit_value) || 0;
       item.unit_value = v;
-      item.unit_price = v * 1.18;
-      item.igv_amount = v * 0.18 * q;
-      item.total = v * q + item.igv_amount;
+      item.unit_price = v * (1 + igvRate);
+      item.igv_amount = v * igvRate * q;
+      item.total = isFree ? 0 : v * q + item.igv_amount;
     } else if (field === "unit_price") {
       const q = Number(item.quantity) || 0;
       const p = Number(val) || 0;
       item.unit_price = p;
-      item.unit_value = p / 1.18;
-      item.igv_amount = item.unit_value * 0.18 * q;
-      item.total = p * q;
+      item.unit_value = p / (1 + igvRate);
+      item.igv_amount = item.unit_value * igvRate * q;
+      item.total = isFree ? 0 : p * q;
     } else if (field === "quantity") {
       const q = Number(val) || 0;
       const v = Number(item.unit_value) || 0;
       const base = v * q;
-      item.igv_amount = base * 0.18;
-      item.total = base + item.igv_amount;
+      item.igv_amount = base * igvRate;
+      item.total = isFree ? 0 : base + item.igv_amount;
     }
 
     updated[index] = item;
@@ -822,21 +898,145 @@ export const InvoiceCreatePage: React.FC = () => {
     setAppliedAdvances(appliedAdvances.filter((_, i) => i !== index));
   };
 
-  // Cálculos de Totales y Anticipos SIN redondeo intermedio (precisión completa hasta mostrar/enviar)
-  const grossSubtotal = items.reduce(
-    (acc, it) => acc + (Number(it.unit_value) * Number(it.quantity) || 0),
-    0,
+  // Cálculos de Totales y Anticipos alineados con _deduct_advances_proportionally de hania-api
+  const itemTotalsBreakdown = items.reduce(
+    (acc, it) => {
+      const base = (Number(it.unit_value) || 0) * (Number(it.quantity) || 0);
+      const t = String(it.igv_type || "10").trim();
+      if (isFreeIgvType(t)) {
+        acc.free += base;
+      } else if (t === "20") {
+        acc.exonerated += base;
+      } else if (t === "30") {
+        acc.unaffected += base;
+      } else if (t === "40") {
+        acc.exportation += base;
+      } else {
+        acc.taxable += base;
+        acc.igv += base * 0.18;
+      }
+      return acc;
+    },
+    { taxable: 0, exonerated: 0, unaffected: 0, exportation: 0, free: 0, igv: 0 },
   );
-  const grossIgv = grossSubtotal * 0.18;
-  const grossTotal = grossSubtotal + grossIgv;
+  const grossSubtotal =
+    itemTotalsBreakdown.taxable +
+    itemTotalsBreakdown.exonerated +
+    itemTotalsBreakdown.unaffected +
+    itemTotalsBreakdown.exportation;
+  const grossIgv = itemTotalsBreakdown.igv;
+  const grossTotal = q2(grossSubtotal + grossIgv);
   const totalPrepayments =
     hasPrepayments && !isAdvance
       ? appliedAdvances.reduce((acc, a) => acc + (Number(a.amount) || 0), 0)
       : 0;
-  const advancesBase = totalPrepayments > 0 ? totalPrepayments / 1.18 : 0;
-  const subtotal = Math.max(0, grossSubtotal - advancesBase);
-  const totalIgv = Math.max(0, subtotal * 0.18);
-  const total = Math.max(0, subtotal + totalIgv);
+
+  const advanceTotals = (() => {
+    const rawTaxable = itemTotalsBreakdown.taxable;
+    const rawExo = itemTotalsBreakdown.exonerated;
+    const rawUnaff = itemTotalsBreakdown.unaffected;
+    const rawExp = itemTotalsBreakdown.exportation;
+    const rawIgv = itemTotalsBreakdown.igv;
+
+    if (totalPrepayments <= 0) {
+      return {
+        taxable: q2(rawTaxable),
+        exonerated: q2(rawExo),
+        unaffected: q2(rawUnaff),
+        exportation: q2(rawExp),
+        igv: q2(rawIgv),
+        total: grossTotal,
+        advancesBase: 0,
+      };
+    }
+
+    const advTotalSum = Math.min(totalPrepayments, grossTotal);
+    const taxableGross = rawTaxable + rawIgv;
+    const nonTaxableTotal = rawExo + rawUnaff + rawExp;
+
+    let taxableAdvGross = 0;
+    let nonTaxableAdv = 0;
+
+    if (nonTaxableTotal <= 0 && taxableGross > 0) {
+      taxableAdvGross = advTotalSum;
+    } else if (taxableGross <= 0 && nonTaxableTotal > 0) {
+      nonTaxableAdv = advTotalSum;
+    } else if (grossTotal > 0) {
+      taxableAdvGross = q2((advTotalSum * taxableGross) / grossTotal);
+      if (taxableAdvGross > taxableGross) {
+        taxableAdvGross = taxableGross;
+      }
+      nonTaxableAdv = advTotalSum - taxableAdvGross;
+      if (nonTaxableAdv > nonTaxableTotal) {
+        const excess = nonTaxableAdv - nonTaxableTotal;
+        nonTaxableAdv = nonTaxableTotal;
+        taxableAdvGross = Math.min(taxableGross, taxableAdvGross + excess);
+      }
+    }
+
+    const advTaxableBase = taxableAdvGross > 0 ? taxableAdvGross / 1.18 : 0;
+    const finalTaxable =
+      taxableAdvGross > 0
+        ? Math.max(0, q2(rawTaxable - advTaxableBase))
+        : q2(rawTaxable);
+    const finalIgv =
+      taxableAdvGross > 0 ? q2(finalTaxable * 0.18) : q2(rawIgv);
+
+    let finalExo = q2(rawExo);
+    let finalUnaff = q2(rawUnaff);
+    let finalExp = q2(rawExp);
+
+    if (nonTaxableAdv > 0 && nonTaxableTotal > 0) {
+      let exoShare = Math.min(
+        rawExo,
+        q2((nonTaxableAdv * rawExo) / nonTaxableTotal),
+      );
+      let unaffShare = Math.min(
+        rawUnaff,
+        q2((nonTaxableAdv * rawUnaff) / nonTaxableTotal),
+      );
+      let expShare = Math.min(rawExp, nonTaxableAdv - exoShare - unaffShare);
+      let remaining = nonTaxableAdv - exoShare - unaffShare - expShare;
+      if (remaining > 0) {
+        if (rawExo - exoShare > 0 && remaining > 0) {
+          const take = Math.min(rawExo - exoShare, remaining);
+          exoShare += take;
+          remaining -= take;
+        }
+        if (rawUnaff - unaffShare > 0 && remaining > 0) {
+          const take = Math.min(rawUnaff - unaffShare, remaining);
+          unaffShare += take;
+          remaining -= take;
+        }
+        if (rawExp - expShare > 0 && remaining > 0) {
+          const take = Math.min(rawExp - expShare, remaining);
+          expShare += take;
+          remaining -= take;
+        }
+      }
+      finalExo = Math.max(0, q2(rawExo - exoShare));
+      finalUnaff = Math.max(0, q2(rawUnaff - unaffShare));
+      finalExp = Math.max(0, q2(rawExp - expShare));
+    }
+
+    const finalTotal = q2(
+      finalTaxable + finalExo + finalUnaff + finalExp + finalIgv,
+    );
+    return {
+      taxable: finalTaxable,
+      exonerated: finalExo,
+      unaffected: finalUnaff,
+      exportation: finalExp,
+      igv: finalIgv,
+      total: finalTotal,
+      advancesBase: advTaxableBase + nonTaxableAdv,
+    };
+  })();
+
+  const advancesBase = advanceTotals.advancesBase;
+  const taxableSubtotal = advanceTotals.taxable;
+  const totalIgv = advanceTotals.igv;
+  const total = advanceTotals.total;
 
   // La detracción en Soles (PEN) siempre se redondea a enteros (sin importar si la factura es en PEN o USD)
   const rawDetraction = hasDetraction ? total * (detractionPercent / 100) : 0;
@@ -938,9 +1138,13 @@ export const InvoiceCreatePage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
+      const effectivePaymentMethod =
+        typeCode === "03" || netToPay <= 0 ? "contado" : paymentMethod;
+      const effectiveHasDetraction = typeCode === "03" ? false : hasDetraction;
+
       // Determinar tipo de operación SUNAT (1001 si tiene detracción)
       let resolvedOpType = "0101";
-      if (hasDetraction && detractionAmount > 0) {
+      if (effectiveHasDetraction && detractionAmount > 0) {
         resolvedOpType = "1001";
       }
 
@@ -951,9 +1155,12 @@ export const InvoiceCreatePage: React.FC = () => {
         operation_type: resolvedOpType,
         series: series,
         issue_date: issueDate,
-        due_date: paymentMethod === "credito" ? creditDueDate : undefined,
+        due_date:
+          effectivePaymentMethod === "credito" ? creditDueDate : undefined,
         currency: currency,
-        payment_method: paymentMethod,
+        exchange_rate:
+          currency === "USD" ? Number(exchangeRate) || undefined : undefined,
+        payment_method: effectivePaymentMethod,
         is_advance: isAdvance,
         purchase_order: purchaseOrder.trim() || undefined,
         observations: observations.trim() || undefined,
@@ -1003,9 +1210,9 @@ export const InvoiceCreatePage: React.FC = () => {
         }),
       };
 
-      if (paymentMethod === "credito") {
+      if (effectivePaymentMethod === "credito" && netToPay > 0) {
         const totalCreditAmount = Number(
-          (hasDetraction ? netToPay : total).toFixed(2),
+          (effectiveHasDetraction ? netToPay : total).toFixed(2),
         );
         const count = Math.max(
           1,
@@ -1020,16 +1227,21 @@ export const InvoiceCreatePage: React.FC = () => {
             ? Number((totalCreditAmount - allocated).toFixed(2))
             : baseAmount;
           allocated = Number((allocated + cuotaAmount).toFixed(2));
+          const installmentDueDate =
+            i === 1
+              ? creditDueDate
+              : creditInstallmentDates[i - 1] ||
+                addDaysIso(creditDueDate, (i - 1) * 30);
           installmentsList.push({
             number: i,
-            due_date: creditDueDate,
+            due_date: installmentDueDate,
             amount: cuotaAmount,
           });
         }
         payload.installments = installmentsList;
       }
 
-      if (hasDetraction && detractionAmountPen > 0) {
+      if (effectiveHasDetraction && detractionAmountPen > 0) {
         payload.detraction = {
           payment_method_code: detractionPaymentMethod || "003",
           bank_account: detractionAccount,
@@ -1258,12 +1470,32 @@ export const InvoiceCreatePage: React.FC = () => {
           <Grid.Col span={{ base: 6, sm: 4, md: 3 }}>
             <Select
               label="Condición de Pago"
-              value={paymentMethod}
-              onChange={(val) => val && setPaymentMethod(val)}
+              value={
+                typeCode === "03" || netToPay <= 0 ? "contado" : paymentMethod
+              }
+              onChange={(val) => {
+                if (typeCode === "03" || netToPay <= 0) {
+                  setPaymentMethod("contado");
+                  return;
+                }
+                if (val) setPaymentMethod(val);
+              }}
               data={[
-                { value: "credito", label: "Al Crédito" },
+                {
+                  value: "credito",
+                  label: "Al Crédito",
+                  disabled: typeCode === "03" || netToPay <= 0,
+                },
                 { value: "contado", label: "Al Contado" },
               ]}
+              disabled={typeCode === "03" || netToPay <= 0}
+              description={
+                typeCode === "03"
+                  ? "Norma SUNAT: las Boletas de Venta (03) solo se emiten al contado."
+                  : netToPay <= 0
+                    ? "El neto pendiente es 0.00 (no admite cuotas al crédito)."
+                    : undefined
+              }
               allowDeselect={false}
             />
           </Grid.Col>
@@ -1291,7 +1523,7 @@ export const InvoiceCreatePage: React.FC = () => {
               onChange={setSelectedSellerId}
             />
           </Grid.Col>
-          {paymentMethod === "credito" && (
+          {typeCode !== "03" && paymentMethod === "credito" && netToPay > 0 && (
             <Grid.Col span={12}>
               <Box
                 p="xs"
@@ -1303,7 +1535,11 @@ export const InvoiceCreatePage: React.FC = () => {
               >
                 <Group gap="md" wrap="wrap" align="flex-end">
                   <TextInput
-                    label="Fecha de Vencimiento"
+                    label={
+                      creditInstallmentsCount > 1
+                        ? "Vencimiento Cuota 1"
+                        : "Fecha de Vencimiento"
+                    }
                     type="date"
                     size="xs"
                     value={creditDueDate}
@@ -1336,6 +1572,40 @@ export const InvoiceCreatePage: React.FC = () => {
                       : ""}
                   </Text>
                 </Group>
+                {creditInstallmentsCount > 1 && (
+                  <Group gap="xs" wrap="wrap" mt="xs">
+                    {Array.from(
+                      { length: creditInstallmentsCount },
+                      (_, idx) => (
+                        <TextInput
+                          key={idx}
+                          label={`Cuota ${idx + 1}`}
+                          type="date"
+                          size="xs"
+                          value={
+                            idx === 0
+                              ? creditDueDate
+                              : creditInstallmentDates[idx] ||
+                                addDaysIso(creditDueDate, idx * 30)
+                          }
+                          onChange={(e) => {
+                            const nextVal = e.currentTarget.value;
+                            if (idx === 0) {
+                              setCreditDueDate(nextVal);
+                            } else {
+                              setCreditInstallmentDates((prev) => {
+                                const next = [...prev];
+                                next[idx] = nextVal;
+                                return next;
+                              });
+                            }
+                          }}
+                          w={145}
+                        />
+                      ),
+                    )}
+                  </Group>
+                )}
               </Box>
             </Grid.Col>
           )}
@@ -1536,18 +1806,19 @@ export const InvoiceCreatePage: React.FC = () => {
           </Group>
         </Group>
 
-        <Table.ScrollContainer minWidth={780}>
+        <Table.ScrollContainer minWidth={880}>
           <Table verticalSpacing="xs" striped withTableBorder withColumnBorders>
             <Table.Thead>
               <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
-                <Table.Th style={{ width: "14%" }}>Código (Opc.)</Table.Th>
-                <Table.Th style={{ width: "34%" }}>
+                <Table.Th style={{ width: "12%" }}>Código (Opc.)</Table.Th>
+                <Table.Th style={{ width: "26%" }}>
                   Descripción del Ítem
                 </Table.Th>
-                <Table.Th style={{ width: "13%" }}>Unidad</Table.Th>
-                <Table.Th style={{ width: "11%" }}>Cantidad</Table.Th>
-                <Table.Th style={{ width: "13%" }}>Valor Unitario</Table.Th>
-                <Table.Th style={{ width: "11%" }}>Subtotal</Table.Th>
+                <Table.Th style={{ width: "11%" }}>Unidad</Table.Th>
+                <Table.Th style={{ width: "16%" }}>Afect. IGV</Table.Th>
+                <Table.Th style={{ width: "10%" }}>Cantidad</Table.Th>
+                <Table.Th style={{ width: "11%" }}>Valor Unitario</Table.Th>
+                <Table.Th style={{ width: "10%" }}>Subtotal</Table.Th>
                 <Table.Th style={{ width: "4%" }}></Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -1595,6 +1866,17 @@ export const InvoiceCreatePage: React.FC = () => {
                         { value: "NIU", label: "NIU (Unidades)" },
                         { value: "ZZ", label: "ZZ (Servicios)" },
                       ]}
+                      allowDeselect={false}
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <Select
+                      size="xs"
+                      value={item.igv_type || "10"}
+                      onChange={(val) =>
+                        handleItemChange(idx, "igv_type", val || "10")
+                      }
+                      data={IGV_TYPE_OPTIONS}
                       allowDeselect={false}
                     />
                   </Table.Td>
@@ -1963,10 +2245,23 @@ export const InvoiceCreatePage: React.FC = () => {
                 5. Régimen de Detracción
               </Title>
             </Group>
+            {typeCode === "03" && (
+              <Text size="xs" c="orange.8">
+                Norma SUNAT: las Boletas de Venta (03) no están sujetas a
+                detracción SPOT.
+              </Text>
+            )}
           </div>
           <Switch
-            checked={hasDetraction}
+            checked={typeCode === "03" ? false : hasDetraction}
+            disabled={
+              typeCode === "03" || hasPrepayments || appliedAdvances.length > 0
+            }
             onChange={(e) => {
+              if (typeCode === "03") {
+                setHasDetraction(false);
+                return;
+              }
               const checked = e.currentTarget.checked;
               setHasDetraction(checked);
               if (checked) {
@@ -2284,9 +2579,54 @@ export const InvoiceCreatePage: React.FC = () => {
                   Op. Gravada:
                 </Text>
                 <Text size="sm" fw={600} style={{ width: 120 }}>
-                  {currency === "PEN" ? "S/" : "$"} {formatNumber(subtotal)}
+                  {currency === "PEN" ? "S/" : "$"}{" "}
+                  {formatNumber(taxableSubtotal)}
                 </Text>
               </Group>
+              {advanceTotals.exonerated > 0 && (
+                <Group justify="flex-end" gap="xl" mb={4}>
+                  <Text size="sm" c="dimmed">
+                    Op. Exonerada:
+                  </Text>
+                  <Text size="sm" fw={600} style={{ width: 120 }}>
+                    {currency === "PEN" ? "S/" : "$"}{" "}
+                    {formatNumber(advanceTotals.exonerated)}
+                  </Text>
+                </Group>
+              )}
+              {advanceTotals.unaffected > 0 && (
+                <Group justify="flex-end" gap="xl" mb={4}>
+                  <Text size="sm" c="dimmed">
+                    Op. Inafecta:
+                  </Text>
+                  <Text size="sm" fw={600} style={{ width: 120 }}>
+                    {currency === "PEN" ? "S/" : "$"}{" "}
+                    {formatNumber(advanceTotals.unaffected)}
+                  </Text>
+                </Group>
+              )}
+              {advanceTotals.exportation > 0 && (
+                <Group justify="flex-end" gap="xl" mb={4}>
+                  <Text size="sm" c="dimmed">
+                    Op. Exportación:
+                  </Text>
+                  <Text size="sm" fw={600} style={{ width: 120 }}>
+                    {currency === "PEN" ? "S/" : "$"}{" "}
+                    {formatNumber(advanceTotals.exportation)}
+                  </Text>
+                </Group>
+              )}
+              {itemTotalsBreakdown.free > 0 && (
+                <Group justify="flex-end" gap="xl" mb={4}>
+                  <Text size="sm" c="dimmed">
+                    Op. Gratuita:
+                  </Text>
+                  <Text size="sm" fw={600} style={{ width: 120 }}>
+                    {currency === "PEN" ? "S/" : "$"}{" "}
+                    {formatNumber(itemTotalsBreakdown.free)}
+                  </Text>
+                </Group>
+              )}
               <Group justify="flex-end" gap="xl" mb={4}>
                 <Text size="sm" c="dimmed">
                   IGV (18%):

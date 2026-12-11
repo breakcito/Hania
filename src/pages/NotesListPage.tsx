@@ -51,6 +51,9 @@ interface NoteDocument {
   currency: string;
   total: number;
   status: string;
+  sunat_code?: string | null;
+  sunat_description?: string | null;
+  sunat_notes?: string[] | null;
   is_test_mode?: boolean;
   client_doc_number: string;
   client_name: string;
@@ -81,6 +84,8 @@ const getStatusBadgeInfo = (st: string) => {
     case "error":
     case "failed":
       return { label: "Error de comunicación", color: "pink" };
+    case "void_pending":
+      return { label: "Baja en proceso SUNAT", color: "orange" };
     case "voided":
       return { label: "Anulado / Baja", color: "gray" };
     default:
@@ -182,10 +187,13 @@ export const NotesListPage: React.FC = () => {
           body: JSON.stringify({ reason: voidReason.trim() }),
         },
       );
+      const isVoidPending = updatedDoc.status === "void_pending";
       notifications.show({
-        title: "Nota Anulada",
-        message: `${voidDoc.series}-${voidDoc.correlative} fue dada de baja correctamente`,
-        color: "teal",
+        title: isVoidPending ? "Solicitud de Baja Enviada" : "Nota Anulada",
+        message: isVoidPending
+          ? `La solicitud de baja de ${voidDoc.series}-${voidDoc.correlative} fue enviada y está pendiente de confirmación SUNAT.`
+          : `${voidDoc.series}-${voidDoc.correlative} fue dada de baja correctamente`,
+        color: isVoidPending ? "orange" : "teal",
       });
       setNotes((prev) =>
         prev.map((d) => (d.id === updatedDoc.id ? updatedDoc : d)),
@@ -223,17 +231,22 @@ export const NotesListPage: React.FC = () => {
         "processing",
         "waiting_sunat",
       ].includes(updatedDoc.status);
+      const sunatDetail = updatedDoc.sunat_description?.trim();
       if (isStillWaiting) {
         notifications.show({
           title: "Sin cambios",
-          message: "Sigue en espera en el facturador",
+          message: sunatDetail
+            ? `Sigue en espera en el facturador: ${sunatDetail}`
+            : "Sigue en espera en el facturador",
           color: "blue",
         });
       } else {
         const info = getStatusBadgeInfo(updatedDoc.status);
         notifications.show({
           title: "Estado actualizado",
-          message: `Estado actualizado: ${info.label}`,
+          message: sunatDetail
+            ? `${info.label}: ${sunatDetail}`
+            : `Estado actualizado: ${info.label}`,
           color: info.color,
         });
       }
@@ -328,6 +341,7 @@ export const NotesListPage: React.FC = () => {
                   { value: "processing", label: "Enviando / En proceso" },
                   { value: "rejected", label: "Rechazado por SUNAT" },
                   { value: "error", label: "Error de comunicación" },
+                  { value: "void_pending", label: "Baja en proceso SUNAT" },
                   { value: "voided", label: "Anulados / Baja" },
                 ]}
                 w={{ base: "100%", sm: 190 }}
@@ -456,6 +470,53 @@ export const NotesListPage: React.FC = () => {
                         <Badge size="sm" color={badgeInfo.color}>
                           {badgeInfo.label}
                         </Badge>
+                        {doc.sunat_description && (
+                          <Tooltip
+                            label={doc.sunat_description}
+                            multiline
+                            maw={360}
+                            withArrow
+                          >
+                            <Text
+                              size="xs"
+                              c={
+                                ["rejected", "failed", "error"].includes(
+                                  doc.status,
+                                )
+                                  ? "red.7"
+                                  : ["waiting_sunat", "void_pending"].includes(
+                                        doc.status,
+                                      )
+                                    ? "orange.8"
+                                    : "dimmed"
+                              }
+                              lineClamp={2}
+                              mt={4}
+                              maw={260}
+                            >
+                              {doc.sunat_description}
+                            </Text>
+                          </Tooltip>
+                        )}
+                        {Array.isArray(doc.sunat_notes) &&
+                          doc.sunat_notes.length > 0 && (
+                            <Tooltip
+                              label={doc.sunat_notes.join("\n")}
+                              multiline
+                              maw={360}
+                              withArrow
+                            >
+                              <Text
+                                size="11px"
+                                c="orange.8"
+                                lineClamp={2}
+                                mt={2}
+                                maw={260}
+                              >
+                                Obs. SUNAT: {doc.sunat_notes.join(" | ")}
+                              </Text>
+                            </Tooltip>
+                          )}
                       </Table.Td>
 
                       <Table.Td style={{ textAlign: "right" }}>
@@ -524,7 +585,8 @@ export const NotesListPage: React.FC = () => {
                             </Tooltip>
                           )}
 
-                          {doc.status !== "voided" && (
+                          {doc.status !== "voided" &&
+                            doc.status !== "void_pending" && (
                             <Tooltip label="Dar de Baja">
                               <ActionIcon
                                 variant="light"

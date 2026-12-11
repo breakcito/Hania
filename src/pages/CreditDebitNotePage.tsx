@@ -46,6 +46,31 @@ interface NoteInstallmentRow {
   amount: number;
 }
 
+const FREE_IGV_TYPES = new Set([
+  "11",
+  "12",
+  "13",
+  "14",
+  "15",
+  "16",
+  "21",
+  "31",
+  "32",
+  "33",
+  "34",
+  "35",
+  "36",
+  "37",
+]);
+
+const getIgvRate = (igvType?: string): number => {
+  const code = String(igvType || "10").trim();
+  return code === "10" || code === "17" ? 0.18 : 0;
+};
+
+const isFreeIgvType = (igvType?: string): boolean =>
+  FREE_IGV_TYPES.has(String(igvType || "10").trim());
+
 export const CreditDebitNotePage: React.FC = () => {
   const { activeCompany, isTestMode, setHasUnsavedChanges } = useApp();
   const navigate = useNavigate();
@@ -106,6 +131,7 @@ export const CreditDebitNotePage: React.FC = () => {
 
   // Monto ajustado (usado en motivos globales: 01, 02, 03, 04, 06, 08, 09, 10, ND)
   const [amount, setAmount] = useState<number>(0);
+  const [standardIgvType, setStandardIgvType] = useState<string>("10");
   const [description, setDescription] = useState<string>(
     "Por anulación del comprobante",
   );
@@ -118,6 +144,7 @@ export const CreditDebitNotePage: React.FC = () => {
   const isItemDiscountMode = isCreditNote && reasonCode === "05";
   const isValueDecreaseMode = isCreditNote && reasonCode === "09";
   const isPaymentAdjustMode = isCreditNote && reasonCode === "13";
+  const isDescriptionCorrectionMode = isCreditNote && reasonCode === "03";
   const isRucErrorMode = isCreditNote && reasonCode === "02";
 
   const currencySymbol = currency === "PEN" ? "S/" : "$";
@@ -246,10 +273,38 @@ export const CreditDebitNotePage: React.FC = () => {
     setClientDocNumber(doc.client_doc_number || "");
     setClientName(doc.client_name || "");
 
-    const baseAmt = Number(
-      doc.total_taxable || (Number(doc.total || 0) / 1.18).toFixed(2),
-    );
-    setAmount(baseAmt);
+    const taxable = Number(doc.total_taxable) || 0;
+    const exonerated = Number(doc.total_exonerated) || 0;
+    const unaffected = Number(doc.total_unaffected) || 0;
+    const exportation = Number(doc.total_exportation) || 0;
+    const itemsSum = Array.isArray(doc.items)
+      ? doc.items.reduce(
+          (acc: number, it: any) =>
+            acc + (Number(it.unit_value) || 0) * (Number(it.quantity) || 0),
+          0,
+        )
+      : 0;
+    const knownBase = taxable + exonerated + unaffected + exportation;
+    const baseAmt =
+      knownBase > 0
+        ? Number(knownBase.toFixed(2))
+        : itemsSum > 0
+          ? Number(itemsSum.toFixed(2))
+          : Number(doc.total_igv) > 0
+            ? Number((Number(doc.total || 0) / 1.18).toFixed(2))
+            : Number(doc.total || 0);
+
+    const detectedIgvType =
+      doc.items?.[0]?.igv_type ||
+      (exonerated > 0 && taxable === 0
+        ? "20"
+        : unaffected > 0 && taxable === 0
+          ? "30"
+          : exportation > 0 && taxable === 0
+            ? "40"
+            : "10");
+    setStandardIgvType(detectedIgvType);
+    setAmount(isCreditNote && reasonCode === "03" ? 0 : baseAmt);
 
     // Mapear ítems del comprobante original
     const mappedItems: NoteItemRow[] = Array.isArray(doc.items)
@@ -263,7 +318,7 @@ export const CreditDebitNotePage: React.FC = () => {
           original_unit_value: Number(it.unit_value) || 0,
           unit_value: Number(it.unit_value) || 0,
           discount_amount: 0,
-          igv_type: it.igv_type || "10",
+          igv_type: it.igv_type || detectedIgvType,
         }))
       : [];
     setNoteItems(mappedItems);
@@ -364,6 +419,9 @@ export const CreditDebitNotePage: React.FC = () => {
   const handleReasonChange = (codeVal: string | null) => {
     if (!codeVal) return;
     setReasonCode(codeVal);
+    if (noteType === "07" && codeVal === "03") {
+      setAmount(0);
+    }
     const found = currentReasonsList.find((r) => r.code === codeVal);
     if (found) setReasonDesc(found.name);
   };
@@ -382,7 +440,7 @@ export const CreditDebitNotePage: React.FC = () => {
         original_unit_value: 0,
         unit_value: 0,
         discount_amount: 0,
-        igv_type: "10",
+        igv_type: standardIgvType || "10",
       },
     ]);
   };
@@ -457,7 +515,30 @@ export const CreditDebitNotePage: React.FC = () => {
     return Number(amount || 0);
   })();
 
-  const computedIgv = computedBaseAmount * 0.18;
+  const computedIgv = (() => {
+    if (isPaymentAdjustMode) {
+      return 0;
+    }
+    if (isItemReturnMode) {
+      return noteItems
+        .filter((it) => it.selected)
+        .reduce((acc, it) => {
+          const base =
+            (Number(it.quantity) || 0) * (Number(it.unit_value) || 0);
+          return acc + base * getIgvRate(it.igv_type);
+        }, 0);
+    }
+    if (isItemDiscountMode) {
+      return noteItems
+        .filter((it) => it.selected)
+        .reduce(
+          (acc, it) =>
+            acc + (Number(it.discount_amount) || 0) * getIgvRate(it.igv_type),
+          0,
+        );
+    }
+    return computedBaseAmount * getIgvRate(standardIgvType);
+  })();
   const computedTotal = computedBaseAmount + computedIgv;
   const adjustedCreditTotal = noteInstallments.reduce(
     (acc, i) => acc + (Number(i.amount) || 0),
@@ -526,7 +607,7 @@ export const CreditDebitNotePage: React.FC = () => {
         });
         return;
       }
-    } else if (computedBaseAmount <= 0) {
+    } else if (!isDescriptionCorrectionMode && computedBaseAmount <= 0) {
       notifications.show({
         title: "Monto inválido",
         message: "El monto ajustado debe ser mayor a 0",
@@ -551,17 +632,20 @@ export const CreditDebitNotePage: React.FC = () => {
           .filter((it) => it.selected && it.quantity > 0 && it.unit_value > 0)
           .map((it) => {
             const base = Number(it.quantity) * Number(it.unit_value);
-            const itemIgv = base * 0.18;
+            const igvType = it.igv_type || "10";
+            const rate = getIgvRate(igvType);
+            const itemIgv = base * rate;
+            const itemTotal = isFreeIgvType(igvType) ? 0 : base + itemIgv;
             return {
               internal_code: it.internal_code.trim() || undefined,
               description: it.description.trim() || "Devolución por ítem",
               unit_code: it.unit_code || "NIU",
               quantity: Number(it.quantity),
               unit_value: Number(it.unit_value),
-              unit_price: Number((Number(it.unit_value) * 1.18).toFixed(6)),
-              igv_type: it.igv_type || "10",
+              unit_price: Number((Number(it.unit_value) * (1 + rate)).toFixed(6)),
+              igv_type: igvType,
               igv_amount: Number(itemIgv.toFixed(6)),
-              total: Number((base + itemIgv).toFixed(6)),
+              total: Number(itemTotal.toFixed(6)),
             };
           });
       } else if (isItemDiscountMode) {
@@ -569,15 +653,17 @@ export const CreditDebitNotePage: React.FC = () => {
           .filter((it) => it.selected && it.discount_amount > 0)
           .map((it) => {
             const disc = Number(it.discount_amount);
-            const itemIgv = disc * 0.18;
+            const igvType = it.igv_type || "10";
+            const rate = getIgvRate(igvType);
+            const itemIgv = disc * rate;
             return {
               internal_code: it.internal_code.trim() || undefined,
               description: `Descuento por ítem: ${it.description.trim() || "Ítem"}`,
               unit_code: it.unit_code || "NIU",
               quantity: 1,
               unit_value: Number(disc.toFixed(6)),
-              unit_price: Number((disc * 1.18).toFixed(6)),
-              igv_type: it.igv_type || "10",
+              unit_price: Number((disc * (1 + rate)).toFixed(6)),
+              igv_type: igvType,
               igv_amount: Number(itemIgv.toFixed(6)),
               total: Number((disc + itemIgv).toFixed(6)),
             };
@@ -599,7 +685,7 @@ export const CreditDebitNotePage: React.FC = () => {
                   original_unit_value: 0,
                   unit_value: 0,
                   discount_amount: 0,
-                  igv_type: "10",
+                  igv_type: standardIgvType || "10",
                 },
               ];
         payloadItems = refItems.map((it) => ({
@@ -610,7 +696,7 @@ export const CreditDebitNotePage: React.FC = () => {
           quantity: Number(it.quantity) || 1,
           unit_value: 0,
           unit_price: 0,
-          igv_type: it.igv_type || "10",
+          igv_type: it.igv_type || standardIgvType || "10",
           igv_amount: 0,
           total: 0,
         }));
@@ -619,16 +705,22 @@ export const CreditDebitNotePage: React.FC = () => {
           isCreditNote && reasonCode === "03"
             ? `CORRECCIÓN DE DESCRIPCIÓN — DICE: ${diceText.trim()} | DEBE DECIR: ${debeDecirText.trim()}`
             : description || reasonDesc;
+        const igvType = standardIgvType || "10";
+        const rate = getIgvRate(igvType);
+        const itemIgv = computedBaseAmount * rate;
+        const itemTotal = isFreeIgvType(igvType)
+          ? 0
+          : computedBaseAmount + itemIgv;
         payloadItems = [
           {
             description: finalItemDescription,
             unit_code: "ZZ",
             quantity: 1,
             unit_value: computedBaseAmount,
-            unit_price: Number((computedBaseAmount * 1.18).toFixed(4)),
-            igv_type: "10",
-            igv_amount: computedIgv,
-            total: computedTotal,
+            unit_price: Number((computedBaseAmount * (1 + rate)).toFixed(4)),
+            igv_type: igvType,
+            igv_amount: Number(itemIgv.toFixed(6)),
+            total: Number(itemTotal.toFixed(6)),
           },
         ];
       }
@@ -1123,7 +1215,7 @@ export const CreditDebitNotePage: React.FC = () => {
                           const rowTotal =
                             (Number(it.quantity) || 0) *
                             (Number(it.unit_value) || 0) *
-                            1.18;
+                            (1 + getIgvRate(it.igv_type));
                           return (
                             <Table.Tr key={idx}>
                               <Table.Td>
@@ -1249,7 +1341,8 @@ export const CreditDebitNotePage: React.FC = () => {
                       ) : (
                         noteItems.map((it, idx) => {
                           const discWithIgv =
-                            (Number(it.discount_amount) || 0) * 1.18;
+                            (Number(it.discount_amount) || 0) *
+                            (1 + getIgvRate(it.igv_type));
                           return (
                             <Table.Tr key={idx}>
                               <Table.Td>
@@ -1470,20 +1563,39 @@ export const CreditDebitNotePage: React.FC = () => {
               !isItemDiscountMode &&
               !isPaymentAdjustMode && (
                 <>
-                  <NumberInput
-                    label={
-                      isValueDecreaseMode
-                        ? `Monto de Disminución sin IGV (${currencySymbol})`
-                        : `Base Imponible / Monto sin IGV (${currencySymbol})`
-                    }
-                    placeholder="0.00"
-                    value={amount}
-                    onChange={(val) => setAmount(Number(val) || 0)}
-                    decimalScale={2}
-                    min={0}
-                    required
-                    mb="sm"
-                  />
+                  <Grid mb="sm">
+                    <Grid.Col span={{ base: 12, sm: 7 }}>
+                      <NumberInput
+                        label={
+                          isValueDecreaseMode
+                            ? `Monto de Disminución sin IGV (${currencySymbol})`
+                            : isDescriptionCorrectionMode
+                              ? `Base / Monto (${currencySymbol}) — 0.00 para corrección de descripción`
+                              : `Base Imponible / Valor Venta (${currencySymbol})`
+                        }
+                        placeholder="0.00"
+                        value={amount}
+                        onChange={(val) => setAmount(Number(val) || 0)}
+                        decimalScale={2}
+                        min={0}
+                        required={!isDescriptionCorrectionMode}
+                      />
+                    </Grid.Col>
+                    <Grid.Col span={{ base: 12, sm: 5 }}>
+                      <Select
+                        label="Afectación IGV"
+                        value={standardIgvType}
+                        onChange={(val) => setStandardIgvType(val || "10")}
+                        data={[
+                          { value: "10", label: "10 - Gravado (18%)" },
+                          { value: "20", label: "20 - Exonerado (0%)" },
+                          { value: "30", label: "30 - Inafecto (0%)" },
+                          { value: "40", label: "40 - Exportación (0%)" },
+                        ]}
+                        allowDeselect={false}
+                      />
+                    </Grid.Col>
+                  </Grid>
 
                   <TextInput
                     label="Descripción del Ítem a Ajustar"
@@ -1532,7 +1644,13 @@ export const CreditDebitNotePage: React.FC = () => {
                 <>
                   <Group justify="space-between" mb={4}>
                     <Text size="xs" c="dimmed">
-                      Base Gravada:
+                      {standardIgvType === "20"
+                        ? "Valor Exonerado:"
+                        : standardIgvType === "30"
+                          ? "Valor Inafecto:"
+                          : standardIgvType === "40"
+                            ? "Valor Exportación:"
+                            : "Base / Valor:"}
                     </Text>
                     <Text size="sm" fw={600}>
                       {currencySymbol} {formatNumber(computedBaseAmount)}
@@ -1540,7 +1658,13 @@ export const CreditDebitNotePage: React.FC = () => {
                   </Group>
                   <Group justify="space-between" mb={4}>
                     <Text size="xs" c="dimmed">
-                      I.G.V. (18%):
+                      I.G.V. (
+                      {computedIgv > 0 ||
+                      standardIgvType === "10" ||
+                      standardIgvType === "17"
+                        ? "18%"
+                        : "0%"}
+                      ):
                     </Text>
                     <Text size="sm" fw={600}>
                       {currencySymbol} {formatNumber(computedIgv)}
