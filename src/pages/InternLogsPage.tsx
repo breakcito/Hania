@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ActionIcon,
   Alert,
@@ -86,9 +92,23 @@ function getStatusCodeColor(code?: number | null): string {
 
 function formatTimestamp(raw?: string): string {
   if (!raw) return "-";
-  return raw.replace("T", " ").replace("Z", "");
-}
 
+  // Cambiamos el espacio por "T" para evitar que Safari devuelva Invalid Date
+  const date = new Date(raw.replace(" ", "T"));
+  if (isNaN(date.getTime())) return "-";
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  const hours = pad(date.getHours());
+  const minutes = pad(date.getMinutes());
+  const seconds = pad(date.getSeconds());
+
+  const day = pad(date.getDate());
+  const month = pad(date.getMonth() + 1);
+  const year = String(date.getFullYear()).slice(-2);
+
+  return `${hours}:${minutes}:${seconds} ${day}/${month}/${year}`;
+}
 function formatContextJson(ctx: unknown): string {
   if (ctx === null || ctx === undefined) return "{}";
   if (typeof ctx === "string") {
@@ -196,7 +216,9 @@ export const InternLogsPage: React.FC = () => {
           .map((item) => item.channel)
           .filter((c): c is string => Boolean(c));
         setObservedChannels((prev) =>
-          Array.from(new Set([...prev, ...apiChannels, ...itemChannels])).sort(),
+          Array.from(
+            new Set([...prev, ...apiChannels, ...itemChannels]),
+          ).sort(),
         );
       } catch (err: unknown) {
         if (seq !== loadSeqRef.current) return;
@@ -485,7 +507,10 @@ export const InternLogsPage: React.FC = () => {
                       <Table.Td>
                         <Text
                           size="xs"
-                          style={{ fontFamily: "monospace", whiteSpace: "nowrap" }}
+                          style={{
+                            fontFamily: "monospace",
+                            whiteSpace: "nowrap",
+                          }}
                         >
                           {ts}
                         </Text>
@@ -542,7 +567,9 @@ export const InternLogsPage: React.FC = () => {
                           c="dimmed"
                           style={{ fontFamily: "monospace" }}
                         >
-                          {log.duration_ms != null ? `${log.duration_ms} ms` : "-"}
+                          {log.duration_ms != null
+                            ? `${log.duration_ms} ms`
+                            : "-"}
                         </Text>
                       </Table.Td>
                       <Table.Td
@@ -709,9 +736,7 @@ export const InternLogsPage: React.FC = () => {
             </Group>
 
             <ScrollArea h={420} offsetScrollbars>
-              <Code block>
-                {formatContextJson(selectedLog.context ?? {})}
-              </Code>
+              <Code block>{formatContextJson(selectedLog.context ?? {})}</Code>
             </ScrollArea>
           </Stack>
         )}
