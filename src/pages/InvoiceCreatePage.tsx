@@ -98,7 +98,12 @@ export const DEFAULT_INVOICE_OBSERVATION =
 const ZHAOUSUN_RUC = "20610881531";
 
 export const InvoiceCreatePage: React.FC = () => {
-  const { activeCompany, isTestMode, setHasUnsavedChanges, confirmLeaveIfDirty } = useApp();
+  const {
+    activeCompany,
+    isTestMode,
+    setHasUnsavedChanges,
+    confirmLeaveIfDirty,
+  } = useApp();
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -328,9 +333,7 @@ export const InvoiceCreatePage: React.FC = () => {
             Number(first.unit_price) ||
             (unitVal > 0 ? unitVal * (1 + igvRate) : 0);
           const igvAmt = unitVal * igvRate * qty;
-          const total = isFreeIgvType(itemIgvType)
-            ? 0
-            : unitVal * qty + igvAmt;
+          const total = isFreeIgvType(itemIgvType) ? 0 : unitVal * qty + igvAmt;
 
           const initialItem = {
             product_id: first.id,
@@ -517,7 +520,9 @@ export const InvoiceCreatePage: React.FC = () => {
 
   // Marcar formulario con cambios sin guardar si ya ingresó cliente o ítems
   useEffect(() => {
-    const dirty = Boolean(clientDocNumber.trim() || clientName.trim() || items.length > 0);
+    const dirty = Boolean(
+      clientDocNumber.trim() || clientName.trim() || items.length > 0,
+    );
     setHasUnsavedChanges(dirty);
     return () => setHasUnsavedChanges(false);
   }, [clientDocNumber, clientName, items.length, setHasUnsavedChanges]);
@@ -531,8 +536,13 @@ export const InvoiceCreatePage: React.FC = () => {
 
   // Búsqueda en SUNAT / RENIEC
   const lastLookedUpClientRef = React.useRef<string>("");
-  const handleLookupClient = async (overrideDoc?: unknown, overrideType?: string) => {
-    const doc = (typeof overrideDoc === "string" ? overrideDoc : clientDocNumber).trim();
+  const handleLookupClient = async (
+    overrideDoc?: unknown,
+    overrideType?: string,
+  ) => {
+    const doc = (
+      typeof overrideDoc === "string" ? overrideDoc : clientDocNumber
+    ).trim();
     const docType = overrideType ?? clientDocType;
     if (!doc) {
       notifications.show({
@@ -587,8 +597,13 @@ export const InvoiceCreatePage: React.FC = () => {
   // Auto-búsqueda al completar 11 dígitos (RUC) o 8 dígitos (DNI)
   useEffect(() => {
     const clean = clientDocNumber.trim();
-    const expectedLen = clientDocType === "6" ? 11 : clientDocType === "1" ? 8 : 0;
-    if (expectedLen > 0 && clean.length === expectedLen && /^\d+$/.test(clean)) {
+    const expectedLen =
+      clientDocType === "6" ? 11 : clientDocType === "1" ? 8 : 0;
+    if (
+      expectedLen > 0 &&
+      clean.length === expectedLen &&
+      /^\d+$/.test(clean)
+    ) {
       const key = `${clientDocType}:${clean}`;
       if (lastLookedUpClientRef.current !== key) {
         lastLookedUpClientRef.current = key;
@@ -630,7 +645,11 @@ export const InvoiceCreatePage: React.FC = () => {
     } catch {
       setClientEstablishments([]);
     }
-    if (typeCode === "01" && c.credit_days_default && c.credit_days_default > 0) {
+    if (
+      typeCode === "01" &&
+      c.credit_days_default &&
+      c.credit_days_default > 0
+    ) {
       setPaymentMethod("credito");
       setCreditDueDate(addDaysLocalIso(c.credit_days_default));
       notifications.show({
@@ -917,7 +936,14 @@ export const InvoiceCreatePage: React.FC = () => {
       }
       return acc;
     },
-    { taxable: 0, exonerated: 0, unaffected: 0, exportation: 0, free: 0, igv: 0 },
+    {
+      taxable: 0,
+      exonerated: 0,
+      unaffected: 0,
+      exportation: 0,
+      free: 0,
+      igv: 0,
+    },
   );
   const grossSubtotal =
     itemTotalsBreakdown.taxable +
@@ -979,8 +1005,7 @@ export const InvoiceCreatePage: React.FC = () => {
       taxableAdvGross > 0
         ? Math.max(0, q2(rawTaxable - advTaxableBase))
         : q2(rawTaxable);
-    const finalIgv =
-      taxableAdvGross > 0 ? q2(finalTaxable * 0.18) : q2(rawIgv);
+    const finalIgv = taxableAdvGross > 0 ? q2(finalTaxable * 0.18) : q2(rawIgv);
 
     let finalExo = q2(rawExo);
     let finalUnaff = q2(rawUnaff);
@@ -1197,7 +1222,9 @@ export const InvoiceCreatePage: React.FC = () => {
               ? `${baseDesc} ${ADVANCE_DESCRIPTION_SUFFIX}`.trim()
               : baseDesc;
           return {
-            internal_code: it.internal_code ? it.internal_code.trim() : undefined,
+            internal_code: it.internal_code
+              ? it.internal_code.trim()
+              : undefined,
             description: finalDesc,
             unit_code: it.unit_code,
             quantity: Number(it.quantity),
@@ -1394,7 +1421,7 @@ export const InvoiceCreatePage: React.FC = () => {
           />
         </Group>
         <Grid gap="sm">
-          <Grid.Col span={{ base: 12, sm: 6, md: 4, lg: 3, xl: 1.9 }}>
+          <Grid.Col span={{ base: 12, sm: 6, md: 4, lg: 3, xl: 1.2 }}>
             <Select
               size="xs"
               label="Tipo de Comprobante"
@@ -1407,7 +1434,7 @@ export const InvoiceCreatePage: React.FC = () => {
               allowDeselect={false}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 6, md: 4, lg: 2, xl: 1.2 }}>
+          <Grid.Col span={{ base: 6, sm: 6, md: 4, lg: 2, xl: 1 }}>
             <Select
               size="xs"
               label="Serie"
@@ -1430,7 +1457,7 @@ export const InvoiceCreatePage: React.FC = () => {
             />
             {nextCorrelativePreview && (
               <Text size="xs" c="teal.7" fw={700} mt={2}>
-                Próximo: {nextCorrelativePreview}
+                Próx: {nextCorrelativePreview}
               </Text>
             )}
           </Grid.Col>
@@ -1440,7 +1467,7 @@ export const InvoiceCreatePage: React.FC = () => {
               sm: 6,
               md: 4,
               lg: currency === "USD" ? 2.5 : 3,
-              xl: 1.5,
+              xl: 1,
             }}
           >
             <Select
@@ -1456,7 +1483,7 @@ export const InvoiceCreatePage: React.FC = () => {
             />
           </Grid.Col>
           {currency === "USD" && (
-            <Grid.Col span={{ base: 6, sm: 6, md: 3, lg: 2, xl: 1.2 }}>
+            <Grid.Col span={{ base: 6, sm: 6, md: 3, lg: 2, xl: 1 }}>
               <NumberInput
                 size="xs"
                 label={loadingExchangeRate ? "TC (cargando...)" : "TC Venta"}
@@ -1474,7 +1501,7 @@ export const InvoiceCreatePage: React.FC = () => {
               sm: 6,
               md: 4,
               lg: currency === "USD" ? 2.5 : 4,
-              xl: currency === "USD" ? 1.6 : 1.9,
+              xl: currency === "USD" ? 1 : 1.2,
             }}
           >
             <TextInput
@@ -1493,7 +1520,7 @@ export const InvoiceCreatePage: React.FC = () => {
               sm: 6,
               md: currency === "USD" ? 5 : 4,
               lg: 4,
-              xl: currency === "USD" ? 1.5 : 1.8,
+              xl: currency === "USD" ? 1 : 1.3,
             }}
           >
             <Select
@@ -1534,7 +1561,7 @@ export const InvoiceCreatePage: React.FC = () => {
               sm: 6,
               md: currency === "USD" ? 6 : 4,
               lg: 4,
-              xl: currency === "USD" ? 1.5 : 1.7,
+              xl: currency === "USD" ? 1.2 : 1.5,
             }}
           >
             <TextInput
@@ -1554,7 +1581,7 @@ export const InvoiceCreatePage: React.FC = () => {
               sm: 6,
               md: currency === "USD" ? 6 : 12,
               lg: 4,
-              xl: currency === "USD" ? 1.6 : 2.0,
+              xl: currency === "USD" ? 2 : 2.2,
             }}
           >
             <Select
@@ -1571,89 +1598,77 @@ export const InvoiceCreatePage: React.FC = () => {
             />
           </Grid.Col>
           {typeCode !== "03" && paymentMethod === "credito" && netToPay > 0 && (
-            <Grid.Col span={12}>
-              <Box
-                p="xs"
-                style={{
-                  backgroundColor: "#F8FAFC",
-                  borderRadius: 8,
-                  border: "1px solid #E2E8F0",
-                }}
-              >
-                <Group gap="md" wrap="wrap" align="flex-end">
-                  <TextInput
-                    label={
-                      creditInstallmentsCount > 1
-                        ? "Vencimiento Cuota 1"
-                        : "Fecha de Vencimiento"
-                    }
-                    type="date"
-                    size="xs"
-                    value={creditDueDate}
-                    onChange={(e) =>
-                      setCreditDueDate(e.currentTarget.value.toUpperCase())
-                    }
-                  />
-                  <NumberInput
-                    label="N° de Cuotas"
-                    size="xs"
-                    min={1}
-                    max={60}
-                    allowDecimal={false}
-                    value={creditInstallmentsCount}
-                    onChange={(val) =>
-                      setCreditInstallmentsCount(Math.max(1, Number(val) || 1))
-                    }
-                    w={110}
-                  />
-                  <Text size="xs" c="dimmed" pb={4}>
-                    Monto neto pendiente:{" "}
-                    <b>
-                      {currency === "PEN" ? "S/" : "$"}{" "}
-                      {hasDetraction
-                        ? formatNumber(netToPay)
-                        : formatNumber(total)}
-                    </b>
-                    {creditInstallmentsCount > 1
-                      ? ` (${creditInstallmentsCount} cuotas)`
-                      : ""}
-                  </Text>
+            <Grid.Col span={2.2}>
+              <Group gap="md" wrap="wrap" align="flex-end">
+                <TextInput
+                  label={
+                    creditInstallmentsCount > 1
+                      ? "Vencimiento Cuota 1"
+                      : "Fecha de Vencimiento"
+                  }
+                  type="date"
+                  size="xs"
+                  value={creditDueDate}
+                  onChange={(e) =>
+                    setCreditDueDate(e.currentTarget.value.toUpperCase())
+                  }
+                />
+                <NumberInput
+                  label="N° de Cuotas"
+                  size="xs"
+                  min={1}
+                  max={60}
+                  allowDecimal={false}
+                  value={creditInstallmentsCount}
+                  onChange={(val) =>
+                    setCreditInstallmentsCount(Math.max(1, Number(val) || 1))
+                  }
+                  w={110}
+                />
+                <Text size="xs" c="dimmed" mt={-14}>
+                  Monto neto pendiente:{" "}
+                  <b>
+                    {currency === "PEN" ? "S/" : "$"}{" "}
+                    {hasDetraction
+                      ? formatNumber(netToPay)
+                      : formatNumber(total)}
+                  </b>
+                  {creditInstallmentsCount > 1
+                    ? ` (${creditInstallmentsCount} cuotas)`
+                    : ""}
+                </Text>
+              </Group>
+              {creditInstallmentsCount > 1 && (
+                <Group gap="xs" wrap="wrap" mt="xs">
+                  {Array.from({ length: creditInstallmentsCount }, (_, idx) => (
+                    <TextInput
+                      key={idx}
+                      label={`Cuota ${idx + 1}`}
+                      type="date"
+                      size="xs"
+                      value={
+                        idx === 0
+                          ? creditDueDate
+                          : creditInstallmentDates[idx] ||
+                            addDaysIso(creditDueDate, idx * 30)
+                      }
+                      onChange={(e) => {
+                        const nextVal = e.currentTarget.value;
+                        if (idx === 0) {
+                          setCreditDueDate(nextVal);
+                        } else {
+                          setCreditInstallmentDates((prev) => {
+                            const next = [...prev];
+                            next[idx] = nextVal;
+                            return next;
+                          });
+                        }
+                      }}
+                      w={145}
+                    />
+                  ))}
                 </Group>
-                {creditInstallmentsCount > 1 && (
-                  <Group gap="xs" wrap="wrap" mt="xs">
-                    {Array.from(
-                      { length: creditInstallmentsCount },
-                      (_, idx) => (
-                        <TextInput
-                          key={idx}
-                          label={`Cuota ${idx + 1}`}
-                          type="date"
-                          size="xs"
-                          value={
-                            idx === 0
-                              ? creditDueDate
-                              : creditInstallmentDates[idx] ||
-                                addDaysIso(creditDueDate, idx * 30)
-                          }
-                          onChange={(e) => {
-                            const nextVal = e.currentTarget.value;
-                            if (idx === 0) {
-                              setCreditDueDate(nextVal);
-                            } else {
-                              setCreditInstallmentDates((prev) => {
-                                const next = [...prev];
-                                next[idx] = nextVal;
-                                return next;
-                              });
-                            }
-                          }}
-                          w={145}
-                        />
-                      ),
-                    )}
-                  </Group>
-                )}
-              </Box>
+              )}
             </Grid.Col>
           )}
         </Grid>
@@ -1709,7 +1724,15 @@ export const InvoiceCreatePage: React.FC = () => {
           </Group>
         </Group>
         <Grid gap="sm">
-          <Grid.Col span={{ base: 12, sm: 4, md: 3, lg: 2.5, xl: 2 }}>
+          <Grid.Col
+            span={{
+              base: 12,
+              sm: 5,
+              md: 3,
+              lg: 2,
+              xl: clientEstablishments.length > 0 ? 2 : 1.5,
+            }}
+          >
             <Select
               size="xs"
               label="Tipo Documento"
@@ -1724,7 +1747,16 @@ export const InvoiceCreatePage: React.FC = () => {
               allowDeselect={false}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 8, md: 4, lg: 3, xl: 2 }}>
+
+          <Grid.Col
+            span={{
+              base: 12,
+              sm: 7,
+              md: 3.5,
+              lg: 2.5,
+              xl: clientEstablishments.length > 0 ? 2.5 : 1.5,
+            }}
+          >
             <TextInput
               size="xs"
               label="Número de Documento"
@@ -1753,7 +1785,16 @@ export const InvoiceCreatePage: React.FC = () => {
               }
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 12, md: 5, lg: 6.5, xl: 8 }}>
+
+          <Grid.Col
+            span={{
+              base: 12,
+              sm: 12,
+              md: 5.5,
+              lg: 7.5,
+              xl: clientEstablishments.length > 0 ? 7.5 : 3.5,
+            }}
+          >
             <TextInput
               size="xs"
               label="Razón Social o Nombre Completo"
@@ -1765,13 +1806,14 @@ export const InvoiceCreatePage: React.FC = () => {
               required
             />
           </Grid.Col>
+
           <Grid.Col
             span={{
               base: 12,
               sm: clientEstablishments.length > 0 ? 12 : 7,
               md: clientEstablishments.length > 0 ? 5 : 7,
               lg: clientEstablishments.length > 0 ? 5 : 8,
-              xl: clientEstablishments.length > 0 ? 5.5 : 8,
+              xl: clientEstablishments.length > 0 ? 5 : 3.5,
             }}
           >
             <TextInput
@@ -1784,8 +1826,9 @@ export const InvoiceCreatePage: React.FC = () => {
               }
             />
           </Grid.Col>
+
           {clientEstablishments.length > 0 && (
-            <Grid.Col span={{ base: 12, sm: 6, md: 3, lg: 3.5, xl: 3 }}>
+            <Grid.Col span={{ base: 12, sm: 6, md: 3.5, lg: 3.5, xl: 3.5 }}>
               <Select
                 size="xs"
                 label="Establecimiento Registrado"
@@ -1803,13 +1846,14 @@ export const InvoiceCreatePage: React.FC = () => {
               />
             </Grid.Col>
           )}
+
           <Grid.Col
             span={{
               base: 12,
               sm: clientEstablishments.length > 0 ? 6 : 5,
-              md: clientEstablishments.length > 0 ? 4 : 5,
+              md: clientEstablishments.length > 0 ? 3.5 : 5,
               lg: clientEstablishments.length > 0 ? 3.5 : 4,
-              xl: clientEstablishments.length > 0 ? 3.5 : 4,
+              xl: clientEstablishments.length > 0 ? 3.5 : 2,
             }}
           >
             <TextInput
@@ -2360,9 +2404,7 @@ export const InvoiceCreatePage: React.FC = () => {
             }}
           >
             <Grid gap="sm" align="flex-end">
-              <Grid.Col
-                span={{ base: 12, sm: 6, md: 6, lg: 4.5, xl: 4.5 }}
-              >
+              <Grid.Col span={{ base: 12, sm: 6, md: 6, lg: 4.5, xl: 2.5 }}>
                 <Select
                   size="xs"
                   label="Bien o Servicio (Código)"
@@ -2406,7 +2448,8 @@ export const InvoiceCreatePage: React.FC = () => {
                   allowDeselect={false}
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 6, md: 6, lg: 3, xl: 2.5 }}>
+
+              <Grid.Col span={{ base: 12, sm: 6, md: 6, lg: 3, xl: 1.8 }}>
                 <Select
                   size="xs"
                   label="Medio de Pago"
@@ -2419,7 +2462,8 @@ export const InvoiceCreatePage: React.FC = () => {
                   allowDeselect={false}
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 8, md: 8, lg: 3, xl: 3.5 }}>
+
+              <Grid.Col span={{ base: 12, sm: 8, md: 8, lg: 3, xl: 2.2 }}>
                 <Select
                   size="xs"
                   label="Cuenta Banco de la Nación"
@@ -2434,7 +2478,8 @@ export const InvoiceCreatePage: React.FC = () => {
                   allowDeselect={false}
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 6, sm: 4, md: 4, lg: 1.5, xl: 1.5 }}>
+
+              <Grid.Col span={{ base: 12, sm: 4, md: 4, lg: 1.5, xl: 1 }}>
                 <NumberInput
                   size="xs"
                   label="Tasa (%)"
@@ -2444,14 +2489,10 @@ export const InvoiceCreatePage: React.FC = () => {
                   max={30}
                 />
               </Grid.Col>
-              <Grid.Col span={12}>
-                <Group
-                  justify="flex-end"
-                  gap="md"
-                  wrap="wrap"
-                  pt="xs"
-                  style={{ borderTop: "1px dashed #FCD34D" }}
-                >
+
+              {/* Montos: siempre a la extrema derecha en cualquier fila */}
+              <Grid.Col span={{ base: 12, xl: "content" }} ml={{ xl: "auto" }}>
+                <Group justify="flex-end" gap="md" wrap="wrap">
                   {currency === "USD" ? (
                     <>
                       <Box style={{ textAlign: "right" }}>
@@ -2473,7 +2514,7 @@ export const InvoiceCreatePage: React.FC = () => {
                         }}
                       >
                         <Text size="xs" fw={700} c="orange.9">
-                          Detracción a pagar en Soles (TC{" "}
+                          Detracción Soles (TC{" "}
                           {formatNumber(exchangeRate, 3, 3)})
                         </Text>
                         <Text
