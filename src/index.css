@@ -38,3 +38,13 @@
 [data-position="top-center"] > div > * {
   margin-top: 0 !important;
 }
+
+.mantine-InputWrapper-description,
+.mantine-Input-description {
+  font-size: 0.8rem
+}
+
+/* Para el modo claro (light mode) */
+:root[data-mantine-color-scheme='light'] {
+  --mantine-color-dimmed: #717571; /* Por defecto es gray-6 (#868e96) */
+}

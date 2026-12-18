@@ -1153,7 +1153,7 @@ export const CompaniesPage: React.FC = () => {
               <Stack gap="xs">
                 <Text size="sm" c="dimmed">
                   {isUpdatingFacturador
-                    ? "Credenciales cargadas desde Haniafacs. Modifique solo lo que necesite actualizar."
+                    ? "Modifique solo lo que necesite actualizar."
                     : "La facturación se habilitará automáticamente cuando complete Usuario SOL, Clave SOL, Certificado Digital y su contraseña."}
                 </Text>
 
@@ -1279,7 +1279,9 @@ export const CompaniesPage: React.FC = () => {
                   placeholder="Ej. Facturación Mi Empresa S.A.C."
                   description="Nombre con el que aparecerán los correos enviados al cliente"
                   value={mailFromName}
-                  onChange={(e) => setMailFromName(e.currentTarget.value.toUpperCase())}
+                  onChange={(e) =>
+                    setMailFromName(e.currentTarget.value.toUpperCase())
+                  }
                   disabled={isLoadingFacturadorConfig}
                 />
 

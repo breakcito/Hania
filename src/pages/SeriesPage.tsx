@@ -421,7 +421,7 @@ export const SeriesPage: React.FC = () => {
                           <Hash size={16} color="#475569" />
                           <Text
                             fw={700}
-                            size="md"
+                            size="sm"
                             style={{ fontFamily: "monospace" }}
                           >
                             {ser.series}
@@ -438,7 +438,7 @@ export const SeriesPage: React.FC = () => {
                         </Text>
                       </Table.Td>
                       <Table.Td style={{ textAlign: "center" }}>
-                        <Badge color="teal" variant="filled" size="sm">
+                        <Badge color="teal" variant="filled" size="md">
                           {ser.series}-{String(nextCorr).padStart(8, "0")}
                         </Badge>
                       </Table.Td>
@@ -449,11 +449,11 @@ export const SeriesPage: React.FC = () => {
                       </Table.Td>
                       <Table.Td>
                         {ser.is_active ? (
-                          <Badge color="green" size="xs">
+                          <Badge color="green" size="sm">
                             Activa
                           </Badge>
                         ) : (
-                          <Badge color="gray" size="xs">
+                          <Badge color="gray" size="sm">
                             Inactiva
                           </Badge>
                         )}

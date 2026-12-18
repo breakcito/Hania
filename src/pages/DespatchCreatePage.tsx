@@ -707,9 +707,7 @@ export const DespatchCreatePage: React.FC = () => {
 
   // Buscar RUC/DNI para Nuevo Destinatario
   const handleLookupNewRecipient = async (overrideDoc?: unknown) => {
-    const doc = (
-      typeof overrideDoc === "string" ? overrideDoc : nrRuc
-    ).trim();
+    const doc = (typeof overrideDoc === "string" ? overrideDoc : nrRuc).trim();
     if (!/^\d{8}$/.test(doc) && !/^\d{11}$/.test(doc)) {
       notifications.show({
         title: "Atención",
@@ -780,7 +778,9 @@ export const DespatchCreatePage: React.FC = () => {
     } catch (err: unknown) {
       if (newRecipientLookupSeqRef.current !== seq) return;
       const msg =
-        err instanceof Error ? err.message : "No se pudo consultar el documento";
+        err instanceof Error
+          ? err.message
+          : "No se pudo consultar el documento";
       notifications.show({
         title: "No encontrado",
         message: msg,
@@ -795,9 +795,7 @@ export const DespatchCreatePage: React.FC = () => {
 
   // Buscar RUC en SUNAT para Nuevo Transportista
   const handleLookupNewCarrierRuc = async (overrideRuc?: unknown) => {
-    const ruc = (
-      typeof overrideRuc === "string" ? overrideRuc : ncRuc
-    ).trim();
+    const ruc = (typeof overrideRuc === "string" ? overrideRuc : ncRuc).trim();
     if (!/^\d{11}$/.test(ruc)) {
       notifications.show({
         title: "Atención",
@@ -843,7 +841,8 @@ export const DespatchCreatePage: React.FC = () => {
     if (!/^\d{11}$/.test(cleanRuc) || !cleanName) {
       notifications.show({
         title: "Datos requeridos",
-        message: "Ingrese un RUC de 11 dígitos y Razón Social del transportista",
+        message:
+          "Ingrese un RUC de 11 dígitos y Razón Social del transportista",
         color: "orange",
       });
       return;
@@ -2643,7 +2642,11 @@ export const DespatchCreatePage: React.FC = () => {
           <Title order={5} style={{ color: "#0F172A" }}>
             2. Datos del Destinatario
           </Title>
-          <Group gap="xs" wrap="wrap" style={{ flex: "1 1 300px", minWidth: 0 }}>
+          <Group
+            gap="xs"
+            wrap="wrap"
+            style={{ flex: "1 1 300px", minWidth: 0 }}
+          >
             <Select
               placeholder="Seleccionar destinatario..."
               size="xs"
@@ -2980,7 +2983,11 @@ export const DespatchCreatePage: React.FC = () => {
                 }`}
           </Title>
           {typeCode === "09" && transportMode === "01" && (
-            <Group gap="xs" wrap="wrap" style={{ flex: "1 1 320px", minWidth: 0 }}>
+            <Group
+              gap="xs"
+              wrap="wrap"
+              style={{ flex: "1 1 320px", minWidth: 0 }}
+            >
               <Select
                 placeholder="Seleccionar transportista registrado..."
                 size="xs"
@@ -3611,7 +3618,12 @@ export const DespatchCreatePage: React.FC = () => {
               mb={6}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 6, md: 2, lg: 2.5, xl: 2 }}>
+
+          <Grid.Col
+            span={{ base: 6, sm: 6, md: "content" }}
+            ml={{ md: "auto" }}
+            style={{ display: "flex", justifyContent: "flex-end" }}
+          >
             <Button
               size="xs"
               variant="light"
@@ -3832,11 +3844,7 @@ export const DespatchCreatePage: React.FC = () => {
           </Grid.Col>
         </Grid>
         <Group justify="flex-end" mt="md">
-          <Button
-            size="xs"
-            variant="default"
-            onClick={closeNewRecipientModal}
-          >
+          <Button size="xs" variant="default" onClick={closeNewRecipientModal}>
             Cancelar
           </Button>
           <Button
@@ -3920,11 +3928,7 @@ export const DespatchCreatePage: React.FC = () => {
           </Grid.Col>
         </Grid>
         <Group justify="flex-end" mt="md">
-          <Button
-            size="xs"
-            variant="default"
-            onClick={closeNewCarrierModal}
-          >
+          <Button size="xs" variant="default" onClick={closeNewCarrierModal}>
             Cancelar
           </Button>
           <Button
