@@ -557,6 +557,7 @@ export const EmployeesPage: React.FC = () => {
         style={{ backgroundColor: "#FFFFFF" }}
       >
         <TextInput
+          size="xs"
           placeholder="Buscar trabajador por nombre o número de documento..."
           leftSection={<Search size={16} />}
           value={searchQuery}
@@ -705,8 +706,9 @@ export const EmployeesPage: React.FC = () => {
       >
         <Box>
           {/* Identificación */}
-          <Group grow mb="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
             <Select
+              size="xs"
               label="Tipo Documento"
               data={[
                 { value: "1", label: "DNI (Doc. Nacional de Identidad)" },
@@ -717,6 +719,7 @@ export const EmployeesPage: React.FC = () => {
               required
             />
             <TextInput
+              size="xs"
               label="Número de Documento"
               placeholder="Ej. 45892144"
               value={documentNumber}
@@ -726,22 +729,24 @@ export const EmployeesPage: React.FC = () => {
               rightSection={
                 documentType === "1" && (
                   <ActionIcon
+                    size="xs"
                     variant="subtle"
                     color="blue"
                     loading={isSearchingDoc}
                     onClick={handleLookupDni}
                     title="Consultar RENIEC"
                   >
-                    <Search size={16} />
+                    <Search size={14} />
                   </ActionIcon>
                 )
               }
               required
             />
-          </Group>
+          </SimpleGrid>
 
-          <Group grow mb="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
             <TextInput
+              size="xs"
               label="Nombres"
               placeholder="Ej. Carlos Alberto"
               value={firstName}
@@ -751,30 +756,34 @@ export const EmployeesPage: React.FC = () => {
               required
             />
             <TextInput
+              size="xs"
               label="Apellidos"
               placeholder="Ej. Mendoza Vega"
               value={lastName}
               onChange={(e) => setLastName(e.currentTarget.value.toUpperCase())}
               required
             />
-          </Group>
+          </SimpleGrid>
 
-          <Group grow mb="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
             <TextInput
+              size="xs"
               label="Teléfono Celular (Opcional)"
               placeholder="Ej. 987654321"
               value={phone}
               onChange={(e) => setPhone(e.currentTarget.value.toUpperCase())}
             />
             <TextInput
+              size="xs"
               label="Correo Electrónico (Opcional)"
               placeholder="carlos@empresa.com"
               value={email}
               onChange={(e) => setEmail(e.currentTarget.value)}
             />
-          </Group>
+          </SimpleGrid>
 
           <TextInput
+            size="xs"
             label="Licencia de Conducir MTC (Opcional)"
             placeholder="Ej. Q45892144 (Para Guías de Remisión)"
             value={licenseNumber}
@@ -804,8 +813,9 @@ export const EmployeesPage: React.FC = () => {
 
             {createSystemAccess && (
               <Box mt="sm">
-                <Group grow mb="sm">
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
                   <TextInput
+                    size="xs"
                     label="Usuario de Acceso"
                     placeholder="Ej. cmendoza"
                     value={username}
@@ -814,6 +824,7 @@ export const EmployeesPage: React.FC = () => {
                     required
                   />
                   <TextInput
+                    size="xs"
                     label={
                       editingEmployee
                         ? "Nueva Contraseña (dejar en blanco para conservar)"
@@ -825,10 +836,11 @@ export const EmployeesPage: React.FC = () => {
                     onChange={(e) => setPassword(e.currentTarget.value)}
                     required={!editingEmployee}
                   />
-                </Group>
+                </SimpleGrid>
 
                 {/* Selector de Presets */}
                 <Select
+                  size="xs"
                   label="Permisos"
                   description="Selecciona un perfil rápido o personaliza los módulos abajo"
                   data={ROLE_PRESETS.map((p) => ({

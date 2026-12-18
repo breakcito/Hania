@@ -263,6 +263,7 @@ export const LoginPage: React.FC = () => {
         <form onSubmit={handleSubmit}>
           <Stack gap="md">
             <TextInput
+              size="xs"
               label="Usuario"
               placeholder="Ingresa tu usuario"
               value={username}
@@ -293,6 +294,7 @@ export const LoginPage: React.FC = () => {
             />
 
             <PasswordInput
+              size="xs"
               label="Contraseña"
               placeholder="••••••••"
               value={password}

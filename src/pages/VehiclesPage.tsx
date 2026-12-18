@@ -283,6 +283,7 @@ export const VehiclesPage: React.FC = () => {
         style={{ backgroundColor: "#FFFFFF" }}
       >
         <TextInput
+          size="xs"
           placeholder="Buscar vehículo por placa o marca..."
           leftSection={<Search size={16} />}
           value={searchQuery}
@@ -428,8 +429,9 @@ export const VehiclesPage: React.FC = () => {
         centered
       >
         <Box>
-          <Group grow mb="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
             <TextInput
+              size="xs"
               label="Placa Principal"
               placeholder="Ej. T3B-892"
               value={plateNumber}
@@ -439,6 +441,7 @@ export const VehiclesPage: React.FC = () => {
               required
             />
             <TextInput
+              size="xs"
               label="Segunda Placa"
               placeholder="Ej. BC4-110 (Opcional)"
               value={secondaryPlate}
@@ -446,25 +449,28 @@ export const VehiclesPage: React.FC = () => {
                 setSecondaryPlate(e.currentTarget.value.toUpperCase())
               }
             />
-          </Group>
+          </SimpleGrid>
 
-          <Group grow mb="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
             <TextInput
+              size="xs"
               label="Marca"
               placeholder="Ej. Volvo, Scania, Mercedes-Benz"
               value={brand}
               onChange={(e) => setBrand(e.currentTarget.value.toUpperCase())}
             />
             <TextInput
+              size="xs"
               label="Modelo"
               placeholder="Ej. FH540 Tolva"
               value={model}
               onChange={(e) => setModel(e.currentTarget.value.toUpperCase())}
             />
-          </Group>
+          </SimpleGrid>
 
-          <Group grow mb="lg">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="lg">
             <TextInput
+              size="xs"
               label="Habilitación Vehicular MTC"
               placeholder="Ej. MTC-154879-PE"
               value={mtcAuthorization}
@@ -473,12 +479,13 @@ export const VehiclesPage: React.FC = () => {
               }
             />
             <TextInput
+              size="xs"
               label="TUCE"
               placeholder="Ej. 15M24001234E"
               value={tuce}
               onChange={(e) => setTuce(e.currentTarget.value.toUpperCase())}
             />
-          </Group>
+          </SimpleGrid>
 
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setOpened(false)}>

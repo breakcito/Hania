@@ -20,6 +20,7 @@ import {
   Switch,
   Stack,
   Divider,
+  SimpleGrid,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
@@ -142,6 +143,7 @@ export const CompaniesPage: React.FC = () => {
 
   const renderEstablishmentCodeField = (mb?: string) => (
     <Autocomplete
+      size="xs"
       label="Código de Establecimiento SUNAT (4 dígitos)"
       placeholder="0000"
       description="0000 para domicilio fiscal o seleccione/digite otro código anexo"
@@ -759,6 +761,7 @@ export const CompaniesPage: React.FC = () => {
         {!editingCompany ? (
           <Box p="xs">
             <TextInput
+              size="xs"
               label="RUC de la Empresa (11 dígitos)"
               placeholder="Ej. 20612345678"
               value={ruc}
@@ -771,13 +774,14 @@ export const CompaniesPage: React.FC = () => {
                   color="amber"
                   onClick={handleLookup}
                   loading={isSearching}
-                  size="sm"
+                  size="xs"
                 >
                   <Search size={14} />
                 </ActionIcon>
               }
             />
             <TextInput
+              size="xs"
               label="Razón Social"
               value={businessName}
               onChange={(e) =>
@@ -787,13 +791,15 @@ export const CompaniesPage: React.FC = () => {
               required
             />
             <TextInput
+              size="xs"
               label="Dirección Fiscal"
               value={address}
               onChange={(e) => setAddress(e.currentTarget.value.toUpperCase())}
               mb="xs"
             />
-            <Group grow mb="xs">
+            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs" mb="xs">
               <Select
+                size="xs"
                 label="Departamento"
                 placeholder="Seleccionar departamento..."
                 searchable
@@ -811,6 +817,7 @@ export const CompaniesPage: React.FC = () => {
                 }}
               />
               <Select
+                size="xs"
                 label="Provincia"
                 placeholder="Seleccionar provincia..."
                 searchable
@@ -828,6 +835,7 @@ export const CompaniesPage: React.FC = () => {
                 }}
               />
               <Select
+                size="xs"
                 label="Distrito"
                 placeholder="Seleccionar distrito..."
                 searchable
@@ -866,15 +874,15 @@ export const CompaniesPage: React.FC = () => {
                   }
                 }}
               />
-            </Group>
-            <Group grow align="flex-start" mb="xs">
-              <TextInput
-                label="Código de Ubigeo SUNAT (6 dígitos)"
-                placeholder="Ej. 130101"
-                value={ubigeo}
-                onChange={(e) => setUbigeo(e.currentTarget.value.toUpperCase())}
-              />
-            </Group>
+            </SimpleGrid>
+            <TextInput
+              size="xs"
+              label="Código de Ubigeo SUNAT (6 dígitos)"
+              placeholder="Ej. 130101"
+              value={ubigeo}
+              onChange={(e) => setUbigeo(e.currentTarget.value.toUpperCase())}
+              mb="xs"
+            />
 
             {renderEstablishmentCodeField()}
             <Box
@@ -965,12 +973,14 @@ export const CompaniesPage: React.FC = () => {
             <Tabs.Panel value="general">
               <Stack gap="xs">
                 <TextInput
+                  size="xs"
                   label="RUC de la Empresa (11 dígitos)"
                   value={ruc}
                   readOnly
                   disabled
                 />
                 <TextInput
+                  size="xs"
                   label="Razón Social"
                   value={businessName}
                   onChange={(e) =>
@@ -979,14 +989,16 @@ export const CompaniesPage: React.FC = () => {
                   required
                 />
                 <TextInput
+                  size="xs"
                   label="Dirección Fiscal"
                   value={address}
                   onChange={(e) =>
                     setAddress(e.currentTarget.value.toUpperCase())
                   }
                 />
-                <Group grow>
+                <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
                   <Select
+                    size="xs"
                     label="Departamento"
                     placeholder="Seleccionar departamento..."
                     searchable
@@ -1004,6 +1016,7 @@ export const CompaniesPage: React.FC = () => {
                     }}
                   />
                   <Select
+                    size="xs"
                     label="Provincia"
                     placeholder="Seleccionar provincia..."
                     searchable
@@ -1021,6 +1034,7 @@ export const CompaniesPage: React.FC = () => {
                     }}
                   />
                   <Select
+                    size="xs"
                     label="Distrito"
                     placeholder="Seleccionar distrito..."
                     searchable
@@ -1058,17 +1072,16 @@ export const CompaniesPage: React.FC = () => {
                       }
                     }}
                   />
-                </Group>
-                <Group grow align="flex-start">
-                  <TextInput
-                    label="Código de Ubigeo SUNAT (6 dígitos)"
-                    placeholder="Ej. 130101"
-                    value={ubigeo}
-                    onChange={(e) =>
-                      setUbigeo(e.currentTarget.value.toUpperCase())
-                    }
-                  />
-                </Group>
+                </SimpleGrid>
+                <TextInput
+                  size="xs"
+                  label="Código de Ubigeo SUNAT (6 dígitos)"
+                  placeholder="Ej. 130101"
+                  value={ubigeo}
+                  onChange={(e) =>
+                    setUbigeo(e.currentTarget.value.toUpperCase())
+                  }
+                />
                 {renderEstablishmentCodeField()}
 
                 <Box
@@ -1145,6 +1158,7 @@ export const CompaniesPage: React.FC = () => {
                 </Text>
 
                 <TextInput
+                  size="xs"
                   label="Usuario SOL SUNAT"
                   placeholder="Ej. MODDATOS o USUARIOSOL"
                   value={solUser}
@@ -1153,6 +1167,7 @@ export const CompaniesPage: React.FC = () => {
                 />
 
                 <PasswordInput
+                  size="xs"
                   label="Contraseña SOL SUNAT"
                   placeholder="Clave SOL"
                   value={solPass}
@@ -1161,6 +1176,7 @@ export const CompaniesPage: React.FC = () => {
                 />
 
                 <FileInput
+                  size="xs"
                   label="Certificado Digital Tributario (.pfx, .p12, .pem)"
                   placeholder={
                     hasExistingCert
@@ -1180,6 +1196,7 @@ export const CompaniesPage: React.FC = () => {
                 />
 
                 <PasswordInput
+                  size="xs"
                   label="Contraseña del Certificado Digital"
                   placeholder="Contraseña del archivo de certificado"
                   value={certPass}
@@ -1194,6 +1211,7 @@ export const CompaniesPage: React.FC = () => {
                 />
 
                 <TextInput
+                  size="xs"
                   label="Client ID (API SUNAT GRE)"
                   placeholder="ID de cliente generado en SUNAT Operaciones en Línea"
                   value={clientId}
@@ -1202,6 +1220,7 @@ export const CompaniesPage: React.FC = () => {
                 />
 
                 <PasswordInput
+                  size="xs"
                   label="Client Secret (API SUNAT GRE)"
                   placeholder="Clave secreta generada en SUNAT"
                   value={clientSecret}
@@ -1255,6 +1274,7 @@ export const CompaniesPage: React.FC = () => {
                 />
 
                 <TextInput
+                  size="xs"
                   label="Nombre del Remitente"
                   placeholder="Ej. Facturación Mi Empresa S.A.C."
                   description="Nombre con el que aparecerán los correos enviados al cliente"
@@ -1264,6 +1284,7 @@ export const CompaniesPage: React.FC = () => {
                 />
 
                 <TextInput
+                  size="xs"
                   label="Correos de Copia de la Empresa (CC)"
                   placeholder="contabilidad@empresa.pe, gerencia@empresa.pe"
                   description="Lista de correos internos de la empresa que recibirán copia de cada factura/comprobante (separar con comas)"
@@ -1301,6 +1322,7 @@ export const CompaniesPage: React.FC = () => {
                 </Text>
 
                 <TextInput
+                  size="xs"
                   label="URL del Webhook"
                   placeholder="http://127.0.0.1:8080/api/webhooks/haniafacs"
                   value={webhookUrl}
@@ -1322,6 +1344,7 @@ export const CompaniesPage: React.FC = () => {
                 />
 
                 <PasswordInput
+                  size="xs"
                   label="Secreto del Webhook (HMAC)"
                   placeholder="Secreto compartido entre Hania y Haniafacs"
                   value={webhookSecret}

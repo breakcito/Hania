@@ -1327,6 +1327,7 @@ export const InvoiceCreatePage: React.FC = () => {
     <Box>
       <Group wrap="wrap" mb="xs">
         <Button
+          size="xs"
           variant="subtle"
           leftSection={<ArrowLeft size={16} />}
           onClick={() => {
@@ -1343,12 +1344,12 @@ export const InvoiceCreatePage: React.FC = () => {
       {/* Tarjeta 1: Datos Generales */}
       <Paper
         withBorder
-        p="md"
+        p="sm"
         radius="md"
-        mb="md"
+        mb="sm"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Group justify="space-between" mb="sm">
+        <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
           <Title order={5} style={{ color: "#0F172A" }}>
             1. Datos del Comprobante
           </Title>
@@ -1389,12 +1390,13 @@ export const InvoiceCreatePage: React.FC = () => {
             }}
             label="Emitir como Pago Anticipado"
             color="teal"
-            size="sm"
+            size="xs"
           />
         </Group>
-        <Grid>
-          <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
+        <Grid gap="sm">
+          <Grid.Col span={{ base: 12, sm: 6, md: 4, lg: 3, xl: 1.9 }}>
             <Select
+              size="xs"
               label="Tipo de Comprobante"
               value={typeCode}
               onChange={(val) => val && setTypeCode(val)}
@@ -1405,8 +1407,9 @@ export const InvoiceCreatePage: React.FC = () => {
               allowDeselect={false}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 3, md: 2 }}>
+          <Grid.Col span={{ base: 6, sm: 6, md: 4, lg: 2, xl: 1.2 }}>
             <Select
+              size="xs"
               label="Serie"
               value={series}
               onChange={(val) => val && setSeries(val.toUpperCase())}
@@ -1431,8 +1434,17 @@ export const InvoiceCreatePage: React.FC = () => {
               </Text>
             )}
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 3, md: 2 }}>
+          <Grid.Col
+            span={{
+              base: 6,
+              sm: 6,
+              md: 4,
+              lg: currency === "USD" ? 2.5 : 3,
+              xl: 1.5,
+            }}
+          >
             <Select
+              size="xs"
               label="Moneda"
               value={currency}
               onChange={(val) => val && setCurrency(val)}
@@ -1444,21 +1456,29 @@ export const InvoiceCreatePage: React.FC = () => {
             />
           </Grid.Col>
           {currency === "USD" && (
-            <Grid.Col span={{ base: 6, sm: 4, md: 2 }}>
+            <Grid.Col span={{ base: 6, sm: 6, md: 3, lg: 2, xl: 1.2 }}>
               <NumberInput
+                size="xs"
                 label={loadingExchangeRate ? "TC (cargando...)" : "TC Venta"}
                 value={exchangeRate}
                 onChange={(val) => setExchangeRate(Number(val) || 0)}
                 min={0.001}
-                decimalScale={3}
-                fixedDecimalScale
                 step={0.001}
                 disabled={loadingExchangeRate}
               />
             </Grid.Col>
           )}
-          <Grid.Col span={{ base: 6, sm: 4, md: currency === "USD" ? 3 : 2.5 }}>
+          <Grid.Col
+            span={{
+              base: currency === "USD" ? 6 : 12,
+              sm: 6,
+              md: 4,
+              lg: currency === "USD" ? 2.5 : 4,
+              xl: currency === "USD" ? 1.6 : 1.9,
+            }}
+          >
             <TextInput
+              size="xs"
               label="Fecha de Emisión"
               type="date"
               value={issueDate}
@@ -1467,8 +1487,17 @@ export const InvoiceCreatePage: React.FC = () => {
               }
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 4, md: 3 }}>
+          <Grid.Col
+            span={{
+              base: 12,
+              sm: 6,
+              md: currency === "USD" ? 5 : 4,
+              lg: 4,
+              xl: currency === "USD" ? 1.5 : 1.8,
+            }}
+          >
             <Select
+              size="xs"
               label="Condición de Pago"
               value={
                 typeCode === "03" || netToPay <= 0 ? "contado" : paymentMethod
@@ -1499,8 +1528,17 @@ export const InvoiceCreatePage: React.FC = () => {
               allowDeselect={false}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 6, md: 3 }}>
+          <Grid.Col
+            span={{
+              base: 6,
+              sm: 6,
+              md: currency === "USD" ? 6 : 4,
+              lg: 4,
+              xl: currency === "USD" ? 1.5 : 1.7,
+            }}
+          >
             <TextInput
+              size="xs"
               label="Orden de Compra (opc.)"
               placeholder="Ej. OC-2026-001 (opcional)"
               maxLength={50}
@@ -1510,8 +1548,17 @@ export const InvoiceCreatePage: React.FC = () => {
               }
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
+          <Grid.Col
+            span={{
+              base: 6,
+              sm: 6,
+              md: currency === "USD" ? 6 : 12,
+              lg: 4,
+              xl: currency === "USD" ? 1.6 : 2.0,
+            }}
+          >
             <Select
+              size="xs"
               label="Responsable"
               placeholder="Asignar responsable"
               clearable
@@ -1625,12 +1672,12 @@ export const InvoiceCreatePage: React.FC = () => {
       {/* Tarjeta 2: Cliente */}
       <Paper
         withBorder
-        p="md"
+        p="sm"
         radius="md"
-        mb="md"
+        mb="sm"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
+        <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
           <Title order={5} style={{ color: "#0F172A" }}>
             2. Datos del Cliente
           </Title>
@@ -1654,16 +1701,17 @@ export const InvoiceCreatePage: React.FC = () => {
               size="xs"
               variant="light"
               color="blue"
-              leftSection={<UserPlus size={14} />}
+              leftSection={<Plus size={14} />}
               onClick={() => setQuickClientModal(true)}
             >
-              + Nuevo Cliente
+              Nuevo Cliente
             </Button>
           </Group>
         </Group>
-        <Grid>
-          <Grid.Col span={{ base: 12, sm: 3 }}>
+        <Grid gap="sm">
+          <Grid.Col span={{ base: 12, sm: 4, md: 3, lg: 2.5, xl: 2 }}>
             <Select
+              size="xs"
               label="Tipo Documento"
               value={clientDocType}
               onChange={(val) => val && setClientDocType(val)}
@@ -1676,8 +1724,9 @@ export const InvoiceCreatePage: React.FC = () => {
               allowDeselect={false}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 4 }}>
+          <Grid.Col span={{ base: 12, sm: 8, md: 4, lg: 3, xl: 2 }}>
             <TextInput
+              size="xs"
               label="Número de Documento"
               placeholder={
                 clientDocType === "6" ? "Ej. 20100070970" : "Ej. 45892314"
@@ -1695,7 +1744,7 @@ export const InvoiceCreatePage: React.FC = () => {
                     color="amber"
                     onClick={handleLookupClient}
                     loading={isSearchingClient}
-                    size="sm"
+                    size="xs"
                     style={{ backgroundColor: "#D97706" }}
                   >
                     <Search size={14} />
@@ -1704,8 +1753,9 @@ export const InvoiceCreatePage: React.FC = () => {
               }
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 5 }}>
+          <Grid.Col span={{ base: 12, sm: 12, md: 5, lg: 6.5, xl: 8 }}>
             <TextInput
+              size="xs"
               label="Razón Social o Nombre Completo"
               placeholder="Nombre del cliente"
               value={clientName}
@@ -1716,9 +1766,16 @@ export const InvoiceCreatePage: React.FC = () => {
             />
           </Grid.Col>
           <Grid.Col
-            span={{ base: 12, sm: clientEstablishments.length > 0 ? 5 : 8 }}
+            span={{
+              base: 12,
+              sm: clientEstablishments.length > 0 ? 12 : 7,
+              md: clientEstablishments.length > 0 ? 5 : 7,
+              lg: clientEstablishments.length > 0 ? 5 : 8,
+              xl: clientEstablishments.length > 0 ? 5.5 : 8,
+            }}
           >
             <TextInput
+              size="xs"
               label="Dirección Fiscal"
               placeholder="Dirección del cliente"
               value={clientAddress}
@@ -1728,8 +1785,9 @@ export const InvoiceCreatePage: React.FC = () => {
             />
           </Grid.Col>
           {clientEstablishments.length > 0 && (
-            <Grid.Col span={{ base: 12, sm: 3 }}>
+            <Grid.Col span={{ base: 12, sm: 6, md: 3, lg: 3.5, xl: 3 }}>
               <Select
+                size="xs"
                 label="Establecimiento Registrado"
                 placeholder="Elegir sede..."
                 data={clientEstablishments.map((est) => ({
@@ -1745,8 +1803,17 @@ export const InvoiceCreatePage: React.FC = () => {
               />
             </Grid.Col>
           )}
-          <Grid.Col span={{ base: 12, sm: 4 }}>
+          <Grid.Col
+            span={{
+              base: 12,
+              sm: clientEstablishments.length > 0 ? 6 : 5,
+              md: clientEstablishments.length > 0 ? 4 : 5,
+              lg: clientEstablishments.length > 0 ? 3.5 : 4,
+              xl: clientEstablishments.length > 0 ? 3.5 : 4,
+            }}
+          >
             <TextInput
+              size="xs"
               label="Correo Electrónico"
               placeholder="facturacion@cliente.com"
               value={clientEmail}
@@ -1759,12 +1826,12 @@ export const InvoiceCreatePage: React.FC = () => {
       {/* Tarjeta 3: Ítems del comprobante */}
       <Paper
         withBorder
-        p="md"
+        p="sm"
         radius="md"
-        mb="md"
+        mb="sm"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
+        <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
           <div>
             <Title order={5} style={{ color: "#0F172A" }}>
               3. Detalle de Bienes y Servicios
@@ -1789,10 +1856,10 @@ export const InvoiceCreatePage: React.FC = () => {
               size="xs"
               variant="light"
               color="indigo"
-              leftSection={<PackagePlus size={14} />}
+              leftSection={<Plus size={14} />}
               onClick={() => setQuickProductModal(true)}
             >
-              + Nuevo Producto
+              Nuevo Producto
             </Button>
             <Button
               size="xs"
@@ -1806,18 +1873,18 @@ export const InvoiceCreatePage: React.FC = () => {
           </Group>
         </Group>
 
-        <Table.ScrollContainer minWidth={880}>
-          <Table verticalSpacing="xs" striped withTableBorder withColumnBorders>
+        <Table.ScrollContainer minWidth={820}>
+          <Table verticalSpacing={4} striped withTableBorder withColumnBorders>
             <Table.Thead>
               <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
-                <Table.Th style={{ width: "12%" }}>Código (Opc.)</Table.Th>
-                <Table.Th style={{ width: "26%" }}>
+                <Table.Th style={{ width: "11%" }}>Código (Opc.)</Table.Th>
+                <Table.Th style={{ width: "29%" }}>
                   Descripción del Ítem
                 </Table.Th>
                 <Table.Th style={{ width: "11%" }}>Unidad</Table.Th>
                 <Table.Th style={{ width: "16%" }}>Afect. IGV</Table.Th>
-                <Table.Th style={{ width: "10%" }}>Cantidad</Table.Th>
-                <Table.Th style={{ width: "11%" }}>Valor Unitario</Table.Th>
+                <Table.Th style={{ width: "9%" }}>Cantidad</Table.Th>
+                <Table.Th style={{ width: "10%" }}>Valor Unitario</Table.Th>
                 <Table.Th style={{ width: "10%" }}>Subtotal</Table.Th>
                 <Table.Th style={{ width: "4%" }}></Table.Th>
               </Table.Tr>
@@ -1884,7 +1951,6 @@ export const InvoiceCreatePage: React.FC = () => {
                     <NumberInput
                       size="xs"
                       min={0.000001}
-                      decimalScale={6}
                       step={0.001}
                       value={item.quantity}
                       onChange={(val) => handleItemChange(idx, "quantity", val)}
@@ -1894,7 +1960,6 @@ export const InvoiceCreatePage: React.FC = () => {
                     <NumberInput
                       size="xs"
                       min={0}
-                      decimalScale={6}
                       placeholder="0.00"
                       value={item.unit_value}
                       onChange={(val) =>
@@ -1915,7 +1980,7 @@ export const InvoiceCreatePage: React.FC = () => {
                     <ActionIcon
                       color="red"
                       variant="subtle"
-                      size="sm"
+                      size="xs"
                       onClick={() => handleRemoveItem(idx)}
                       disabled={items.length === 1}
                     >
@@ -1933,16 +1998,17 @@ export const InvoiceCreatePage: React.FC = () => {
       {!isAdvance && (
         <Paper
           withBorder
-          p="md"
+          p="sm"
           radius="md"
-          mb="md"
+          mb="sm"
           style={{ backgroundColor: "#FFFFFF" }}
         >
-          <Group justify="space-between" mb="xs">
+          <Group justify="space-between" mb={hasPrepayments ? "xs" : 0}>
             <Title order={5} style={{ color: "#0F172A" }}>
               4. Deducción de Anticipos Aplicados
             </Title>
             <Switch
+              size="xs"
               checked={hasPrepayments}
               onChange={(e) => {
                 const checked = e.currentTarget.checked;
@@ -2070,9 +2136,9 @@ export const InvoiceCreatePage: React.FC = () => {
 
               {appliedAdvances.length > 0 && (
                 <>
-                  <Table.ScrollContainer minWidth={760}>
+                  <Table.ScrollContainer minWidth={740}>
                     <Table
-                      verticalSpacing="xs"
+                      verticalSpacing={4}
                       striped
                       withTableBorder
                       withColumnBorders
@@ -2184,7 +2250,6 @@ export const InvoiceCreatePage: React.FC = () => {
                                 size="xs"
                                 min={0.01}
                                 max={adv.max_balance}
-                                decimalScale={2}
                                 value={adv.amount}
                                 onChange={(val) =>
                                   handleAdvanceChange(
@@ -2204,7 +2269,7 @@ export const InvoiceCreatePage: React.FC = () => {
                               <ActionIcon
                                 color="red"
                                 variant="subtle"
-                                size="sm"
+                                size="xs"
                                 onClick={() => handleRemoveAdvance(aIdx)}
                               >
                                 <Trash2 size={14} />
@@ -2233,12 +2298,12 @@ export const InvoiceCreatePage: React.FC = () => {
       {/* Tarjeta 5: Detracción Minera y Carbón */}
       <Paper
         withBorder
-        p="md"
+        p="sm"
         radius="md"
-        mb="md"
+        mb="sm"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Group justify="space-between" mb="xs">
+        <Group justify="space-between" mb={hasDetraction ? "xs" : 0}>
           <div>
             <Group gap="xs">
               <Title order={5} style={{ color: "#0F172A" }}>
@@ -2253,6 +2318,7 @@ export const InvoiceCreatePage: React.FC = () => {
             )}
           </div>
           <Switch
+            size="xs"
             checked={typeCode === "03" ? false : hasDetraction}
             disabled={
               typeCode === "03" || hasPrepayments || appliedAdvances.length > 0
@@ -2286,16 +2352,19 @@ export const InvoiceCreatePage: React.FC = () => {
 
         {hasDetraction && (
           <Box
-            p="sm"
+            p="xs"
             style={{
               backgroundColor: "#FFFBEB",
               borderRadius: 8,
               border: "1px solid #FDE68A",
             }}
           >
-            <Grid align="flex-end">
-              <Grid.Col span={{ base: 12, sm: 6, md: 4 }}>
+            <Grid gap="sm" align="flex-end">
+              <Grid.Col
+                span={{ base: 12, sm: 6, md: 6, lg: 4.5, xl: 4.5 }}
+              >
                 <Select
+                  size="xs"
                   label="Bien o Servicio (Código)"
                   value={detractionCode}
                   onChange={(val) => {
@@ -2337,8 +2406,9 @@ export const InvoiceCreatePage: React.FC = () => {
                   allowDeselect={false}
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
+              <Grid.Col span={{ base: 12, sm: 6, md: 6, lg: 3, xl: 2.5 }}>
                 <Select
+                  size="xs"
                   label="Medio de Pago"
                   value={detractionPaymentMethod}
                   onChange={(val) => val && setDetractionPaymentMethod(val)}
@@ -2349,8 +2419,9 @@ export const InvoiceCreatePage: React.FC = () => {
                   allowDeselect={false}
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
+              <Grid.Col span={{ base: 12, sm: 8, md: 8, lg: 3, xl: 3.5 }}>
                 <Select
+                  size="xs"
                   label="Cuenta Banco de la Nación"
                   placeholder="Seleccione cuenta BN..."
                   value={detractionAccount}
@@ -2363,8 +2434,9 @@ export const InvoiceCreatePage: React.FC = () => {
                   allowDeselect={false}
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 6, sm: 3, md: 2 }}>
+              <Grid.Col span={{ base: 6, sm: 4, md: 4, lg: 1.5, xl: 1.5 }}>
                 <NumberInput
+                  size="xs"
                   label="Tasa (%)"
                   value={detractionPercent}
                   onChange={(val) => setDetractionPercent(Number(val))}
@@ -2375,9 +2447,9 @@ export const InvoiceCreatePage: React.FC = () => {
               <Grid.Col span={12}>
                 <Group
                   justify="flex-end"
-                  gap="lg"
+                  gap="md"
                   wrap="wrap"
-                  pt={16}
+                  pt="xs"
                   style={{ borderTop: "1px dashed #FCD34D" }}
                 >
                   {currency === "USD" ? (
@@ -2432,9 +2504,9 @@ export const InvoiceCreatePage: React.FC = () => {
       {/* Tarjeta 6: Observaciones del Comprobante */}
       <Paper
         withBorder
-        p="md"
+        p="sm"
         radius="md"
-        mb="md"
+        mb="sm"
         style={{ backgroundColor: "#FFFFFF" }}
       >
         <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
@@ -2459,6 +2531,7 @@ export const InvoiceCreatePage: React.FC = () => {
           )}
         </Group>
         <Textarea
+          size="xs"
           rows={2}
           value={observations}
           onChange={(e) => setObservations(e.currentTarget.value.toUpperCase())}
@@ -2466,7 +2539,7 @@ export const InvoiceCreatePage: React.FC = () => {
         />
 
         {companyBankAccounts.length > 0 && (
-          <Box mt="md" pt="sm" style={{ borderTop: "1px solid #E2E8F0" }}>
+          <Box mt="sm" pt="xs" style={{ borderTop: "1px solid #E2E8F0" }}>
             <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
               <Text size="xs" fw={700} c="dark.7">
                 Cuentas Bancarias a mostrar en el PDF (
@@ -2523,7 +2596,7 @@ export const InvoiceCreatePage: React.FC = () => {
       {/* Resumen de Totales y Botón de Emisión */}
       <Paper
         withBorder
-        p="md"
+        p="sm"
         radius="md"
         style={{ backgroundColor: "#FFFFFF" }}
       >
@@ -2714,14 +2787,15 @@ export const InvoiceCreatePage: React.FC = () => {
         title="Confirmar Emisión de Comprobante"
         centered
         size="md"
+        padding="sm"
       >
-        <Box p="xs">
+        <Box>
           <Text size="sm" mb="xs">
             ¿Está seguro de emitir el comprobante con los siguientes datos?
           </Text>
           <Box
-            p="sm"
-            mb="md"
+            p="xs"
+            mb="sm"
             style={{ backgroundColor: "#F8FAFC", borderRadius: 8 }}
           >
             <Text size="xs">
@@ -2762,11 +2836,16 @@ export const InvoiceCreatePage: React.FC = () => {
             </Text>
           </Box>
 
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmOpened(false)}>
+          <Group justify="flex-end" gap="xs">
+            <Button
+              size="xs"
+              variant="default"
+              onClick={() => setConfirmOpened(false)}
+            >
               Revisar de nuevo
             </Button>
             <Button
+              size="xs"
               color="amber"
               loading={isSubmitting}
               onClick={handleEmit}
@@ -2783,87 +2862,92 @@ export const InvoiceCreatePage: React.FC = () => {
         opened={quickClientModal}
         onClose={() => setQuickClientModal(false)}
         title={
-          <Group>
-            <UserPlus size={18} color="#2563EB" />
+          <Group gap="xs">
+            <UserPlus size={16} color="#2563EB" />
             <Text fw={700} size="sm">
               Agregar Cliente
             </Text>
           </Group>
         }
         size="md"
+        padding="sm"
         centered
       >
         <Box>
-          <Group grow mb="sm">
-            <Select
-              label="Tipo Documento"
-              size="xs"
-              data={[
-                { value: "6", label: "RUC" },
-                { value: "1", label: "DNI" },
-              ]}
-              value={qcDocType}
-              onChange={(val) => setQcDocType(val || "6")}
-            />
-            <TextInput
-              label="Número de Documento"
-              size="xs"
-              placeholder="Ej. 20123456789"
-              value={qcDocNumber}
-              onChange={(e) =>
-                setQcDocNumber(e.currentTarget.value.toUpperCase())
-              }
-              rightSection={
-                <ActionIcon
-                  size="xs"
-                  variant="subtle"
-                  color="blue"
-                  loading={qcSearching}
-                  onClick={async () => {
-                    if (!qcDocNumber.trim()) return;
-                    setQcSearching(true);
-                    try {
-                      if (qcDocType === "6") {
-                        const r = await apiRequest(
-                          `/services/ruc/${qcDocNumber.trim()}`,
-                        );
-                        if (r.data) {
-                          setQcName(r.data.razon_social || "");
-                          setQcAddress(r.data.direccion || "");
-                        }
-                      } else {
-                        const r = await apiRequest(
-                          `/services/dni/${qcDocNumber.trim()}`,
-                        );
-                        if (r.data) {
-                          setQcName(
-                            `${r.data.nombres || ""} ${r.data.apellido_paterno || ""}`.trim(),
+          <Grid gap="xs" mb="xs">
+            <Grid.Col span={{ base: 12, sm: 4 }}>
+              <Select
+                label="Tipo Documento"
+                size="xs"
+                data={[
+                  { value: "6", label: "RUC" },
+                  { value: "1", label: "DNI" },
+                ]}
+                value={qcDocType}
+                onChange={(val) => setQcDocType(val || "6")}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 8 }}>
+              <TextInput
+                label="Número de Documento"
+                size="xs"
+                placeholder="Ej. 20123456789"
+                value={qcDocNumber}
+                onChange={(e) =>
+                  setQcDocNumber(e.currentTarget.value.toUpperCase())
+                }
+                rightSection={
+                  <ActionIcon
+                    size="xs"
+                    variant="subtle"
+                    color="blue"
+                    loading={qcSearching}
+                    onClick={async () => {
+                      if (!qcDocNumber.trim()) return;
+                      setQcSearching(true);
+                      try {
+                        if (qcDocType === "6") {
+                          const r = await apiRequest(
+                            `/services/ruc/${qcDocNumber.trim()}`,
                           );
+                          if (r.data) {
+                            setQcName(r.data.razon_social || "");
+                            setQcAddress(r.data.direccion || "");
+                          }
+                        } else {
+                          const r = await apiRequest(
+                            `/services/dni/${qcDocNumber.trim()}`,
+                          );
+                          if (r.data) {
+                            setQcName(
+                              `${r.data.nombres || ""} ${r.data.apellido_paterno || ""}`.trim(),
+                            );
+                          }
                         }
+                      } catch {
+                        notifications.show({
+                          title: "No encontrado",
+                          message: "Complete los datos manualmente",
+                          color: "orange",
+                        });
+                      } finally {
+                        setQcSearching(false);
                       }
-                    } catch {
-                      notifications.show({
-                        title: "No encontrado",
-                        message: "Complete los datos manualmente",
-                        color: "orange",
-                      });
-                    } finally {
-                      setQcSearching(false);
-                    }
-                  }}
-                >
-                  <Search size={14} />
-                </ActionIcon>
-              }
-            />
-          </Group>
+                    }}
+                  >
+                    <Search size={14} />
+                  </ActionIcon>
+                }
+              />
+            </Grid.Col>
+          </Grid>
           <TextInput
             label="Razón Social / Nombre"
             size="xs"
             placeholder="Nombre completo"
             value={qcName}
             onChange={(e) => setQcName(e.currentTarget.value.toUpperCase())}
-            mb="sm"
+            mb="xs"
             required
           />
           <TextInput
@@ -2872,7 +2956,7 @@ export const InvoiceCreatePage: React.FC = () => {
             placeholder="Dirección fiscal"
             value={qcAddress}
             onChange={(e) => setQcAddress(e.currentTarget.value.toUpperCase())}
-            mb="sm"
+            mb="xs"
           />
           <TextInput
             label="Correo de Facturación (Opcional)"
@@ -2880,9 +2964,9 @@ export const InvoiceCreatePage: React.FC = () => {
             placeholder="correo@cliente.com"
             value={qcEmail}
             onChange={(e) => setQcEmail(e.currentTarget.value)}
-            mb="md"
+            mb="sm"
           />
-          <Group justify="flex-end">
+          <Group justify="flex-end" gap="xs">
             <Button
               size="xs"
               variant="default"
@@ -2907,46 +2991,51 @@ export const InvoiceCreatePage: React.FC = () => {
         opened={quickProductModal}
         onClose={() => setQuickProductModal(false)}
         title={
-          <Group>
-            <PackagePlus size={18} color="#4F46E5" />
+          <Group gap="xs">
+            <PackagePlus size={16} color="#4F46E5" />
             <Text fw={700} size="sm">
               Agregar Producto o Servicio
             </Text>
           </Group>
         }
         size="md"
+        padding="sm"
         centered
       >
         <Box>
-          <Group grow mb="sm">
-            <TextInput
-              label="Código Interno (Opcional)"
-              size="xs"
-              placeholder="Ej. CARB-002"
-              value={qpCode}
-              onChange={(e) => setQpCode(e.currentTarget.value.toUpperCase())}
-            />
-            <Select
-              label="Unidad de Medida"
-              size="xs"
-              data={[
-                { value: "NIU", label: "NIU - Unidades" },
-                { value: "ZZ", label: "ZZ - Servicios" },
-                { value: "TNE", label: "TNE - Toneladas" },
-                { value: "KGM", label: "KGM - Kilos" },
-                { value: "LTR", label: "LTR - Litros" },
-              ]}
-              value={qpUnit}
-              onChange={(val) => setQpUnit(val || "NIU")}
-            />
-          </Group>
+          <Grid gap="xs" mb="xs">
+            <Grid.Col span={{ base: 12, sm: 5 }}>
+              <TextInput
+                label="Código Interno (Opcional)"
+                size="xs"
+                placeholder="Ej. CARB-002"
+                value={qpCode}
+                onChange={(e) => setQpCode(e.currentTarget.value.toUpperCase())}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 7 }}>
+              <Select
+                label="Unidad de Medida"
+                size="xs"
+                data={[
+                  { value: "NIU", label: "NIU - Unidades" },
+                  { value: "ZZ", label: "ZZ - Servicios" },
+                  { value: "TNE", label: "TNE - Toneladas" },
+                  { value: "KGM", label: "KGM - Kilos" },
+                  { value: "LTR", label: "LTR - Litros" },
+                ]}
+                value={qpUnit}
+                onChange={(val) => setQpUnit(val || "NIU")}
+              />
+            </Grid.Col>
+          </Grid>
           <TextInput
             label="Descripción"
             size="xs"
             placeholder="Descripción del bien o servicio"
             value={qpDesc}
             onChange={(e) => setQpDesc(e.currentTarget.value.toUpperCase())}
-            mb="sm"
+            mb="xs"
             required
           />
           <NumberInput
@@ -2954,19 +3043,18 @@ export const InvoiceCreatePage: React.FC = () => {
             description={`IGV (18%): ${formatNumber(qpValue * 0.18)} • Importe Total: ${formatNumber(qpValue * 1.18)}`}
             size="xs"
             min={0}
-            decimalScale={4}
             value={qpValue}
             onChange={(val) => {
               const v = Number(val) || 0;
               setQpValue(v);
             }}
-            mb="sm"
+            mb="xs"
           />
           <Paper
             withBorder
             p="xs"
             radius="md"
-            mb="md"
+            mb="sm"
             style={{ backgroundColor: "#F8FAFC" }}
           >
             <Switch
@@ -2977,37 +3065,43 @@ export const InvoiceCreatePage: React.FC = () => {
               mb={qpHasDetraction ? "xs" : 0}
             />
             {qpHasDetraction && (
-              <Group grow mt="xs">
-                <Select
-                  label="Código Servicio"
-                  size="xs"
-                  searchable
-                  data={detractionServices.map((d) => ({
-                    value: d.code,
-                    label: `${d.code} - ${d.name || d.description} (${d.default_percent || d.percent || 10}%)`,
-                  }))}
-                  value={qpDetractionCode}
-                  onChange={(val) => {
-                    setQpDetractionCode(val || "019");
-                    const found = detractionServices.find(
-                      (s) => s.code === val,
-                    );
-                    if (found)
-                      setQpDetractionPercent(
-                        found.default_percent || found.percent || 10,
+              <Grid gap="xs" mt="xs">
+                <Grid.Col span={{ base: 12, sm: 8 }}>
+                  <Select
+                    label="Código Servicio"
+                    size="xs"
+                    searchable
+                    data={detractionServices.map((d) => ({
+                      value: d.code,
+                      label: `${d.code} - ${d.name || d.description} (${d.default_percent || d.percent || 10}%)`,
+                    }))}
+                    value={qpDetractionCode}
+                    onChange={(val) => {
+                      setQpDetractionCode(val || "019");
+                      const found = detractionServices.find(
+                        (s) => s.code === val,
                       );
-                  }}
-                />
-                <NumberInput
-                  label="% Detracción"
-                  size="xs"
-                  value={qpDetractionPercent}
-                  onChange={(val) => setQpDetractionPercent(Number(val) || 10)}
-                />
-              </Group>
+                      if (found)
+                        setQpDetractionPercent(
+                          found.default_percent || found.percent || 10,
+                        );
+                    }}
+                  />
+                </Grid.Col>
+                <Grid.Col span={{ base: 12, sm: 4 }}>
+                  <NumberInput
+                    label="% Detracción"
+                    size="xs"
+                    value={qpDetractionPercent}
+                    onChange={(val) =>
+                      setQpDetractionPercent(Number(val) || 10)
+                    }
+                  />
+                </Grid.Col>
+              </Grid>
             )}
           </Paper>
-          <Group justify="flex-end">
+          <Group justify="flex-end" gap="xs">
             <Button
               size="xs"
               variant="default"

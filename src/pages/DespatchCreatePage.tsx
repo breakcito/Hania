@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Paper,
@@ -31,16 +31,16 @@ import {
   Info,
   RefreshCw,
   FilePlus,
-  MapPin,
-  UserPlus,
   Building2,
   ArrowLeft,
+  Pencil,
 } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { ApiError, apiRequest } from "../api/client";
 import { formatLocalIsoDate } from "../utils/date";
 import { useApp } from "../context/AppContext";
 import {
   UbigeoSelector,
+  resolveUbigeoCode,
   resolveUbigeoFromEntity,
   type UbigeoDetails,
 } from "../components/UbigeoSelector";
@@ -163,9 +163,10 @@ export const DespatchCreatePage: React.FC = () => {
   const [totalWeight, setTotalWeight] = useState<number>(30);
   const [weightUnit, setWeightUnit] = useState<string>("TNE");
   const [packagesCount, setPackagesCount] = useState<number>(1);
-  const [isReferentialWeight, setIsReferentialWeight] =
-    useState<boolean>(false);
-  const [observations, setObservations] = useState<string>("");
+  const [isReferentialWeight, setIsReferentialWeight] = useState<boolean>(true);
+  const [observations, setObservations] = useState<string>(
+    "EL PESO ES REFERENCIAL",
+  );
 
   // Remitente / Shipper (exclusivo GRE 31 - Transportista)
   const [shipperDocType, setShipperDocType] = useState<string>("6");
@@ -203,6 +204,12 @@ export const DespatchCreatePage: React.FC = () => {
   const [manualDocSeries, setManualDocSeries] = useState<string>("F001");
   const [manualDocCorr, setManualDocCorr] = useState<string>("");
   const [manualDocIssuerRuc, setManualDocIssuerRuc] = useState<string>("");
+  const [editingRelatedDocIndex, setEditingRelatedDocIndex] = useState<
+    number | null
+  >(null);
+  const [fetchingSunatItems, setFetchingSunatItems] = useState<boolean>(false);
+  const xmlFileInputRef = useRef<HTMLInputElement | null>(null);
+  const relatedDocFormRef = useRef<HTMLDivElement | null>(null);
 
   // Partida y Llegada + Establecimientos + Molinos (Punto de llegada VACÍO por defecto)
   const [originUbigeo, setOriginUbigeo] = useState<string>(() =>
@@ -235,6 +242,7 @@ export const DespatchCreatePage: React.FC = () => {
   const [nrUbigeoDetails, setNrUbigeoDetails] = useState<UbigeoDetails | null>(
     null,
   );
+  const [nrSearching, setNrSearching] = useState<boolean>(false);
   const [nrSaving, setNrSaving] = useState<boolean>(false);
 
   // Modal rápido: Nuevo Molino
@@ -257,6 +265,15 @@ export const DespatchCreatePage: React.FC = () => {
   const [selectedCarrierId, setSelectedCarrierId] = useState<string | null>(
     String(DEFAULT_CARRIER.id),
   );
+
+  // Modal rápido: Nuevo Transportista
+  const [newCarrierModal, setNewCarrierModal] = useState<boolean>(false);
+  const [ncRuc, setNcRuc] = useState<string>("");
+  const [ncName, setNcName] = useState<string>("");
+  const [ncMtc, setNcMtc] = useState<string>("");
+  const [ncIsDefault, setNcIsDefault] = useState<boolean>(false);
+  const [ncSearching, setNcSearching] = useState<boolean>(false);
+  const [ncSaving, setNcSaving] = useState<boolean>(false);
 
   // Datos Vehículo y Conductor (Obligatorio en Privado 02 y GRE 31, Opcional en Público 01)
   const [driverDocType, setDriverDocType] = useState<string>("1");
@@ -282,7 +299,7 @@ export const DespatchCreatePage: React.FC = () => {
   const [items, setItems] = useState<any[]>([
     {
       internal_code: "",
-      description: "Mineral en bruto sin procesar",
+      description: "",
       unit_code: "TNE",
       quantity: 30,
     },
@@ -404,7 +421,12 @@ export const DespatchCreatePage: React.FC = () => {
 
   // Si el motivo es traslado entre establecimientos de la misma empresa (04) en GRE 09, asegurar destinatario = empresa emisora
   useEffect(() => {
-    if (typeCode === "09" && transferReason === "04" && activeCompany && !editGreId) {
+    if (
+      typeCode === "09" &&
+      transferReason === "04" &&
+      activeCompany &&
+      !editGreId
+    ) {
       setRecipientDocType("6");
       setRecipientRuc(activeCompany.ruc);
       setRecipientName(activeCompany.business_name);
@@ -470,8 +492,7 @@ export const DespatchCreatePage: React.FC = () => {
         if (gre.freight_payer) {
           setFreightPayer(gre.freight_payer);
         }
-        const loadedMtc =
-          gre.mtc ?? gre.carrier_mtc ?? gre.carrier?.mtc ?? "";
+        const loadedMtc = gre.mtc ?? gre.carrier_mtc ?? gre.carrier?.mtc ?? "";
         if (loadedMtc) {
           setCarrierMtc(loadedMtc);
         }
@@ -605,6 +626,28 @@ export const DespatchCreatePage: React.FC = () => {
     }
   };
 
+  const closeNewRecipientModal = () => {
+    newRecipientLookupSeqRef.current += 1;
+    setNewRecipientModal(false);
+    setNrRuc("");
+    setNrName("");
+    setNrAddress("");
+    setNrUbigeo("");
+    setNrUbigeoDetails(null);
+    setNrSearching(false);
+    lastNewRecipientLookupRef.current = "";
+  };
+
+  const closeNewCarrierModal = () => {
+    setNewCarrierModal(false);
+    setNcRuc("");
+    setNcName("");
+    setNcMtc("");
+    setNcIsDefault(false);
+    setNcSearching(false);
+    lastNewCarrierLookupRef.current = "";
+  };
+
   // Guardar nuevo destinatario independiente
   const handleSaveNewRecipient = async () => {
     if (!nrRuc.trim() || !nrName.trim()) {
@@ -634,21 +677,18 @@ export const DespatchCreatePage: React.FC = () => {
         const filtered = prev.filter((x) => x.id !== saved.id);
         return [...filtered, saved];
       });
+      const savedDocType =
+        saved.doc_type || (saved.doc_number?.length === 8 ? "1" : "6");
+      lastRecipientLookupRef.current = `${savedDocType}:${(saved.doc_number || "").trim()}`;
       setSelectedRecipientId(String(saved.id));
-      setRecipientDocType(
-        saved.doc_type || (saved.doc_number?.length === 8 ? "1" : "6"),
-      );
+      setRecipientDocType(savedDocType);
       setRecipientRuc(saved.doc_number);
       setRecipientName(saved.name);
       setRecipientAddress(saved.address || "");
       if (saved.address) setOriginAddress(saved.address);
       if (saved.ubigeo && saved.ubigeo.length === 6)
         setOriginUbigeo(saved.ubigeo);
-      setNewRecipientModal(false);
-      setNrRuc("");
-      setNrName("");
-      setNrAddress("");
-      setNrUbigeo("");
+      closeNewRecipientModal();
       notifications.show({
         title: "Destinatario registrado",
         message: `${saved.name} agregado al catálogo de destinatarios`,
@@ -662,6 +702,200 @@ export const DespatchCreatePage: React.FC = () => {
       });
     } finally {
       setNrSaving(false);
+    }
+  };
+
+  // Buscar RUC/DNI para Nuevo Destinatario
+  const handleLookupNewRecipient = async (overrideDoc?: unknown) => {
+    const doc = (
+      typeof overrideDoc === "string" ? overrideDoc : nrRuc
+    ).trim();
+    if (!/^\d{8}$/.test(doc) && !/^\d{11}$/.test(doc)) {
+      notifications.show({
+        title: "Atención",
+        message: "Ingrese un DNI (8 dígitos) o RUC (11 dígitos) válido",
+        color: "orange",
+      });
+      return;
+    }
+    newRecipientLookupSeqRef.current += 1;
+    const seq = newRecipientLookupSeqRef.current;
+    setNrSearching(true);
+    try {
+      if (doc.length === 11) {
+        const res = await apiRequest(`/services/ruc/${doc}`);
+        if (newRecipientLookupSeqRef.current !== seq) return;
+        const d = res?.data || res;
+        if (d) {
+          setNrName(d.razon_social || "");
+          if (d.direccion) {
+            setNrAddress(d.direccion);
+          }
+          const rawUbigeo = String(d.ubigeo || "").trim();
+          const resolved = /^\d{6}$/.test(rawUbigeo)
+            ? resolveUbigeoCode(rawUbigeo)
+            : null;
+          if (/^\d{6}$/.test(rawUbigeo)) {
+            setNrUbigeo(rawUbigeo);
+          }
+          if (resolved || d.departamento || d.provincia || d.distrito) {
+            setNrUbigeoDetails({
+              ubigeo: rawUbigeo,
+              department: resolved?.department || d.departamento || "",
+              province: resolved?.province || d.provincia || "",
+              district: resolved?.district || d.distrito || "",
+            });
+          }
+          const statusCheck = warnIfRucNotActiveOrHabido(d, doc);
+          if (!statusCheck.hasWarning) {
+            notifications.show({
+              title: "SUNAT",
+              message: `Destinatario verificado: ${d.razon_social || doc}`,
+              color: "teal",
+            });
+          }
+        }
+      } else {
+        const res = await apiRequest(`/services/dni/${doc}`);
+        if (newRecipientLookupSeqRef.current !== seq) return;
+        const d = res?.data || res;
+        if (d) {
+          const fullName =
+            [d.nombres, d.apellido_paterno, d.apellido_materno]
+              .filter(Boolean)
+              .join(" ")
+              .trim() ||
+            d.nombre_completo ||
+            "";
+          if (fullName) {
+            setNrName(fullName);
+            notifications.show({
+              title: "RENIEC",
+              message: `Destinatario verificado: ${fullName}`,
+              color: "teal",
+            });
+          }
+        }
+      }
+    } catch (err: unknown) {
+      if (newRecipientLookupSeqRef.current !== seq) return;
+      const msg =
+        err instanceof Error ? err.message : "No se pudo consultar el documento";
+      notifications.show({
+        title: "No encontrado",
+        message: msg,
+        color: "red",
+      });
+    } finally {
+      if (newRecipientLookupSeqRef.current === seq) {
+        setNrSearching(false);
+      }
+    }
+  };
+
+  // Buscar RUC en SUNAT para Nuevo Transportista
+  const handleLookupNewCarrierRuc = async (overrideRuc?: unknown) => {
+    const ruc = (
+      typeof overrideRuc === "string" ? overrideRuc : ncRuc
+    ).trim();
+    if (!/^\d{11}$/.test(ruc)) {
+      notifications.show({
+        title: "Atención",
+        message: "Ingrese un RUC válido de 11 dígitos",
+        color: "orange",
+      });
+      return;
+    }
+    setNcSearching(true);
+    try {
+      const res = await apiRequest(`/services/ruc/${ruc}`);
+      const d = res?.data || res;
+      if (d) {
+        setNcName(d.razon_social || "");
+        const statusCheck = warnIfRucNotActiveOrHabido(d, ruc);
+        if (!statusCheck.hasWarning) {
+          notifications.show({
+            title: "SUNAT",
+            message: `Transportista verificado: ${d.razon_social || ruc}`,
+            color: "teal",
+          });
+        }
+      }
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "No se pudo consultar el RUC en SUNAT";
+      notifications.show({
+        title: "No encontrado",
+        message: msg,
+        color: "red",
+      });
+    } finally {
+      setNcSearching(false);
+    }
+  };
+
+  // Guardar nuevo transportista en catálogo
+  const handleSaveNewCarrier = async () => {
+    const cleanRuc = ncRuc.trim();
+    const cleanName = ncName.trim();
+    if (!/^\d{11}$/.test(cleanRuc) || !cleanName) {
+      notifications.show({
+        title: "Datos requeridos",
+        message: "Ingrese un RUC de 11 dígitos y Razón Social del transportista",
+        color: "orange",
+      });
+      return;
+    }
+    setNcSaving(true);
+    try {
+      const saved = await apiRequest("/carriers", {
+        method: "POST",
+        body: JSON.stringify({
+          ruc: cleanRuc,
+          name: cleanName,
+          mtc_registration: ncMtc.trim() || null,
+          is_default: ncIsDefault,
+        }),
+      });
+      setCarriers((prev) => {
+        const normalizedPrev = saved.is_default
+          ? prev.map((c) => ({ ...c, is_default: false }))
+          : prev;
+        const existsIdx = normalizedPrev.findIndex(
+          (c) => c.id === saved.id || c.ruc === saved.ruc,
+        );
+        if (existsIdx >= 0) {
+          return normalizedPrev.map((c, idx) =>
+            idx === existsIdx ? saved : c,
+          );
+        }
+        return [saved, ...normalizedPrev];
+      });
+      lastCarrierLookupRef.current = (saved.ruc || "").trim();
+      setSelectedCarrierId(String(saved.id));
+      setCarrierRuc(saved.ruc || "");
+      setCarrierName(saved.name || "");
+      setCarrierMtc(saved.mtc_registration || "");
+      closeNewCarrierModal();
+      notifications.show({
+        title: "Transportista registrado",
+        message: `${saved.name} agregado al catálogo de transportistas`,
+        color: "teal",
+      });
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "No se pudo guardar el transportista";
+      notifications.show({
+        title: "Error",
+        message: msg,
+        color: "red",
+      });
+    } finally {
+      setNcSaving(false);
     }
   };
 
@@ -762,6 +996,9 @@ export const DespatchCreatePage: React.FC = () => {
   const lastSupplierLookupRef = React.useRef<string>("");
   const lastCarrierLookupRef = React.useRef<string>(DEFAULT_CARRIER.ruc);
   const lastSubcontractorLookupRef = React.useRef<string>("");
+  const lastNewRecipientLookupRef = React.useRef<string>("");
+  const newRecipientLookupSeqRef = React.useRef<number>(0);
+  const lastNewCarrierLookupRef = React.useRef<string>("");
 
   // Marcar proceso en curso para advertencia al salir
   useEffect(() => {
@@ -877,6 +1114,49 @@ export const DespatchCreatePage: React.FC = () => {
       handleLookupSubcontractor(clean);
     }
   }, [subcontractorRuc, typeCode, isSubcontracted]);
+
+  useEffect(() => {
+    if (!newRecipientModal) {
+      lastNewRecipientLookupRef.current = "";
+      return;
+    }
+    const clean = nrRuc.trim();
+    if (!/^\d+$/.test(clean)) return;
+
+    if (clean.length === 11) {
+      if (lastNewRecipientLookupRef.current !== clean) {
+        lastNewRecipientLookupRef.current = clean;
+        handleLookupNewRecipient(clean);
+      }
+      return;
+    }
+
+    if (clean.length === 8) {
+      const timer = window.setTimeout(() => {
+        if (lastNewRecipientLookupRef.current !== clean) {
+          lastNewRecipientLookupRef.current = clean;
+          handleLookupNewRecipient(clean);
+        }
+      }, 500);
+      return () => window.clearTimeout(timer);
+    }
+  }, [nrRuc, newRecipientModal]);
+
+  useEffect(() => {
+    if (!newCarrierModal) {
+      lastNewCarrierLookupRef.current = "";
+      return;
+    }
+    const clean = ncRuc.trim();
+    if (
+      clean.length === 11 &&
+      /^\d+$/.test(clean) &&
+      lastNewCarrierLookupRef.current !== clean
+    ) {
+      lastNewCarrierLookupRef.current = clean;
+      handleLookupNewCarrierRuc(clean);
+    }
+  }, [ncRuc, newCarrierModal]);
 
   // Buscar DNI del conductor en RENIEC (o en el padrón de choferes registrados)
   const handleLookupDriverDni = async (overrideDni?: unknown) => {
@@ -1295,42 +1575,421 @@ export const DespatchCreatePage: React.FC = () => {
     }
   };
 
-  const handleAddRelatedDoc = () => {
+  const handleAddRelatedDoc = async () => {
     if (!manualDocSeries.trim() || !manualDocCorr.trim()) {
       notifications.show({
         title: "Datos incompletos",
-        message: "Ingrese serie y correlativo del documento a asociar",
+        message: "Ingrese serie y número del documento a asociar",
         color: "orange",
       });
       return;
     }
+
+    const cleanType = manualDocType || "01";
     const cleanSeries = manualDocSeries.trim().toUpperCase();
     const cleanCorr = manualDocCorr.trim();
     const num = `${cleanSeries}-${cleanCorr}`;
-    const typeObj = RELATED_DOC_TYPES.find((t) => t.value === manualDocType);
+    const typeObj = RELATED_DOC_TYPES.find((t) => t.value === cleanType);
+    const isCompra = typeCode === "09" && transferReason === "02";
     const issuerRuc =
       manualDocIssuerRuc.trim() ||
-      (typeCode === "09" && transferReason === "02"
-        ? supplierRuc.trim()
-        : activeCompany?.ruc || "");
-    setRelatedDocuments([
-      ...relatedDocuments,
-      {
-        type_code: manualDocType,
-        type_name: typeObj
-          ? typeObj.label.replace(/^\d+\s*-\s*/, "")
-          : "Documento",
+      (isCompra ? supplierRuc.trim() : activeCompany?.ruc || "");
+    const existingSupplierName =
+      editingRelatedDocIndex !== null
+        ? relatedDocuments[editingRelatedDocIndex]?.supplier_name
+        : undefined;
+    const resolvedSupplierName =
+      isCompra &&
+      supplierName.trim() &&
+      (!manualDocIssuerRuc.trim() || issuerRuc === supplierRuc.trim())
+        ? supplierName.trim()
+        : existingSupplierName;
+
+    const nextDoc = {
+      type_code: cleanType,
+      type_name: typeObj
+        ? typeObj.label.replace(/^\d+\s*-\s*/, "")
+        : "Documento",
+      series: cleanSeries,
+      correlative: cleanCorr,
+      number: num,
+      supplier_ruc: issuerRuc || undefined,
+      supplier_name: resolvedSupplierName || undefined,
+    };
+
+    const wasEditing = editingRelatedDocIndex !== null;
+    if (wasEditing) {
+      setRelatedDocuments((prev) =>
+        prev.map((doc, i) => (i === editingRelatedDocIndex ? nextDoc : doc)),
+      );
+      setEditingRelatedDocIndex(null);
+    } else {
+      setRelatedDocuments((prev) => {
+        const dupIdx = prev.findIndex((r) => {
+          const existingType = String(r.type_code || "01").trim();
+          const existingNum =
+            String(r.number || "").trim() ||
+            `${String(r.series || "")
+              .trim()
+              .toUpperCase()}-${String(r.correlative || "").trim()}`;
+          return existingType === cleanType && existingNum === num;
+        });
+        if (dupIdx >= 0) {
+          return prev.map((r, i) => (i === dupIdx ? { ...r, ...nextDoc } : r));
+        }
+        return [...prev, nextDoc];
+      });
+    }
+
+    setManualDocCorr("");
+    setManualDocIssuerRuc("");
+
+    const canLookupSunat =
+      Boolean(activeCompany?.id) &&
+      ["01", "03", "07", "08"].includes(cleanType) &&
+      /^\d{11}$/.test(issuerRuc);
+
+    if (canLookupSunat) {
+      await handleFetchSunatItems({
+        typeCode: cleanType,
         series: cleanSeries,
         correlative: cleanCorr,
-        number: num,
-        supplier_ruc: issuerRuc || undefined,
-        supplier_name:
-          typeCode === "09" && transferReason === "02" && supplierName.trim()
-            ? supplierName.trim()
-            : undefined,
-      },
-    ]);
-    setManualDocCorr("");
+        issuerRuc,
+      });
+    }
+  };
+
+  const handleEditRelatedDoc = (idx: number) => {
+    const rd = relatedDocuments[idx];
+    if (!rd) return;
+    setManualDocType(String(rd.type_code || "01"));
+    setManualDocSeries(String(rd.series || "F001"));
+    setManualDocCorr(String(rd.correlative || ""));
+    setManualDocIssuerRuc(String(rd.supplier_ruc || ""));
+    setEditingRelatedDocIndex(idx);
+    relatedDocFormRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  };
+
+  const applyParsedInvoiceToDespatch = (data: {
+    supplier_ruc?: string;
+    supplier_name?: string;
+    supplier?: { doc_number?: string; name?: string };
+    type_code?: string;
+    series?: string;
+    correlative?: string | number;
+    number?: string;
+    items?: Array<{
+      internal_code?: string | null;
+      description?: string | null;
+      unit_code?: string | null;
+      quantity?: number | string | null;
+    }>;
+  }): number => {
+    const parsedSupplierRuc = String(
+      data?.supplier_ruc || data?.supplier?.doc_number || "",
+    ).trim();
+    const parsedSupplierName = String(
+      data?.supplier_name || data?.supplier?.name || "",
+    ).trim();
+
+    if (parsedSupplierRuc) {
+      if (transferReason === "02" || !supplierRuc.trim()) {
+        if (parsedSupplierName) {
+          lastSupplierLookupRef.current = parsedSupplierRuc;
+        }
+        setSupplierRuc(parsedSupplierRuc);
+      }
+      setManualDocIssuerRuc(parsedSupplierRuc);
+    }
+    if (
+      parsedSupplierName &&
+      (transferReason === "02" || !supplierName.trim())
+    ) {
+      setSupplierName(parsedSupplierName);
+    }
+
+    const docTypeCode = String(data?.type_code || manualDocType || "01").trim();
+    const docSeries = String(data?.series || manualDocSeries || "")
+      .trim()
+      .toUpperCase();
+    const docCorrelative = String(
+      data?.correlative ?? manualDocCorr ?? "",
+    ).trim();
+    const docNumber =
+      String(data?.number || "").trim() ||
+      (docSeries && docCorrelative ? `${docSeries}-${docCorrelative}` : "");
+
+    if (docNumber) {
+      const typeObj = RELATED_DOC_TYPES.find((t) => t.value === docTypeCode);
+      setRelatedDocuments((prev) => {
+        const existingIdx = prev.findIndex((r) => {
+          const existingType = String(r.type_code || "01").trim();
+          const existingNum =
+            String(r.number || "").trim() ||
+            `${String(r.series || "")
+              .trim()
+              .toUpperCase()}-${String(r.correlative || "").trim()}`;
+          return existingType === docTypeCode && existingNum === docNumber;
+        });
+        if (existingIdx >= 0) {
+          return prev.map((r, i) =>
+            i === existingIdx
+              ? {
+                  ...r,
+                  supplier_ruc: parsedSupplierRuc || r.supplier_ruc,
+                  supplier_name: parsedSupplierName || r.supplier_name,
+                }
+              : r,
+          );
+        }
+        return [
+          ...prev,
+          {
+            type_code: docTypeCode,
+            type_name: typeObj
+              ? typeObj.label.replace(/^\d+\s*-\s*/, "")
+              : "Documento",
+            series: docSeries || undefined,
+            correlative: docCorrelative || undefined,
+            number: docNumber,
+            supplier_ruc: parsedSupplierRuc || undefined,
+            supplier_name: parsedSupplierName || undefined,
+          },
+        ];
+      });
+    }
+
+    const rawItems = Array.isArray(data?.items) ? data.items : [];
+    const mappedItems = rawItems.map((it) => ({
+      internal_code: it?.internal_code ? String(it.internal_code).trim() : "",
+      description: it?.description
+        ? String(it.description).trim()
+        : "Mineral en bruto sin procesar",
+      unit_code: it?.unit_code ? String(it.unit_code).trim() : "NIU",
+      quantity: Number(it?.quantity) > 0 ? Number(it.quantity) : 1,
+    }));
+
+    if (mappedItems.length > 0) {
+      const isPlaceholderOnly =
+        items.length === 0 ||
+        (items.length === 1 &&
+          !String(items[0]?.internal_code || "").trim() &&
+          (!String(items[0]?.description || "").trim() ||
+            items[0]?.description === "Mineral en bruto sin procesar"));
+
+      const nextItems = isPlaceholderOnly
+        ? mappedItems
+        : [...items, ...mappedItems];
+      setItems(nextItems);
+      syncTotalWeightFromItems(nextItems);
+    }
+
+    return mappedItems.length;
+  };
+
+  const handleFetchSunatItems = async (override?: {
+    typeCode?: string;
+    series?: string;
+    correlative?: string;
+    issuerRuc?: string;
+  }) => {
+    const docSeries = (override?.series ?? manualDocSeries)
+      .trim()
+      .toUpperCase();
+    const docCorrelative = (override?.correlative ?? manualDocCorr).trim();
+    const docTypeCode = override?.typeCode || manualDocType || "01";
+    const docSupplierRuc = (
+      override?.issuerRuc ??
+      (manualDocIssuerRuc.trim() || supplierRuc.trim())
+    ).trim();
+
+    if (!activeCompany?.id) {
+      notifications.show({
+        title: "Empresa no seleccionada",
+        message: "Seleccione una empresa activa antes de consultar en SUNAT.",
+        color: "red",
+      });
+      return;
+    }
+    if (!/^\d{11}$/.test(docSupplierRuc)) {
+      notifications.show({
+        title: "RUC emisor requerido",
+        message:
+          "Ingrese un RUC válido de 11 dígitos en 'RUC Emisor' o 'RUC del Proveedor'.",
+        color: "orange",
+      });
+      return;
+    }
+    if (!docSeries || !docCorrelative) {
+      notifications.show({
+        title: "Datos incompletos",
+        message:
+          "Ingrese serie y número del comprobante para traer los ítems desde SUNAT.",
+        color: "orange",
+      });
+      return;
+    }
+
+    setFetchingSunatItems(true);
+    try {
+      const res = await apiRequest("/services/received-invoice", {
+        method: "POST",
+        body: JSON.stringify({
+          company_id: activeCompany.id,
+          supplier_ruc: docSupplierRuc,
+          type_code: docTypeCode,
+          series: docSeries,
+          correlative: docCorrelative,
+          strategy: "auto",
+        }),
+      });
+      const parsed = res?.data ?? res;
+      if (!parsed || typeof parsed !== "object") {
+        throw new Error(
+          "Respuesta inválida al consultar comprobante en SUNAT.",
+        );
+      }
+
+      const normalized = {
+        ...parsed,
+        type_code: parsed.type_code || docTypeCode,
+        series: parsed.series || docSeries,
+        correlative: parsed.correlative ?? docCorrelative,
+        supplier_ruc: parsed.supplier_ruc || docSupplierRuc,
+      };
+      const itemCount = applyParsedInvoiceToDespatch(normalized);
+      const strategyUsed = parsed?.strategy_used || res?.strategy_used;
+
+      if (itemCount > 0) {
+        notifications.show({
+          title: "Ítems importados desde SUNAT",
+          message: `Se cargaron ${itemCount} ítem(s) de ${docSeries}-${docCorrelative}${strategyUsed ? ` (${strategyUsed})` : ""}.`,
+          color: "green",
+        });
+      } else {
+        notifications.show({
+          title: "Comprobante consultado sin ítems",
+          message: `Se asoció ${docSeries}-${docCorrelative}, pero no se devolvieron ítems detallados${strategyUsed ? ` (${strategyUsed})` : ""}.`,
+          color: "orange",
+        });
+      }
+    } catch (err: unknown) {
+      const apiErr = err instanceof ApiError ? err : null;
+      const errMsg = err instanceof Error ? err.message : "";
+      const status = apiErr?.status;
+      const errData = (apiErr?.data ?? {}) as {
+        code?: string;
+        detail?: string | { code?: string };
+      };
+      const detailText =
+        typeof errData.detail === "string"
+          ? errData.detail
+          : typeof errData.detail === "object" && errData.detail !== null
+            ? JSON.stringify(errData.detail)
+            : "";
+      const isCaptcha =
+        status === 423 ||
+        errData.code === "captcha_required" ||
+        (typeof errData.detail === "object" &&
+          errData.detail?.code === "captcha_required") ||
+        /captcha/i.test(errMsg) ||
+        /captcha/i.test(detailText);
+
+      if (isCaptcha) {
+        notifications.show({
+          title: "SUNAT solicitó CAPTCHA",
+          message:
+            'SUNAT requiere CAPTCHA para esta consulta. Descarga el XML o ZIP desde SUNAT/correo y usa el botón "Importar XML/ZIP".',
+          color: "orange",
+          autoClose: 8000,
+        });
+      } else if (status === 404) {
+        notifications.show({
+          title: "Comprobante no encontrado",
+          message:
+            errMsg ||
+            'No se encontró el comprobante en SUNAT. Verifica los datos o usa "Importar XML/ZIP".',
+          color: "orange",
+        });
+      } else if (status === 401) {
+        notifications.show({
+          title: "No autorizado en SUNAT",
+          message:
+            errMsg ||
+            'Verifica las credenciales SOL de la empresa o usa "Importar XML/ZIP".',
+          color: "red",
+        });
+      } else {
+        notifications.show({
+          title: "Error al traer ítems desde SUNAT",
+          message:
+            errMsg ||
+            'No se pudieron obtener los ítems desde SUNAT. Puedes usar "Importar XML/ZIP".',
+          color: "red",
+        });
+      }
+    } finally {
+      setFetchingSunatItems(false);
+    }
+  };
+
+  const handleImportXmlZipFile = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () =>
+          reject(new Error("No se pudo leer el archivo XML/ZIP seleccionado."));
+        reader.readAsDataURL(file);
+      });
+      const base64Content = dataUrl.includes(",")
+        ? dataUrl.split(",", 2)[1]
+        : dataUrl.replace(/^data:.*;base64,/, "");
+
+      const res = await apiRequest("/services/parse-invoice-xml", {
+        method: "POST",
+        body: JSON.stringify({
+          content: base64Content,
+          is_base64: true,
+        }),
+      });
+      const parsed = res?.data ?? res;
+      if (!parsed || typeof parsed !== "object") {
+        throw new Error("No se pudo interpretar el contenido del XML/ZIP.");
+      }
+
+      const itemCount = applyParsedInvoiceToDespatch(parsed);
+      if (itemCount > 0) {
+        notifications.show({
+          title: "Archivo XML/ZIP importado",
+          message: `Se cargaron ${itemCount} ítem(s) desde ${file.name}.`,
+          color: "green",
+        });
+      } else {
+        notifications.show({
+          title: "XML/ZIP procesado sin ítems",
+          message: `Se leyó ${file.name}, pero no se encontraron ítems para cargar.`,
+          color: "orange",
+        });
+      }
+    } catch (err: unknown) {
+      notifications.show({
+        title: "Error al importar XML/ZIP",
+        message:
+          (err instanceof Error && err.message) ||
+          "No se pudo procesar el archivo XML/ZIP seleccionado.",
+        color: "red",
+      });
+    }
   };
 
   const syncTotalWeightFromItems = (nextItems: any[]) => {
@@ -1392,7 +2051,10 @@ export const DespatchCreatePage: React.FC = () => {
       });
       return;
     }
-    if (typeCode === "31" && (!shipperDocNumber.trim() || !shipperName.trim())) {
+    if (
+      typeCode === "31" &&
+      (!shipperDocNumber.trim() || !shipperName.trim())
+    ) {
       notifications.show({
         title: "Faltan datos",
         message: "Ingrese los datos del remitente (cargador)",
@@ -1525,6 +2187,17 @@ export const DespatchCreatePage: React.FC = () => {
         payload.delivery_date = deliveryDate || transferDate;
         payload.transport_mode = transportMode;
         payload.transfer_reason = transferReason;
+        if (
+          transferReason === "02" &&
+          supplierRuc.trim() &&
+          supplierName.trim()
+        ) {
+          payload.supplier = {
+            doc_type: "6",
+            doc_number: supplierRuc.trim(),
+            name: supplierName.trim(),
+          };
+        }
         if (indicatorM1L) {
           payload.indicators = ["SUNAT_Envio_IndicadorTrasladoVehiculoM1L"];
         }
@@ -1708,9 +2381,16 @@ export const DespatchCreatePage: React.FC = () => {
             : "1. Datos de la Operación, Modalidad y Fechas del Traslado"}
         </Title>
         <Grid>
-          <Grid.Col span={{ base: 12, sm: 2.5 }}>
+          <Grid.Col
+            span={
+              typeCode === "09"
+                ? { base: 12, sm: 6, md: 4, lg: 3, xl: 1.8 }
+                : { base: 12, sm: 6, md: 3, lg: 2.5, xl: 2.2 }
+            }
+          >
             <Select
               label="Tipo de Guía"
+              size="xs"
               value={typeCode}
               onChange={(val) => val && setTypeCode(val)}
               data={[
@@ -1720,25 +2400,39 @@ export const DespatchCreatePage: React.FC = () => {
               allowDeselect={false}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 1.5 }}>
+          <Grid.Col
+            span={
+              typeCode === "09"
+                ? { base: 6, sm: 6, md: 2, lg: 2, xl: 1.2 }
+                : { base: 6, sm: 6, md: 2, lg: 1.5, xl: 1.4 }
+            }
+          >
             <TextInput
               label="Serie"
+              size="xs"
               value={series}
               onChange={(e) => setSeries(e.currentTarget.value.toUpperCase())}
               maxLength={4}
               description={
                 nextCorrelativePreview ? (
                   <Text component="span" size="xs" fw={700} c="teal.7">
-                    Próximo: {nextCorrelativePreview}
+                    Próx: {nextCorrelativePreview}
                   </Text>
                 ) : undefined
               }
               inputWrapperOrder={["label", "input", "description", "error"]}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 2 }}>
+          <Grid.Col
+            span={
+              typeCode === "09"
+                ? { base: 6, sm: 4, md: 3, lg: 2, xl: 1.5 }
+                : { base: 6, sm: 4, md: 2.5, lg: 2.5, xl: 2.2 }
+            }
+          >
             <TextInput
               label="Fecha Emisión"
+              size="xs"
               type="date"
               value={issueDate}
               onChange={(e) =>
@@ -1747,9 +2441,10 @@ export const DespatchCreatePage: React.FC = () => {
             />
           </Grid.Col>
           {typeCode === "09" && (
-            <Grid.Col span={{ base: 6, sm: 3 }}>
+            <Grid.Col span={{ base: 6, sm: 4, md: 3, lg: 2, xl: 1.5 }}>
               <TextInput
-                label="Fecha Entrega de Bienes al Transportista"
+                label="F. Entrega al Transportista"
+                size="xs"
                 type="date"
                 value={deliveryDate}
                 onChange={(e) =>
@@ -1758,9 +2453,16 @@ export const DespatchCreatePage: React.FC = () => {
               />
             </Grid.Col>
           )}
-          <Grid.Col span={{ base: 6, sm: 3 }}>
+          <Grid.Col
+            span={
+              typeCode === "09"
+                ? { base: 6, sm: 4, md: 3, lg: 3, xl: 1.5 }
+                : { base: 6, sm: 4, md: 2.5, lg: 2.5, xl: 2.2 }
+            }
+          >
             <TextInput
-              label="Fecha Inicio de Traslado"
+              label="F. Inicio de Traslado"
+              size="xs"
               type="date"
               value={transferDate}
               onChange={(e) =>
@@ -1770,9 +2472,10 @@ export const DespatchCreatePage: React.FC = () => {
           </Grid.Col>
           {typeCode === "09" ? (
             <>
-              <Grid.Col span={{ base: 12, sm: 4 }}>
+              <Grid.Col span={{ base: 12, sm: 6, md: 4, lg: 5, xl: 1.8 }}>
                 <Select
                   label="Modalidad de Transporte"
+                  size="xs"
                   value={transportMode}
                   onChange={(val) => val && setTransportMode(val)}
                   data={[
@@ -1782,9 +2485,10 @@ export const DespatchCreatePage: React.FC = () => {
                   allowDeselect={false}
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 8 }}>
+              <Grid.Col span={{ base: 12, sm: 6, md: 5, lg: 7, xl: 2.7 }}>
                 <Select
-                  label="Motivo del Traslado (Catálogo SUNAT)"
+                  label="Motivo del Traslado"
+                  size="xs"
                   value={transferReason}
                   onChange={(val) => val && setTransferReason(val)}
                   data={[
@@ -1812,9 +2516,10 @@ export const DespatchCreatePage: React.FC = () => {
               </Grid.Col>
             </>
           ) : (
-            <Grid.Col span={{ base: 12, sm: 3 }}>
+            <Grid.Col span={{ base: 12, sm: 4, md: 2, lg: 3, xl: 4 }}>
               <Select
                 label="Pagador del Flete"
+                size="xs"
                 value={freightPayer}
                 onChange={(val) => val && setFreightPayer(val)}
                 data={[
@@ -1826,6 +2531,775 @@ export const DespatchCreatePage: React.FC = () => {
               />
             </Grid.Col>
           )}
+        </Grid>
+      </Paper>
+
+      {/* Remitente / Cargador (Solo para GRE Transportista 31) */}
+      {typeCode === "31" && (
+        <Paper
+          withBorder
+          p="md"
+          radius="md"
+          mb="md"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
+          <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
+            <div>
+              <Title order={5} style={{ color: "#0F172A" }}>
+                2A. Datos del Remitente
+              </Title>
+              <Text size="xs" c="dimmed">
+                Persona o empresa que encarga el servicio de transporte de
+                carga.
+              </Text>
+            </div>
+          </Group>
+          <Grid>
+            <Grid.Col span={{ base: 12, sm: 4, md: 3, lg: 2, xl: 1.5 }}>
+              <Select
+                label="Tipo Doc. Remitente"
+                size="xs"
+                value={shipperDocType}
+                onChange={(val) => val && setShipperDocType(val)}
+                data={[
+                  { value: "6", label: "6 - RUC" },
+                  { value: "1", label: "1 - DNI" },
+                  { value: "4", label: "4 - Carnet de Extranjería" },
+                  { value: "7", label: "7 - Pasaporte" },
+                ]}
+                allowDeselect={false}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 8, md: 3, lg: 2.5, xl: 2 }}>
+              <TextInput
+                label="N° Doc. Remitente"
+                size="xs"
+                placeholder={
+                  shipperDocType === "6" ? "Ej. 20100070970" : "N° Documento"
+                }
+                value={shipperDocNumber}
+                onChange={(e) =>
+                  setShipperDocNumber(e.currentTarget.value.toUpperCase())
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleLookupShipper();
+                  }
+                }}
+                rightSection={
+                  (shipperDocType === "6" || shipperDocType === "1") && (
+                    <Tooltip label="Buscar en SUNAT / RENIEC">
+                      <ActionIcon
+                        variant="filled"
+                        color="amber"
+                        style={{ backgroundColor: "#D97706" }}
+                        onClick={() => handleLookupShipper()}
+                        loading={isSearchingShipper}
+                        size="xs"
+                      >
+                        <Search size={12} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )
+                }
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 6, md: 6, lg: 3.5, xl: 4 }}>
+              <TextInput
+                label="Razón Social / Nombre del Remitente"
+                size="xs"
+                placeholder="Nombre o Razón Social del remitente"
+                value={shipperName}
+                onChange={(e) =>
+                  setShipperName(e.currentTarget.value.toUpperCase())
+                }
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 6, md: 12, lg: 4, xl: 4.5 }}>
+              <TextInput
+                label="Dirección del Remitente (Opcional)"
+                size="xs"
+                placeholder="Dirección fiscal o de referencia del remitente"
+                value={shipperAddress}
+                onChange={(e) =>
+                  setShipperAddress(e.currentTarget.value.toUpperCase())
+                }
+              />
+            </Grid.Col>
+          </Grid>
+        </Paper>
+      )}
+
+      {/* 2. Destinatario (Lista independiente de clientes, por defecto empresa emisora) */}
+      <Paper
+        withBorder
+        p="md"
+        radius="md"
+        mb="md"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
+        <Group mb="sm" wrap="wrap" gap="md">
+          <Title order={5} style={{ color: "#0F172A" }}>
+            2. Datos del Destinatario
+          </Title>
+          <Group gap="xs" wrap="wrap" style={{ flex: "1 1 300px", minWidth: 0 }}>
+            <Select
+              placeholder="Seleccionar destinatario..."
+              size="xs"
+              clearable
+              searchable
+              nothingFoundMessage="No se encontraron destinatarios"
+              data={[
+                ...(activeCompany
+                  ? [
+                      {
+                        value: "__company__",
+                        label: `${activeCompany.ruc} - ${activeCompany.business_name} (Empresa emisora)`,
+                      },
+                    ]
+                  : []),
+                ...recipients.map((r) => ({
+                  value: r.id.toString(),
+                  label: `${r.doc_number} - ${r.name}`,
+                })),
+              ]}
+              value={selectedRecipientId}
+              onChange={handleSelectRecipient}
+              w={{ base: "100%", sm: "auto" }}
+              miw={{ sm: 240 }}
+              maw={{ sm: 360 }}
+              style={{ flex: "1 1 240px", minWidth: 0 }}
+            />
+            <Button
+              size="xs"
+              variant="light"
+              color="teal"
+              leftSection={<Plus size={14} />}
+              onClick={() => setNewRecipientModal(true)}
+            >
+              Nuevo Destinatario
+            </Button>
+          </Group>
+        </Group>
+        <Grid>
+          <Grid.Col span={{ base: 12, sm: 4, md: 3, lg: 2, xl: 1.8 }}>
+            <Select
+              label="Tipo Doc."
+              size="xs"
+              value={recipientDocType}
+              onChange={(val) => val && setRecipientDocType(val)}
+              data={[
+                { value: "6", label: "6 - RUC" },
+                { value: "1", label: "1 - DNI" },
+                { value: "4", label: "4 - Carnet de Extranjería" },
+                { value: "7", label: "7 - Pasaporte" },
+              ]}
+              allowDeselect={false}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 8, md: 3, lg: 2.5, xl: 2.2 }}>
+            <TextInput
+              label="N° Documento"
+              size="xs"
+              placeholder={
+                recipientDocType === "6" ? "Ej. 20100070970" : "N° Documento"
+              }
+              value={recipientRuc}
+              onChange={(e) =>
+                setRecipientRuc(e.currentTarget.value.toUpperCase())
+              }
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleLookupRecipient();
+                }
+              }}
+              rightSection={
+                (recipientDocType === "6" || recipientDocType === "1") && (
+                  <Tooltip label="Buscar en SUNAT / RENIEC / Clientes">
+                    <ActionIcon
+                      variant="filled"
+                      color="amber"
+                      style={{ backgroundColor: "#D97706" }}
+                      onClick={() => handleLookupRecipient()}
+                      loading={isSearchingRecipient}
+                      size="xs"
+                    >
+                      <Search size={12} />
+                    </ActionIcon>
+                  </Tooltip>
+                )
+              }
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 12, md: 6, lg: 7.5, xl: 8 }}>
+            <TextInput
+              label="Razón Social / Nombre Destinatario"
+              size="xs"
+              placeholder="Nombre o Razón Social del destinatario"
+              value={recipientName}
+              onChange={(e) =>
+                setRecipientName(e.currentTarget.value.toUpperCase())
+              }
+            />
+          </Grid.Col>
+        </Grid>
+      </Paper>
+
+      {/* 3. Puntos de Partida y Llegada con Ubigeo Asistido, Puntos Comunes, Molinos y Establecimientos */}
+      <Paper
+        withBorder
+        p="md"
+        radius="md"
+        mb="md"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
+        <Group mb="sm" wrap="wrap" gap="md">
+          <Title order={5} style={{ color: "#0F172A" }}>
+            3. Puntos de Partida y Llegada
+          </Title>
+          {activeCompany && (
+            <Button
+              size="xs"
+              variant="light"
+              color="cyan"
+              leftSection={<Building2 size={14} />}
+              onClick={() => setEstablishmentsModalOpened(true)}
+            >
+              Catálogo de Establecimientos ({companyEstablishments.length})
+            </Button>
+          )}
+        </Group>
+
+        <Grid>
+          {/* Punto de Partida (Izquierda) */}
+          <Grid.Col span={{ base: 12, md: 6 }}>
+            <Box
+              p="sm"
+              h="100%"
+              style={{
+                backgroundColor: "#F8FAFC",
+                borderRadius: 8,
+                border: "1px solid #E2E8F0",
+              }}
+            >
+              <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
+                <Text size="xs" fw={700} c="dark.8">
+                  PUNTO DE PARTIDA
+                </Text>
+                <Group gap="xs" wrap="wrap" w="100%">
+                  <Select
+                    size="xs"
+                    clearable
+                    placeholder="Punto común (Shahuindo / Sayapullo)..."
+                    data={COMMON_ORIGIN_POINTS.map((p) => ({
+                      value: p.id,
+                      label: p.label,
+                    }))}
+                    onChange={(val) => {
+                      const found = COMMON_ORIGIN_POINTS.find(
+                        (p) => p.id === val,
+                      );
+                      if (found) {
+                        setOriginUbigeo(found.ubigeo);
+                        setOriginAddress(found.address);
+                      }
+                    }}
+                    style={{ flex: "1 1 190px", minWidth: 0 }}
+                  />
+                  {companyEstablishments.length > 0 && (
+                    <Select
+                      size="xs"
+                      clearable
+                      placeholder="Establecimiento de la empresa..."
+                      data={companyEstablishments.map((est) => ({
+                        value: String(est.id),
+                        label: `${est.description || est.code} - ${est.address} (${resolveUbigeoFromEntity(est)})`,
+                      }))}
+                      onChange={(val) => {
+                        const found = companyEstablishments.find(
+                          (e) => String(e.id) === val,
+                        );
+                        if (found) {
+                          setOriginAddress(found.address);
+                          setOriginUbigeo(resolveUbigeoFromEntity(found));
+                        }
+                      }}
+                      style={{ flex: "1 1 190px", minWidth: 0 }}
+                    />
+                  )}
+                </Group>
+              </Group>
+              <Divider orientation="horizontal" mb={6} mt={14} />
+              <UbigeoSelector
+                value={originUbigeo}
+                onChange={(code) => setOriginUbigeo(code)}
+                size="xs"
+              />
+              <TextInput
+                mt="xs"
+                size="xs"
+                label="Dirección de Partida"
+                value={originAddress}
+                onChange={(e) =>
+                  setOriginAddress(e.currentTarget.value.toUpperCase())
+                }
+                placeholder="Dirección exacta del punto de partida"
+              />
+            </Box>
+          </Grid.Col>
+
+          {/* Punto de Llegada (Derecha - vacío por defecto; selector de Molinos + Establecimientos) */}
+          <Grid.Col span={{ base: 12, md: 6 }}>
+            <Box
+              p="sm"
+              h="100%"
+              style={{
+                backgroundColor: "#F8FAFC",
+                borderRadius: 8,
+                border: "1px solid #E2E8F0",
+              }}
+            >
+              <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
+                <Text size="xs" fw={700} c="dark.8">
+                  PUNTO DE LLEGADA
+                </Text>
+                <Group gap="xs" wrap="wrap" w="100%">
+                  <Select
+                    size="xs"
+                    clearable
+                    placeholder="Mina / Punto común..."
+                    data={COMMON_ORIGIN_POINTS.map((p) => ({
+                      value: p.id,
+                      label: p.label,
+                    }))}
+                    onChange={(val) => {
+                      const found = COMMON_ORIGIN_POINTS.find(
+                        (p) => p.id === val,
+                      );
+                      if (found) {
+                        setSelectedMillId(null);
+                        setDestUbigeo(found.ubigeo);
+                        setDestAddress(found.address);
+                      }
+                    }}
+                    style={{ flex: "1 1 170px", minWidth: 0 }}
+                  />
+                  {companyEstablishments.length > 0 && (
+                    <Select
+                      size="xs"
+                      clearable
+                      placeholder="Establecimiento..."
+                      data={companyEstablishments.map((est) => ({
+                        value: String(est.id),
+                        label: `${est.description || est.code} - ${est.address} (${resolveUbigeoFromEntity(est)})`,
+                      }))}
+                      onChange={(val) => {
+                        const found = companyEstablishments.find(
+                          (e) => String(e.id) === val,
+                        );
+                        if (found) {
+                          setSelectedMillId(null);
+                          setDestAddress(found.address);
+                          setDestUbigeo(resolveUbigeoFromEntity(found));
+                        }
+                      }}
+                      style={{ flex: "1 1 170px", minWidth: 0 }}
+                    />
+                  )}
+                  <Select
+                    size="xs"
+                    clearable
+                    searchable
+                    placeholder="Seleccionar Molino..."
+                    value={selectedMillId}
+                    data={mills.map((m) => ({
+                      value: String(m.id),
+                      label: `${m.name} (${m.ruc}) - ${m.ubigeo}`,
+                    }))}
+                    onChange={(val) => {
+                      setSelectedMillId(val);
+                      if (!val) return;
+                      const found = mills.find((m) => String(m.id) === val);
+                      if (found) {
+                        setDestUbigeo(found.ubigeo);
+                        setDestAddress(found.address);
+                      }
+                    }}
+                    style={{ flex: "1 1 180px", minWidth: 0 }}
+                  />
+                  <Button
+                    size="xs"
+                    variant="light"
+                    color="indigo"
+                    leftSection={<Plus size={14} />}
+                    onClick={() => setNewMillModal(true)}
+                  >
+                    Nuevo Molino
+                  </Button>
+                </Group>
+              </Group>
+              <Divider orientation="horizontal" mb={6} mt={14} />
+              <UbigeoSelector
+                value={destUbigeo}
+                onChange={(code) => setDestUbigeo(code)}
+                size="xs"
+              />
+              <TextInput
+                mt="xs"
+                size="xs"
+                label="Dirección de Llegada"
+                value={destAddress}
+                onChange={(e) =>
+                  setDestAddress(e.currentTarget.value.toUpperCase())
+                }
+                placeholder="Seleccione un molino/establecimiento o ingrese la dirección de llegada"
+              />
+            </Box>
+          </Grid.Col>
+        </Grid>
+      </Paper>
+
+      {/* 4. Datos del Transporte, Vehículo (con TUCE) y Conductor */}
+      <Paper
+        withBorder
+        p="md"
+        radius="md"
+        mb="md"
+        style={{ backgroundColor: "#FFFFFF" }}
+      >
+        <Group gap="md" mb="sm" wrap="wrap">
+          <Title order={5} style={{ color: "#0F172A" }}>
+            {typeCode === "31"
+              ? "4. Datos del Transportista Emisor, Vehículo y Conductor"
+              : `4. Datos del ${
+                  transportMode === "01"
+                    ? "Transportista, Vehículo y Conductor"
+                    : "Vehículo y Conductor"
+                }`}
+          </Title>
+          {typeCode === "09" && transportMode === "01" && (
+            <Group gap="xs" wrap="wrap" style={{ flex: "1 1 320px", minWidth: 0 }}>
+              <Select
+                placeholder="Seleccionar transportista registrado..."
+                size="xs"
+                clearable
+                searchable
+                nothingFoundMessage="No se encontraron transportistas"
+                data={carriers.map((c) => ({
+                  value: String(c.id),
+                  label: `${c.name} - ${c.ruc}${c.mtc_registration ? ` (MTC: ${c.mtc_registration})` : ""}`,
+                }))}
+                value={selectedCarrierId}
+                onChange={handleSelectCarrier}
+                w={{ base: "100%", sm: "auto" }}
+                miw={{ sm: 240 }}
+                maw={{ sm: 380 }}
+                style={{ flex: "1 1 240px", minWidth: 0 }}
+              />
+              <Button
+                size="xs"
+                variant="light"
+                color="indigo"
+                leftSection={<Plus size={14} />}
+                onClick={() => setNewCarrierModal(true)}
+              >
+                Nuevo Transportista
+              </Button>
+              <Select
+                placeholder="Seleccionar conductor registrado..."
+                size="xs"
+                clearable
+                searchable
+                nothingFoundMessage="No hay conductores registrados"
+                data={drivers.map((d) => ({
+                  value: d.id.toString(),
+                  label: `${d.document_number ? `${d.document_number} - ` : ""}${d.full_name}${d.license_number ? ` (Lic. ${d.license_number})` : ""}`,
+                }))}
+                value={selectedDriverId}
+                onChange={handleSelectDriver}
+                w={{ base: "100%", sm: "auto" }}
+                miw={{ sm: 220 }}
+                maw={{ sm: 320 }}
+                style={{ flex: "1 1 220px", minWidth: 0 }}
+              />
+              <Select
+                placeholder="Seleccionar vehículo registrado..."
+                size="xs"
+                clearable
+                searchable
+                nothingFoundMessage="No hay vehículos registrados"
+                data={vehicles.map((v) => ({
+                  value: v.id.toString(),
+                  label: `Placa: ${v.plate_number} ${v.brand ? `(${v.brand})` : ""}`,
+                }))}
+                value={selectedVehicleId}
+                onChange={handleSelectVehicle}
+                w={{ base: "100%", sm: "auto" }}
+                miw={{ sm: 180 }}
+                maw={{ sm: 260 }}
+                style={{ flex: "1 1 180px", minWidth: 0 }}
+              />
+            </Group>
+          )}
+        </Group>
+
+        {typeCode === "09" && (
+          <>
+            <Grid mb="sm">
+              {transportMode === "01" && (
+                <>
+                  <Grid.Col span={{ base: 12, sm: 4, md: 3, lg: 2.5, xl: 2 }}>
+                    <TextInput
+                      label="RUC Transportista"
+                      size="xs"
+                      value={carrierRuc}
+                      onChange={(e) =>
+                        setCarrierRuc(e.currentTarget.value.toUpperCase())
+                      }
+                      placeholder="20XXXXXXXXX"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleLookupCarrier();
+                        }
+                      }}
+                      rightSection={
+                        <Tooltip label="Buscar RUC del Transportista en SUNAT">
+                          <ActionIcon
+                            variant="filled"
+                            color="amber"
+                            style={{ backgroundColor: "#D97706" }}
+                            onClick={handleLookupCarrier}
+                            loading={isSearchingCarrier}
+                            size="xs"
+                          >
+                            <Search size={12} />
+                          </ActionIcon>
+                        </Tooltip>
+                      }
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 8, md: 5, lg: 4.5, xl: 4.5 }}>
+                    <TextInput
+                      label="Razón Social"
+                      size="xs"
+                      value={carrierName}
+                      onChange={(e) =>
+                        setCarrierName(e.currentTarget.value.toUpperCase())
+                      }
+                      placeholder="Ej. EMPRESA DE TRANSPORTES ..."
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 6, md: 4, lg: 2.5, xl: 2.5 }}>
+                    <TextInput
+                      label="N° Registro MTC"
+                      size="xs"
+                      value={carrierMtc}
+                      onChange={(e) =>
+                        setCarrierMtc(e.currentTarget.value.toUpperCase())
+                      }
+                      placeholder="Ej. 1518229CNG"
+                    />
+                  </Grid.Col>
+                </>
+              )}
+              {typeCode === "09" && (
+                <Grid.Col span={{ base: 12, sm: 6, md: 12, lg: 2.5, xl: 3 }}>
+                  <Switch
+                    label="Traslado en vehículos M1 o L"
+                    checked={indicatorM1L}
+                    onChange={(e) => setIndicatorM1L(e.currentTarget.checked)}
+                    color="amber"
+                    mt={{ base: 4, lg: 22 }}
+                  />
+                </Grid.Col>
+              )}
+            </Grid>
+          </>
+        )}
+
+        {typeCode === "31" && (
+          <>
+            <Grid mb="sm" align="flex-end">
+              <Grid.Col span={{ base: 12, sm: 6, md: 3, lg: 2.5, xl: 2 }}>
+                <TextInput
+                  label="Registro MTC del Transportista"
+                  size="xs"
+                  value={carrierMtc}
+                  onChange={(e) =>
+                    setCarrierMtc(e.currentTarget.value.toUpperCase())
+                  }
+                  placeholder="Ej. 1518229CNG"
+                />
+              </Grid.Col>
+              <Grid.Col span={{ base: 12, sm: 6, md: 3, lg: 2.5, xl: 2.5 }}>
+                <Switch
+                  label="Subcontratación de transporte"
+                  checked={isSubcontracted}
+                  onChange={(e) => setIsSubcontracted(e.currentTarget.checked)}
+                  color="orange"
+                  mb={6}
+                />
+              </Grid.Col>
+              {isSubcontracted && (
+                <>
+                  <Grid.Col span={{ base: 12, sm: 4, md: 3, lg: 2.5, xl: 2.2 }}>
+                    <TextInput
+                      label="RUC Subcontratista"
+                      size="xs"
+                      placeholder="20XXXXXXXXX"
+                      value={subcontractorRuc}
+                      onChange={(e) =>
+                        setSubcontractorRuc(e.currentTarget.value.toUpperCase())
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleLookupSubcontractor();
+                        }
+                      }}
+                      rightSection={
+                        <Tooltip label="Buscar RUC del Subcontratista en SUNAT">
+                          <ActionIcon
+                            variant="filled"
+                            color="amber"
+                            style={{ backgroundColor: "#D97706" }}
+                            onClick={() => handleLookupSubcontractor()}
+                            loading={isSearchingSubcontractor}
+                            size="xs"
+                          >
+                            <Search size={12} />
+                          </ActionIcon>
+                        </Tooltip>
+                      }
+                    />
+                  </Grid.Col>
+                  <Grid.Col span={{ base: 12, sm: 8, md: 3, lg: 4.5, xl: 5.3 }}>
+                    <TextInput
+                      label="Razón Social del Subcontratista"
+                      size="xs"
+                      placeholder="Nombre o Razón Social del subcontratista"
+                      value={subcontractorName}
+                      onChange={(e) =>
+                        setSubcontractorName(
+                          e.currentTarget.value.toUpperCase(),
+                        )
+                      }
+                    />
+                  </Grid.Col>
+                </>
+              )}
+            </Grid>
+          </>
+        )}
+
+        <Grid>
+          <Grid.Col span={{ base: 6, sm: 4, md: 3, lg: 3, xl: 1.3 }}>
+            <TextInput
+              label="Placa Principal"
+              size="xs"
+              value={vehiclePlate}
+              onChange={(e) =>
+                setVehiclePlate(e.currentTarget.value.toUpperCase())
+              }
+              placeholder="Ej. T6M809"
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 6, sm: 4, md: 3, lg: 3, xl: 1.3 }}>
+            <TextInput
+              label="Placa Carreta (Opc.)"
+              size="xs"
+              value={secondaryPlate}
+              onChange={(e) =>
+                setSecondaryPlate(e.currentTarget.value.toUpperCase())
+              }
+              placeholder="Ej. A1B999"
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 4, md: 6, lg: 6, xl: 2 }}>
+            <TextInput
+              label="TUCE o Cert. Habilitación Vehicular"
+              size="xs"
+              value={vehicleCertificate}
+              onChange={(e) =>
+                setVehicleCertificate(e.currentTarget.value.toUpperCase())
+              }
+              placeholder="Ej. 151822921"
+            />
+          </Grid.Col>
+
+          <Grid.Col span={{ base: 6, sm: 4, md: 2, lg: 2, xl: 1.4 }}>
+            <Select
+              label="Tipo Doc. Conductor"
+              size="xs"
+              value={driverDocType}
+              onChange={(val) => val && setDriverDocType(val)}
+              data={[
+                { value: "1", label: "1 - DNI" },
+                { value: "4", label: "4 - Carnet de Extranjería" },
+                { value: "7", label: "7 - Pasaporte" },
+              ]}
+              allowDeselect={false}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 6, sm: 4, md: 3, lg: 2.5, xl: 1.6 }}>
+            <TextInput
+              label="N° Doc. Conductor"
+              size="xs"
+              value={driverDni}
+              onChange={(e) =>
+                setDriverDni(e.currentTarget.value.toUpperCase())
+              }
+              placeholder={driverDocType === "1" ? "8 dígitos" : "N° Documento"}
+              maxLength={driverDocType === "1" ? 8 : 15}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleLookupDriverDni();
+                }
+              }}
+              rightSection={
+                driverDocType === "1" && (
+                  <Tooltip label="Buscar nombres del conductor por DNI">
+                    <ActionIcon
+                      variant="filled"
+                      color="amber"
+                      style={{ backgroundColor: "#D97706" }}
+                      onClick={handleLookupDriverDni}
+                      loading={isSearchingDriver}
+                      size="xs"
+                    >
+                      <Search size={12} />
+                    </ActionIcon>
+                  </Tooltip>
+                )
+              }
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 4, md: 3, lg: 2.5, xl: 1.4 }}>
+            <TextInput
+              label="N° Licencia Conducir"
+              size="xs"
+              value={driverLicense}
+              onChange={(e) =>
+                setDriverLicense(e.currentTarget.value.toUpperCase())
+              }
+              placeholder="Ej. D45892314"
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 12, md: 4, lg: 5, xl: 3 }}>
+            <TextInput
+              label="Nombres y Apellidos del Conductor"
+              size="xs"
+              value={driverName}
+              onChange={(e) =>
+                setDriverName(e.currentTarget.value.toUpperCase())
+              }
+              placeholder="Nombre completo del chofer"
+            />
+          </Grid.Col>
         </Grid>
       </Paper>
 
@@ -1847,26 +3321,19 @@ export const DespatchCreatePage: React.FC = () => {
         }}
       >
         <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
-          <div>
-            <Title
-              order={5}
-              style={{
-                color:
-                  typeCode === "09" && transferReason === "02"
-                    ? "#0369A1"
-                    : "#0F172A",
-              }}
-            >
-              {typeCode === "09" && transferReason === "02"
-                ? "Datos del Proveedor y Documentos Relacionados (Compra)"
-                : "Documentos Relacionados a la Guía (Opcional)"}
-            </Title>
-            <Text size="xs" c="dimmed">
-              {typeCode === "09" && transferReason === "02"
-                ? "Identifique al proveedor y asocie facturas u otros documentos que sustentan la carga"
-                : "Puede asociar facturas, boletas, guías u otros documentos relacionados al traslado"}
-            </Text>
-          </div>
+          <Title
+            order={5}
+            style={{
+              color:
+                typeCode === "09" && transferReason === "02"
+                  ? "#0369A1"
+                  : "#0F172A",
+            }}
+          >
+            {typeCode === "09" && transferReason === "02"
+              ? "Datos del Proveedor y Documentos Relacionados (Compra)"
+              : "Documentos Relacionados a la Guía (Opcional)"}
+          </Title>
           {typeCode === "09" && transferReason === "02" && (
             <Button
               size="xs"
@@ -1883,7 +3350,7 @@ export const DespatchCreatePage: React.FC = () => {
 
         {typeCode === "09" && transferReason === "02" && (
           <Grid mb="sm">
-            <Grid.Col span={{ base: 12, sm: 3.5 }}>
+            <Grid.Col span={{ base: 12, sm: 5, md: 3.5 }}>
               <TextInput
                 label="RUC del Proveedor"
                 size="xs"
@@ -1894,7 +3361,7 @@ export const DespatchCreatePage: React.FC = () => {
                 }
                 rightSection={
                   <ActionIcon
-                    size="sm"
+                    size="xs"
                     variant="filled"
                     color="blue"
                     loading={isSearchingSupplier}
@@ -1905,7 +3372,7 @@ export const DespatchCreatePage: React.FC = () => {
                 }
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 4.5 }}>
+            <Grid.Col span={{ base: 12, sm: 7, md: 4.5 }}>
               <TextInput
                 label="Razón Social del Proveedor"
                 size="xs"
@@ -1916,7 +3383,7 @@ export const DespatchCreatePage: React.FC = () => {
                 }
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 4 }}>
+            <Grid.Col span={{ base: 12, sm: 12, md: 4 }}>
               <Select
                 label="Seleccionar Factura de Compra Registrada"
                 size="xs"
@@ -1933,7 +3400,13 @@ export const DespatchCreatePage: React.FC = () => {
           </Grid>
         )}
 
-        <Group align="flex-end" gap="xs" mb="xs" wrap="wrap">
+        <Group
+          ref={relatedDocFormRef}
+          align="flex-end"
+          gap="xs"
+          mb="xs"
+          wrap="wrap"
+        >
           <Select
             label="Tipo Documento"
             size="xs"
@@ -1975,13 +3448,37 @@ export const DespatchCreatePage: React.FC = () => {
           />
           <Button
             size="xs"
-            variant="outline"
+            variant={editingRelatedDocIndex !== null ? "filled" : "outline"}
             color="blue"
             leftSection={<FilePlus size={14} />}
+            loading={fetchingSunatItems}
             onClick={handleAddRelatedDoc}
           >
-            Agregar Documento
+            {editingRelatedDocIndex !== null
+              ? "Guardar Documento"
+              : "Agregar Documento"}
           </Button>
+          {editingRelatedDocIndex !== null && (
+            <Button
+              size="xs"
+              variant="subtle"
+              color="gray"
+              onClick={() => {
+                setEditingRelatedDocIndex(null);
+                setManualDocCorr("");
+                setManualDocIssuerRuc("");
+              }}
+            >
+              Cancelar
+            </Button>
+          )}
+          <input
+            ref={xmlFileInputRef}
+            type="file"
+            accept=".xml,.zip"
+            style={{ display: "none" }}
+            onChange={handleImportXmlZipFile}
+          />
         </Group>
 
         {relatedDocuments.length > 0 && (
@@ -1989,764 +3486,71 @@ export const DespatchCreatePage: React.FC = () => {
             <Text size="xs" fw={700} c="blue.9">
               Documentos asociados:
             </Text>
-            {relatedDocuments.map((rd, idx) => (
-              <Badge
-                key={idx}
-                color="blue"
-                variant="filled"
-                rightSection={
-                  <ActionIcon
-                    size="xs"
-                    color="white"
-                    variant="transparent"
-                    onClick={() =>
-                      setRelatedDocuments(
-                        relatedDocuments.filter((_, i) => i !== idx),
-                      )
+            {relatedDocuments.map((rd, idx) => {
+              const issuerSummary =
+                rd.supplier_name && rd.supplier_ruc
+                  ? `${rd.supplier_ruc} - ${rd.supplier_name}`
+                  : rd.supplier_name || rd.supplier_ruc || "";
+              const badgeDisplayIssuer =
+                rd.supplier_name || rd.supplier_ruc || "";
+              return (
+                <Tooltip
+                  key={idx}
+                  disabled={!issuerSummary}
+                  label={issuerSummary}
+                  withArrow
+                >
+                  <Badge
+                    color={editingRelatedDocIndex === idx ? "indigo" : "blue"}
+                    variant="filled"
+                    size="lg"
+                    style={{ textTransform: "none" }}
+                    rightSection={
+                      <Group gap={4} wrap="nowrap" ml={4}>
+                        <ActionIcon
+                          size="xs"
+                          color="white"
+                          variant="transparent"
+                          title="Editar documento"
+                          onClick={() => handleEditRelatedDoc(idx)}
+                        >
+                          <Pencil size={12} />
+                        </ActionIcon>
+                        <ActionIcon
+                          size="xs"
+                          color="white"
+                          variant="transparent"
+                          title="Quitar documento"
+                          onClick={() => {
+                            setRelatedDocuments((prev) =>
+                              prev.filter((_, i) => i !== idx),
+                            );
+                            if (editingRelatedDocIndex === idx) {
+                              setEditingRelatedDocIndex(null);
+                            } else if (
+                              editingRelatedDocIndex !== null &&
+                              editingRelatedDocIndex > idx
+                            ) {
+                              setEditingRelatedDocIndex(
+                                editingRelatedDocIndex - 1,
+                              );
+                            }
+                          }}
+                        >
+                          ×
+                        </ActionIcon>
+                      </Group>
                     }
                   >
-                    ×
-                  </ActionIcon>
-                }
-              >
-                {rd.type_name || "Doc"}{" "}
-                {rd.number || `${rd.series}-${rd.correlative}`}
-              </Badge>
-            ))}
+                    {rd.type_name || "Doc"}{" "}
+                    {rd.number || `${rd.series}-${rd.correlative}`}
+                    {badgeDisplayIssuer ? ` (${badgeDisplayIssuer})` : ""}
+                  </Badge>
+                </Tooltip>
+              );
+            })}
           </Group>
         )}
-      </Paper>
-
-      {/* Remitente / Cargador (Solo para GRE Transportista 31) */}
-      {typeCode === "31" && (
-        <Paper
-          withBorder
-          p="md"
-          radius="md"
-          mb="md"
-          style={{ backgroundColor: "#FFFFFF" }}
-        >
-          <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
-            <div>
-              <Title order={5} style={{ color: "#0F172A" }}>
-                2A. Datos del Remitente (Cargador / Shipper)
-              </Title>
-              <Text size="xs" c="dimmed">
-                Persona o empresa que encarga el servicio de transporte de carga.
-              </Text>
-            </div>
-          </Group>
-          <Grid>
-            <Grid.Col span={{ base: 12, sm: 3 }}>
-              <Select
-                label="Tipo Doc. Remitente"
-                value={shipperDocType}
-                onChange={(val) => val && setShipperDocType(val)}
-                data={[
-                  { value: "6", label: "6 - RUC" },
-                  { value: "1", label: "1 - DNI" },
-                  { value: "4", label: "4 - Carnet de Extranjería" },
-                  { value: "7", label: "7 - Pasaporte" },
-                ]}
-                allowDeselect={false}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 3 }}>
-              <TextInput
-                label="N° Doc. Remitente"
-                placeholder={
-                  shipperDocType === "6" ? "Ej. 20100070970" : "N° Documento"
-                }
-                value={shipperDocNumber}
-                onChange={(e) =>
-                  setShipperDocNumber(e.currentTarget.value.toUpperCase())
-                }
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleLookupShipper();
-                  }
-                }}
-                rightSection={
-                  (shipperDocType === "6" || shipperDocType === "1") && (
-                    <Tooltip label="Buscar en SUNAT / RENIEC">
-                      <ActionIcon
-                        variant="filled"
-                        color="amber"
-                        style={{ backgroundColor: "#D97706" }}
-                        onClick={() => handleLookupShipper()}
-                        loading={isSearchingShipper}
-                        size="sm"
-                      >
-                        <Search size={14} />
-                      </ActionIcon>
-                    </Tooltip>
-                  )
-                }
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 6 }}>
-              <TextInput
-                label="Razón Social / Nombre del Remitente"
-                placeholder="Nombre o Razón Social del remitente"
-                value={shipperName}
-                onChange={(e) =>
-                  setShipperName(e.currentTarget.value.toUpperCase())
-                }
-              />
-            </Grid.Col>
-            <Grid.Col span={12}>
-              <TextInput
-                label="Dirección del Remitente (Opcional)"
-                placeholder="Dirección fiscal o de referencia del remitente"
-                value={shipperAddress}
-                onChange={(e) =>
-                  setShipperAddress(e.currentTarget.value.toUpperCase())
-                }
-              />
-            </Grid.Col>
-          </Grid>
-        </Paper>
-      )}
-
-      {/* 2. Destinatario (Lista independiente de clientes, por defecto empresa emisora) */}
-      <Paper
-        withBorder
-        p="md"
-        radius="md"
-        mb="md"
-        style={{ backgroundColor: "#FFFFFF" }}
-      >
-        <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
-          <div>
-            <Title order={5} style={{ color: "#0F172A" }}>
-              2. Datos del Destinatario
-            </Title>
-            <Text size="xs" c="dimmed">
-              Por defecto es la empresa emisora. Catálogo independiente de
-              clientes.
-            </Text>
-          </div>
-          <Group gap="xs" wrap="wrap">
-            <Select
-              placeholder="Seleccionar destinatario..."
-              size="xs"
-              clearable
-              searchable
-              nothingFoundMessage="No se encontraron destinatarios"
-              data={[
-                ...(activeCompany
-                  ? [
-                      {
-                        value: "__company__",
-                        label: `${activeCompany.ruc} - ${activeCompany.business_name} (Empresa emisora)`,
-                      },
-                    ]
-                  : []),
-                ...recipients.map((r) => ({
-                  value: r.id.toString(),
-                  label: `${r.doc_number} - ${r.name}`,
-                })),
-              ]}
-              value={selectedRecipientId}
-              onChange={handleSelectRecipient}
-              w={{ base: "100%", sm: 340 }}
-            />
-            <Button
-              size="xs"
-              variant="light"
-              color="teal"
-              leftSection={<UserPlus size={14} />}
-              onClick={() => setNewRecipientModal(true)}
-            >
-              + Nuevo Destinatario
-            </Button>
-          </Group>
-        </Group>
-        <Grid>
-          <Grid.Col span={{ base: 12, sm: 3 }}>
-            <Select
-              label="Tipo Doc. Destinatario"
-              value={recipientDocType}
-              onChange={(val) => val && setRecipientDocType(val)}
-              data={[
-                { value: "6", label: "6 - RUC" },
-                { value: "1", label: "1 - DNI" },
-                { value: "4", label: "4 - Carnet de Extranjería" },
-                { value: "7", label: "7 - Pasaporte" },
-              ]}
-              allowDeselect={false}
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 3 }}>
-            <TextInput
-              label="N° Doc. Destinatario"
-              placeholder={
-                recipientDocType === "6" ? "Ej. 20100070970" : "N° Documento"
-              }
-              value={recipientRuc}
-              onChange={(e) =>
-                setRecipientRuc(e.currentTarget.value.toUpperCase())
-              }
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleLookupRecipient();
-                }
-              }}
-              rightSection={
-                (recipientDocType === "6" || recipientDocType === "1") && (
-                  <Tooltip label="Buscar en SUNAT / RENIEC / Clientes">
-                    <ActionIcon
-                      variant="filled"
-                      color="amber"
-                      style={{ backgroundColor: "#D97706" }}
-                      onClick={() => handleLookupRecipient()}
-                      loading={isSearchingRecipient}
-                      size="sm"
-                    >
-                      <Search size={14} />
-                    </ActionIcon>
-                  </Tooltip>
-                )
-              }
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 6 }}>
-            <TextInput
-              label="Razón Social / Nombre Destinatario"
-              placeholder="Nombre o Razón Social del destinatario"
-              value={recipientName}
-              onChange={(e) =>
-                setRecipientName(e.currentTarget.value.toUpperCase())
-              }
-            />
-          </Grid.Col>
-        </Grid>
-      </Paper>
-
-      {/* 3. Puntos de Partida y Llegada con Ubigeo Asistido, Puntos Comunes, Molinos y Establecimientos */}
-      <Paper
-        withBorder
-        p="md"
-        radius="md"
-        mb="md"
-        style={{ backgroundColor: "#FFFFFF" }}
-      >
-        <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
-          <Title order={5} style={{ color: "#0F172A" }}>
-            3. Puntos de Partida y Llegada
-          </Title>
-          {activeCompany && (
-            <Button
-              size="xs"
-              variant="light"
-              color="cyan"
-              leftSection={<Building2 size={14} />}
-              onClick={() => setEstablishmentsModalOpened(true)}
-            >
-              Catálogo de Establecimientos ({companyEstablishments.length})
-            </Button>
-          )}
-        </Group>
-
-        {/* Punto de Partida */}
-        <Box
-          p="sm"
-          mb="sm"
-          style={{
-            backgroundColor: "#F8FAFC",
-            borderRadius: 8,
-            border: "1px solid #E2E8F0",
-          }}
-        >
-          <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
-            <Text size="xs" fw={700} c="dark.8">
-              PUNTO DE PARTIDA
-            </Text>
-            <Group gap="xs" wrap="wrap">
-              <Select
-                size="xs"
-                clearable
-                placeholder="Punto de partida común (Shahuindo / Sayapullo)..."
-                data={COMMON_ORIGIN_POINTS.map((p) => ({
-                  value: p.id,
-                  label: p.label,
-                }))}
-                onChange={(val) => {
-                  const found = COMMON_ORIGIN_POINTS.find((p) => p.id === val);
-                  if (found) {
-                    setOriginUbigeo(found.ubigeo);
-                    setOriginAddress(found.address);
-                  }
-                }}
-                w={{ base: "100%", sm: 290 }}
-              />
-              {companyEstablishments.length > 0 && (
-                <Select
-                  size="xs"
-                  clearable
-                  placeholder="Establecimiento de la empresa..."
-                  data={companyEstablishments.map((est) => ({
-                    value: String(est.id),
-                    label: `${est.description || est.code} - ${est.address} (${resolveUbigeoFromEntity(est)})`,
-                  }))}
-                  onChange={(val) => {
-                    const found = companyEstablishments.find(
-                      (e) => String(e.id) === val,
-                    );
-                    if (found) {
-                      setOriginAddress(found.address);
-                      setOriginUbigeo(resolveUbigeoFromEntity(found));
-                    }
-                  }}
-                  w={{ base: "100%", sm: 280 }}
-                />
-              )}
-            </Group>
-          </Group>
-          <UbigeoSelector
-            value={originUbigeo}
-            onChange={(code) => setOriginUbigeo(code)}
-            size="xs"
-          />
-          <TextInput
-            mt="xs"
-            size="xs"
-            label="Dirección de Partida"
-            value={originAddress}
-            onChange={(e) =>
-              setOriginAddress(e.currentTarget.value.toUpperCase())
-            }
-            placeholder="Dirección exacta del punto de partida"
-          />
-        </Box>
-
-        {/* Punto de Llegada (vacío por defecto; selector de Molinos + Establecimientos en Compra 02 o Entre establecimientos 04) */}
-        <Box
-          p="sm"
-          style={{
-            backgroundColor: "#F8FAFC",
-            borderRadius: 8,
-            border: "1px solid #E2E8F0",
-          }}
-        >
-          <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
-            <Text size="xs" fw={700} c="dark.8">
-              PUNTO DE LLEGADA
-            </Text>
-            <Group gap="xs" wrap="wrap">
-              <Select
-                size="xs"
-                clearable
-                placeholder="Mina / Punto común (Shahuindo / Sayapullo)..."
-                data={COMMON_ORIGIN_POINTS.map((p) => ({
-                  value: p.id,
-                  label: p.label,
-                }))}
-                onChange={(val) => {
-                  const found = COMMON_ORIGIN_POINTS.find((p) => p.id === val);
-                  if (found) {
-                    setSelectedMillId(null);
-                    setDestUbigeo(found.ubigeo);
-                    setDestAddress(found.address);
-                  }
-                }}
-                w={{ base: "100%", sm: 270 }}
-              />
-              {companyEstablishments.length > 0 && (
-                <Select
-                  size="xs"
-                  clearable
-                  placeholder="Establecimiento de la empresa..."
-                  data={companyEstablishments.map((est) => ({
-                    value: String(est.id),
-                    label: `${est.description || est.code} - ${est.address} (${resolveUbigeoFromEntity(est)})`,
-                  }))}
-                  onChange={(val) => {
-                    const found = companyEstablishments.find(
-                      (e) => String(e.id) === val,
-                    );
-                    if (found) {
-                      setSelectedMillId(null);
-                      setDestAddress(found.address);
-                      setDestUbigeo(resolveUbigeoFromEntity(found));
-                    }
-                  }}
-                  w={{ base: "100%", sm: 260 }}
-                />
-              )}
-              <Select
-                size="xs"
-                clearable
-                searchable
-                placeholder="Seleccionar Molino (Catálogo)..."
-                value={selectedMillId}
-                data={mills.map((m) => ({
-                  value: String(m.id),
-                  label: `${m.name} (${m.ruc}) - ${m.ubigeo}`,
-                }))}
-                onChange={(val) => {
-                  setSelectedMillId(val);
-                  if (!val) return;
-                  const found = mills.find((m) => String(m.id) === val);
-                  if (found) {
-                    setDestUbigeo(found.ubigeo);
-                    setDestAddress(found.address);
-                  }
-                }}
-                w={{ base: "100%", sm: 280 }}
-              />
-              <Button
-                size="xs"
-                variant="light"
-                color="indigo"
-                leftSection={<MapPin size={13} />}
-                onClick={() => setNewMillModal(true)}
-              >
-                + Nuevo Molino
-              </Button>
-            </Group>
-          </Group>
-          <UbigeoSelector
-            value={destUbigeo}
-            onChange={(code) => setDestUbigeo(code)}
-            size="xs"
-          />
-          <TextInput
-            mt="xs"
-            size="xs"
-            label="Dirección de Llegada"
-            value={destAddress}
-            onChange={(e) =>
-              setDestAddress(e.currentTarget.value.toUpperCase())
-            }
-            placeholder="Seleccione un molino/establecimiento o ingrese la dirección de llegada"
-          />
-        </Box>
-      </Paper>
-
-      {/* 4. Datos del Transporte, Vehículo (con TUCE) y Conductor */}
-      <Paper
-        withBorder
-        p="md"
-        radius="md"
-        mb="md"
-        style={{ backgroundColor: "#FFFFFF" }}
-      >
-        <Group justify="space-between" mb="sm">
-          <div>
-            <Title order={5} style={{ color: "#0F172A" }}>
-              {typeCode === "31"
-                ? "4. Datos del Transportista Emisor, Vehículo y Conductor"
-                : `4. Datos del ${
-                    transportMode === "01"
-                      ? "Transportista Público, Vehículo y Conductor"
-                      : "Vehículo y Conductor (Transporte Privado)"
-                  }`}
-            </Title>
-            <Text size="xs" c="dimmed">
-              {typeCode === "31"
-                ? "Consigne el Registro MTC del transportista emisor, indicadores opcionales, vehículo y conductor asignados"
-                : transportMode === "01"
-                  ? "Consigne los datos de la empresa de transporte público y, cuando corresponda, el vehículo (con TUCE) y conductor asignados"
-                  : "Seleccione o digite el vehículo (placa y TUCE/Certificado de Habilitación) y conductor"}
-            </Text>
-          </div>
-          {typeCode === "09" && transportMode === "01" && (
-            <Select
-              placeholder="Seleccionar transportista registrado..."
-              size="xs"
-              clearable
-              searchable
-              nothingFoundMessage="No se encontraron transportistas"
-              data={carriers.map((c) => ({
-                value: String(c.id),
-                label: `${c.name} - ${c.ruc}${c.mtc_registration ? ` (MTC: ${c.mtc_registration})` : ""}`,
-              }))}
-              value={selectedCarrierId}
-              onChange={handleSelectCarrier}
-              w={{ base: "100%", sm: 380 }}
-            />
-          )}
-        </Group>
-
-        {typeCode === "09" && transportMode === "01" && (
-          <>
-            <Grid mb="sm">
-              <Grid.Col span={{ base: 12, sm: 4 }}>
-                <TextInput
-                  label="RUC Empresa Transportista"
-                  value={carrierRuc}
-                  onChange={(e) =>
-                    setCarrierRuc(e.currentTarget.value.toUpperCase())
-                  }
-                  placeholder="20XXXXXXXXX"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleLookupCarrier();
-                    }
-                  }}
-                  rightSection={
-                    <Tooltip label="Buscar RUC del Transportista en SUNAT">
-                      <ActionIcon
-                        variant="filled"
-                        color="amber"
-                        style={{ backgroundColor: "#D97706" }}
-                        onClick={handleLookupCarrier}
-                        loading={isSearchingCarrier}
-                        size="sm"
-                      >
-                        <Search size={14} />
-                      </ActionIcon>
-                    </Tooltip>
-                  }
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 5 }}>
-                <TextInput
-                  label="Razón Social del Transportista"
-                  value={carrierName}
-                  onChange={(e) =>
-                    setCarrierName(e.currentTarget.value.toUpperCase())
-                  }
-                  placeholder="Ej. EMPRESA DE TRANSPORTES ..."
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 3 }}>
-                <TextInput
-                  label="N° Registro MTC"
-                  value={carrierMtc}
-                  onChange={(e) =>
-                    setCarrierMtc(e.currentTarget.value.toUpperCase())
-                  }
-                  placeholder="Ej. 1518229CNG"
-                />
-              </Grid.Col>
-            </Grid>
-            <Divider
-              my="xs"
-              label="Datos del Vehículo y Conductor (Activa indicador SUNAT de registro de vehículos y conductores)"
-              labelPosition="left"
-            />
-          </>
-        )}
-
-        {typeCode === "09" && (
-          <Switch
-            label="Traslado en vehículos M1 o L"
-            checked={indicatorM1L}
-            onChange={(e) => setIndicatorM1L(e.currentTarget.checked)}
-            color="amber"
-            mb="sm"
-          />
-        )}
-
-        {typeCode === "31" && (
-          <>
-            <Grid mb="sm" align="flex-end">
-              <Grid.Col span={{ base: 12, sm: 6 }}>
-                <TextInput
-                  label="Registro MTC del Transportista"
-                  value={carrierMtc}
-                  onChange={(e) =>
-                    setCarrierMtc(e.currentTarget.value.toUpperCase())
-                  }
-                  placeholder="Ej. 1518229CNG"
-                />
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 6 }}>
-                <Switch
-                  label="Subcontratación de transporte"
-                  checked={isSubcontracted}
-                  onChange={(e) => setIsSubcontracted(e.currentTarget.checked)}
-                  color="orange"
-                  mb={6}
-                />
-              </Grid.Col>
-            </Grid>
-            {isSubcontracted && (
-              <Grid mb="sm">
-                <Grid.Col span={{ base: 12, sm: 4 }}>
-                  <TextInput
-                    label="RUC Subcontratista"
-                    placeholder="20XXXXXXXXX"
-                    value={subcontractorRuc}
-                    onChange={(e) =>
-                      setSubcontractorRuc(e.currentTarget.value.toUpperCase())
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleLookupSubcontractor();
-                      }
-                    }}
-                    rightSection={
-                      <Tooltip label="Buscar RUC del Subcontratista en SUNAT">
-                        <ActionIcon
-                          variant="filled"
-                          color="amber"
-                          style={{ backgroundColor: "#D97706" }}
-                          onClick={() => handleLookupSubcontractor()}
-                          loading={isSearchingSubcontractor}
-                          size="sm"
-                        >
-                          <Search size={14} />
-                        </ActionIcon>
-                      </Tooltip>
-                    }
-                  />
-                </Grid.Col>
-                <Grid.Col span={{ base: 12, sm: 8 }}>
-                  <TextInput
-                    label="Razón Social del Subcontratista"
-                    placeholder="Nombre o Razón Social del subcontratista"
-                    value={subcontractorName}
-                    onChange={(e) =>
-                      setSubcontractorName(e.currentTarget.value.toUpperCase())
-                    }
-                  />
-                </Grid.Col>
-              </Grid>
-            )}
-            <Divider
-              my="xs"
-              label="Datos del Vehículo y Conductor (Obligatorio en GRE Transportista)"
-              labelPosition="left"
-            />
-          </>
-        )}
-
-        <Group justify="flex-end" mb="xs" gap="xs">
-          <Select
-            placeholder="Seleccionar conductor registrado..."
-            size="xs"
-            clearable
-            searchable
-            nothingFoundMessage="No hay conductores registrados"
-            data={drivers.map((d) => ({
-              value: d.id.toString(),
-              label: `${d.document_number ? `${d.document_number} - ` : ""}${d.full_name}${d.license_number ? ` (Lic. ${d.license_number})` : ""}`,
-            }))}
-            value={selectedDriverId}
-            onChange={handleSelectDriver}
-            w={{ base: "100%", sm: 300 }}
-          />
-          <Select
-            placeholder="Seleccionar vehículo registrado..."
-            size="xs"
-            clearable
-            searchable
-            nothingFoundMessage="No hay vehículos registrados"
-            data={vehicles.map((v) => ({
-              value: v.id.toString(),
-              label: `Placa: ${v.plate_number} ${v.brand ? `(${v.brand})` : ""}`,
-            }))}
-            value={selectedVehicleId}
-            onChange={handleSelectVehicle}
-            w={{ base: "100%", sm: 240 }}
-          />
-        </Group>
-
-        <Grid>
-          <Grid.Col span={{ base: 6, sm: 3 }}>
-            <TextInput
-              label="Placa Principal"
-              value={vehiclePlate}
-              onChange={(e) =>
-                setVehiclePlate(e.currentTarget.value.toUpperCase())
-              }
-              placeholder="Ej. T6M809"
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 3 }}>
-            <TextInput
-              label="Placa Carreta (Opc.)"
-              value={secondaryPlate}
-              onChange={(e) =>
-                setSecondaryPlate(e.currentTarget.value.toUpperCase())
-              }
-              placeholder="Ej. A1B999"
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 6 }}>
-            <TextInput
-              label="N° de TUCE o Cert. Habilitación Vehicular"
-              value={vehicleCertificate}
-              onChange={(e) =>
-                setVehicleCertificate(e.currentTarget.value.toUpperCase())
-              }
-              placeholder="Ej. 151822921"
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 2 }}>
-            <Select
-              label="Tipo Doc. Conductor"
-              value={driverDocType}
-              onChange={(val) => val && setDriverDocType(val)}
-              data={[
-                { value: "1", label: "1 - DNI" },
-                { value: "4", label: "4 - Carnet de Extranjería" },
-                { value: "7", label: "7 - Pasaporte" },
-              ]}
-              allowDeselect={false}
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 3 }}>
-            <TextInput
-              label="N° Doc. Conductor"
-              value={driverDni}
-              onChange={(e) =>
-                setDriverDni(e.currentTarget.value.toUpperCase())
-              }
-              placeholder={driverDocType === "1" ? "8 dígitos" : "N° Documento"}
-              maxLength={driverDocType === "1" ? 8 : 15}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleLookupDriverDni();
-                }
-              }}
-              rightSection={
-                driverDocType === "1" && (
-                  <Tooltip label="Buscar nombres del conductor por DNI">
-                    <ActionIcon
-                      variant="filled"
-                      color="amber"
-                      style={{ backgroundColor: "#D97706" }}
-                      onClick={handleLookupDriverDni}
-                      loading={isSearchingDriver}
-                      size="sm"
-                    >
-                      <Search size={14} />
-                    </ActionIcon>
-                  </Tooltip>
-                )
-              }
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 2 }}>
-            <TextInput
-              label="N° Licencia Conducir"
-              value={driverLicense}
-              onChange={(e) =>
-                setDriverLicense(e.currentTarget.value.toUpperCase())
-              }
-              placeholder="Ej. D45892314"
-            />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 5 }}>
-            <TextInput
-              label="Nombres y Apellidos del Conductor"
-              value={driverName}
-              onChange={(e) =>
-                setDriverName(e.currentTarget.value.toUpperCase())
-              }
-              placeholder="Nombre completo del chofer"
-            />
-          </Grid.Col>
-        </Grid>
       </Paper>
 
       {/* 5. Bienes Transportados, Peso Referencial y Observaciones */}
@@ -2757,52 +3561,23 @@ export const DespatchCreatePage: React.FC = () => {
         mb="md"
         style={{ backgroundColor: "#FFFFFF" }}
       >
-        <Group justify="space-between" mb="sm">
-          <div>
-            <Title order={5} style={{ color: "#0F172A" }}>
-              5. Bienes Transportados y Peso de la Carga
-            </Title>
-            <Text size="xs" c="dimmed">
-              El bien por defecto es «Mineral en bruto sin procesar». Puede
-              agregar múltiples ítems con código opcional.
-            </Text>
-          </div>
-          <Group align="flex-end">
-            <Switch
-              label="El peso es referencial"
-              checked={isReferentialWeight}
-              onChange={(e) =>
-                handleReferentialWeightToggle(e.currentTarget.checked)
-              }
-              color="orange"
-              mb={6}
-            />
-            <Button
-              size="xs"
-              variant="light"
-              color="amber"
-              leftSection={<Plus size={14} />}
-              onClick={handleAddItem}
-            >
-              Agregar Bien
-            </Button>
-          </Group>
-        </Group>
+        <Title order={5} style={{ color: "#0F172A" }}>
+          5. Bienes Transportados y Peso de la Carga
+        </Title>
 
-        <Grid mb="sm">
-          <Grid.Col span={{ base: 12, sm: 4 }}>
+        <Grid mb="sm" align="flex-end">
+          <Grid.Col span={{ base: 12, sm: 4, md: 3, lg: 2, xl: 1.5 }}>
             <NumberInput
               label="Peso Bruto Total"
               size="xs"
               min={0.001}
-              decimalScale={3}
               value={totalWeight}
               onChange={(val) => setTotalWeight(Number(val) || 0)}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 4 }}>
+          <Grid.Col span={{ base: 6, sm: 4, md: 3, lg: 2.5, xl: 2 }}>
             <Select
-              label="Unidad de Medida del Peso"
+              label="Unidad de Medida"
               size="xs"
               value={weightUnit}
               onChange={(val) => val && setWeightUnit(val)}
@@ -2813,7 +3588,7 @@ export const DespatchCreatePage: React.FC = () => {
               allowDeselect={false}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 6, sm: 4 }}>
+          <Grid.Col span={{ base: 6, sm: 4, md: 2, lg: 2, xl: 1.5 }}>
             <NumberInput
               label="N° de Bultos"
               size="xs"
@@ -2825,22 +3600,38 @@ export const DespatchCreatePage: React.FC = () => {
               }
             />
           </Grid.Col>
+          <Grid.Col span={{ base: 6, sm: 6, md: 2, lg: 3, xl: 2.5 }}>
+            <Switch
+              label="El peso es referencial"
+              checked={isReferentialWeight}
+              onChange={(e) =>
+                handleReferentialWeightToggle(e.currentTarget.checked)
+              }
+              color="orange"
+              mb={6}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 6, sm: 6, md: 2, lg: 2.5, xl: 2 }}>
+            <Button
+              size="xs"
+              variant="light"
+              color="amber"
+              leftSection={<Plus size={14} />}
+              onClick={handleAddItem}
+            >
+              Agregar Bien
+            </Button>
+          </Grid.Col>
         </Grid>
 
         <Table.ScrollContainer minWidth={680}>
-          <Table
-            verticalSpacing="xs"
-            striped
-            withTableBorder
-            withColumnBorders
-            mb="md"
-          >
+          <Table verticalSpacing="xs" striped withTableBorder withColumnBorders>
             <Table.Thead>
               <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
-                <Table.Th style={{ width: "18%" }}>Código (Opc)</Table.Th>
-                <Table.Th style={{ width: "47%" }}>Descripción</Table.Th>
-                <Table.Th style={{ width: "15%" }}>Unidad</Table.Th>
-                <Table.Th style={{ width: "15%" }}>Cantidad</Table.Th>
+                <Table.Th style={{ width: "14%" }}>Código (Opc)</Table.Th>
+                <Table.Th>Descripción</Table.Th>
+                <Table.Th style={{ width: "14%" }}>Unidad</Table.Th>
+                <Table.Th style={{ width: "14%" }}>Cantidad</Table.Th>
                 <Table.Th style={{ width: "5%" }}></Table.Th>
               </Table.Tr>
             </Table.Thead>
@@ -2880,11 +3671,21 @@ export const DespatchCreatePage: React.FC = () => {
                         setItems(updated);
                         syncTotalWeightFromItems(updated);
                       }}
-                      data={[
-                        { value: "TNE", label: "TNE (Toneladas)" },
-                        { value: "KGM", label: "KGM (Kilos)" },
-                        { value: "NIU", label: "NIU (Unidades)" },
-                      ]}
+                      data={
+                        ["TNE", "KGM", "NIU"].includes(it.unit_code) ||
+                        !it.unit_code
+                          ? [
+                              { value: "TNE", label: "TNE (Toneladas)" },
+                              { value: "KGM", label: "KGM (Kilos)" },
+                              { value: "NIU", label: "NIU (Unidades)" },
+                            ]
+                          : [
+                              { value: "TNE", label: "TNE (Toneladas)" },
+                              { value: "KGM", label: "KGM (Kilos)" },
+                              { value: "NIU", label: "NIU (Unidades)" },
+                              { value: it.unit_code, label: it.unit_code },
+                            ]
+                      }
                       allowDeselect={false}
                     />
                   </Table.Td>
@@ -2892,7 +3693,6 @@ export const DespatchCreatePage: React.FC = () => {
                     <NumberInput
                       size="xs"
                       min={0.001}
-                      decimalScale={3}
                       value={it.quantity}
                       onChange={(val) => {
                         const updated = [...items];
@@ -2902,7 +3702,7 @@ export const DespatchCreatePage: React.FC = () => {
                       }}
                     />
                   </Table.Td>
-                  <Table.Td>
+                  <Table.Td ta="center">
                     <ActionIcon
                       color="red"
                       variant="subtle"
@@ -2920,7 +3720,8 @@ export const DespatchCreatePage: React.FC = () => {
         </Table.ScrollContainer>
 
         <Textarea
-          label="Observaciones de la Guía de Remisión"
+          label="Observaciones"
+          size="xs"
           placeholder="Observaciones adicionales del traslado (Si el peso es referencial, se consigna 'EL PESO ES REFERENCIAL')"
           rows={2}
           value={observations}
@@ -2961,7 +3762,7 @@ export const DespatchCreatePage: React.FC = () => {
       {/* Modal: Nuevo Destinatario (Catálogo independiente de clientes) */}
       <Modal
         opened={newRecipientModal}
-        onClose={() => setNewRecipientModal(false)}
+        onClose={closeNewRecipientModal}
         title="Registrar Nuevo Destinatario"
         size="lg"
         centered
@@ -2970,15 +3771,38 @@ export const DespatchCreatePage: React.FC = () => {
           <Grid.Col span={{ base: 12, sm: 4 }}>
             <TextInput
               label="RUC / DNI"
+              size="xs"
               placeholder="20XXXXXXXXX"
+              maxLength={11}
               value={nrRuc}
               onChange={(e) => setNrRuc(e.currentTarget.value.toUpperCase())}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleLookupNewRecipient();
+                }
+              }}
+              rightSection={
+                <Tooltip label="Buscar RUC / DNI en SUNAT / RENIEC">
+                  <ActionIcon
+                    size="xs"
+                    variant="filled"
+                    color="amber"
+                    style={{ backgroundColor: "#D97706" }}
+                    onClick={() => handleLookupNewRecipient()}
+                    loading={nrSearching}
+                  >
+                    <Search size={12} />
+                  </ActionIcon>
+                </Tooltip>
+              }
               required
             />
           </Grid.Col>
           <Grid.Col span={{ base: 12, sm: 8 }}>
             <TextInput
               label="Razón Social / Nombre"
+              size="xs"
               placeholder="Nombre completo o razón social"
               value={nrName}
               onChange={(e) => setNrName(e.currentTarget.value.toUpperCase())}
@@ -2998,6 +3822,7 @@ export const DespatchCreatePage: React.FC = () => {
           <Grid.Col span={12}>
             <TextInput
               label="Domicilio Fiscal / Dirección"
+              size="xs"
               placeholder="Dirección fiscal del destinatario"
               value={nrAddress}
               onChange={(e) =>
@@ -3007,15 +3832,108 @@ export const DespatchCreatePage: React.FC = () => {
           </Grid.Col>
         </Grid>
         <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={() => setNewRecipientModal(false)}>
+          <Button
+            size="xs"
+            variant="default"
+            onClick={closeNewRecipientModal}
+          >
             Cancelar
           </Button>
           <Button
+            size="xs"
             color="teal"
             loading={nrSaving}
             onClick={handleSaveNewRecipient}
           >
             Guardar Destinatario
+          </Button>
+        </Group>
+      </Modal>
+
+      {/* Modal: Nuevo Transportista */}
+      <Modal
+        opened={newCarrierModal}
+        onClose={closeNewCarrierModal}
+        title="Registrar Nuevo Transportista"
+        size="lg"
+        centered
+      >
+        <Grid>
+          <Grid.Col span={{ base: 12, sm: 4 }}>
+            <TextInput
+              label="RUC"
+              size="xs"
+              placeholder="20XXXXXXXXX"
+              maxLength={11}
+              value={ncRuc}
+              onChange={(e) => setNcRuc(e.currentTarget.value.toUpperCase())}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleLookupNewCarrierRuc();
+                }
+              }}
+              rightSection={
+                <Tooltip label="Buscar RUC en SUNAT">
+                  <ActionIcon
+                    size="xs"
+                    variant="filled"
+                    color="amber"
+                    style={{ backgroundColor: "#D97706" }}
+                    onClick={() => handleLookupNewCarrierRuc()}
+                    loading={ncSearching}
+                  >
+                    <Search size={12} />
+                  </ActionIcon>
+                </Tooltip>
+              }
+              required
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 8 }}>
+            <TextInput
+              label="Razón Social"
+              size="xs"
+              placeholder="Razón social o nombre del transportista"
+              value={ncName}
+              onChange={(e) => setNcName(e.currentTarget.value.toUpperCase())}
+              required
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 6 }}>
+            <TextInput
+              label="N° Registro MTC (Opcional)"
+              size="xs"
+              placeholder="Ej. 1518229CNG"
+              value={ncMtc}
+              onChange={(e) => setNcMtc(e.currentTarget.value.toUpperCase())}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, sm: 6 }}>
+            <Switch
+              label="Establecer como transportista por defecto"
+              checked={ncIsDefault}
+              onChange={(e) => setNcIsDefault(e.currentTarget.checked)}
+              color="indigo"
+              mt={{ base: 0, sm: 22 }}
+            />
+          </Grid.Col>
+        </Grid>
+        <Group justify="flex-end" mt="md">
+          <Button
+            size="xs"
+            variant="default"
+            onClick={closeNewCarrierModal}
+          >
+            Cancelar
+          </Button>
+          <Button
+            size="xs"
+            color="indigo"
+            loading={ncSaving}
+            onClick={handleSaveNewCarrier}
+          >
+            Guardar Transportista
           </Button>
         </Group>
       </Modal>
@@ -3032,6 +3950,7 @@ export const DespatchCreatePage: React.FC = () => {
           <Grid.Col span={{ base: 12, sm: 4 }}>
             <TextInput
               label="RUC del Molino"
+              size="xs"
               placeholder="20XXXXXXXXX"
               value={nmRuc}
               onChange={(e) => setNmRuc(e.currentTarget.value.toUpperCase())}
@@ -3041,6 +3960,7 @@ export const DespatchCreatePage: React.FC = () => {
           <Grid.Col span={{ base: 12, sm: 8 }}>
             <TextInput
               label="Razón Social del Molino"
+              size="xs"
               placeholder="Nombre o razón social del molino"
               value={nmName}
               onChange={(e) => setNmName(e.currentTarget.value.toUpperCase())}
@@ -3060,6 +3980,7 @@ export const DespatchCreatePage: React.FC = () => {
           <Grid.Col span={12}>
             <TextInput
               label="Dirección del Molino"
+              size="xs"
               placeholder="Dirección exacta de llegada"
               value={nmAddress}
               onChange={(e) =>
@@ -3070,10 +3991,19 @@ export const DespatchCreatePage: React.FC = () => {
           </Grid.Col>
         </Grid>
         <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={() => setNewMillModal(false)}>
+          <Button
+            size="xs"
+            variant="default"
+            onClick={() => setNewMillModal(false)}
+          >
             Cancelar
           </Button>
-          <Button color="indigo" loading={nmSaving} onClick={handleSaveNewMill}>
+          <Button
+            size="xs"
+            color="indigo"
+            loading={nmSaving}
+            onClick={handleSaveNewMill}
+          >
             Guardar Molino
           </Button>
         </Group>

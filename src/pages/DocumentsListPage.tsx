@@ -369,6 +369,7 @@ export const DocumentsListPage: React.FC = () => {
           <Group justify="space-between" wrap="wrap" gap="sm">
             <Group style={{ flex: 1 }} wrap="wrap" gap="sm">
               <TextInput
+                size="xs"
                 placeholder="Buscar por cliente, RUC o número de comprobante..."
                 value={search}
                 onChange={(e) => setSearch(e.currentTarget.value.toUpperCase())}
@@ -376,6 +377,7 @@ export const DocumentsListPage: React.FC = () => {
                 w={{ base: "100%", sm: 260, md: 320 }}
               />
               <Select
+                size="xs"
                 placeholder="Tipo de documento"
                 value={typeCode}
                 onChange={setTypeCode}
@@ -387,6 +389,7 @@ export const DocumentsListPage: React.FC = () => {
                 w={{ base: "100%", sm: 170 }}
               />
               <Select
+                size="xs"
                 placeholder="Estado SUNAT"
                 value={status}
                 onChange={setStatus}
@@ -402,7 +405,7 @@ export const DocumentsListPage: React.FC = () => {
                 ]}
                 w={{ base: "100%", sm: 190 }}
               />
-              <Button type="submit" variant="default">
+              <Button size="xs" type="submit" variant="default">
                 Filtrar
               </Button>
             </Group>
@@ -720,6 +723,7 @@ export const DocumentsListPage: React.FC = () => {
             .
           </Text>
           <Textarea
+            size="xs"
             label="Motivo de Anulación (Requerido por SUNAT)"
             placeholder="Ej. Error en RUC, anulación de la operación comercial, etc."
             required

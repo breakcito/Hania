@@ -376,8 +376,9 @@ export const UsersPage: React.FC = () => {
         centered
       >
         <Box>
-          <Group grow mb="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
             <TextInput
+              size="xs"
               label="Nombre de Usuario (Login)"
               placeholder="Ej. c.mendoza"
               value={username}
@@ -386,6 +387,7 @@ export const UsersPage: React.FC = () => {
               required
             />
             <PasswordInput
+              size="xs"
               label={
                 editingUser
                   ? "Nueva Contraseña (Opcional)"
@@ -400,9 +402,10 @@ export const UsersPage: React.FC = () => {
               onChange={(e) => setPassword(e.currentTarget.value)}
               required={!editingUser}
             />
-          </Group>
+          </SimpleGrid>
 
           <TextInput
+            size="xs"
             label="Nombre Completo"
             placeholder="Ej. Carlos Alberto Mendoza"
             value={fullName}
@@ -411,6 +414,7 @@ export const UsersPage: React.FC = () => {
           />
 
           <Select
+            size="xs"
             label="Rol / Nivel de Acceso"
             data={[
               { value: "ADMIN", label: "Administrador (Control Total)" },

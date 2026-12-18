@@ -755,7 +755,7 @@ export const ReportsPage: React.FC = () => {
 
             <Divider mb="md" />
 
-            <SimpleGrid cols={2} mb="md">
+            <SimpleGrid cols={{ base: 1, sm: 2 }} mb="md">
               <div>
                 <Text size="xs" fw={500} mb={4}>
                   Fecha Inicio:
@@ -796,8 +796,9 @@ export const ReportsPage: React.FC = () => {
               </div>
             </SimpleGrid>
 
-            <SimpleGrid cols={2} mb="lg">
+            <SimpleGrid cols={{ base: 1, sm: 2 }} mb="lg">
               <Select
+                size="xs"
                 label="Tipo de Comprobante"
                 placeholder="Todos los comprobantes"
                 value={salesType}
@@ -811,6 +812,7 @@ export const ReportsPage: React.FC = () => {
                 ]}
               />
               <Select
+                size="xs"
                 label="Estado Fiscal"
                 placeholder="Todos los estados"
                 value={salesStatus}
@@ -874,7 +876,7 @@ export const ReportsPage: React.FC = () => {
 
             <Divider mb="md" />
 
-            <SimpleGrid cols={2} mb="md">
+            <SimpleGrid cols={{ base: 1, sm: 2 }} mb="md">
               <div>
                 <Text size="xs" fw={500} mb={4}>
                   Fecha Inicio de Traslado:
@@ -957,7 +959,7 @@ export const ReportsPage: React.FC = () => {
                 }
                 rightSection={
                   <ActionIcon
-                    size="sm"
+                    size="xs"
                     variant="filled"
                     color="blue"
                     loading={searchingSupp}
@@ -984,7 +986,7 @@ export const ReportsPage: React.FC = () => {
           </Grid>
 
           <Grid mb="xs">
-            <Grid.Col span={{ base: 6, sm: 3 }}>
+            <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
               <Select
                 label="Tipo Doc."
                 size="xs"
@@ -996,7 +998,7 @@ export const ReportsPage: React.FC = () => {
                 ]}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 2.5 }}>
+            <Grid.Col span={{ base: 6, sm: 6, md: 2 }}>
               <TextInput
                 label="Serie"
                 size="xs"
@@ -1008,7 +1010,7 @@ export const ReportsPage: React.FC = () => {
                 required
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 3.5 }}>
+            <Grid.Col span={{ base: 6, sm: 6, md: 4 }}>
               <TextInput
                 label="Correlativo"
                 size="xs"
@@ -1020,7 +1022,7 @@ export const ReportsPage: React.FC = () => {
                 required
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 3 }}>
+            <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
               <TextInput
                 label="Fecha Emisión"
                 size="xs"
@@ -1035,7 +1037,7 @@ export const ReportsPage: React.FC = () => {
           </Grid>
 
           <Grid mb="xs">
-            <Grid.Col span={{ base: 6, sm: 3 }}>
+            <Grid.Col span={{ base: 6, sm: 6, md: 3 }}>
               <Select
                 label="Moneda"
                 size="xs"
@@ -1047,25 +1049,23 @@ export const ReportsPage: React.FC = () => {
                 ]}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 3 }}>
+            <Grid.Col span={{ base: 6, sm: 6, md: 3 }}>
               <NumberInput
                 label="Tipo de Cambio"
                 size="xs"
-                decimalScale={3}
                 value={pExchangeRate}
                 onChange={(val) => setPExchangeRate(Number(val) || 1)}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 3 }}>
+            <Grid.Col span={{ base: 6, sm: 6, md: 3 }}>
               <NumberInput
                 label="Cantidad"
                 size="xs"
-                decimalScale={2}
                 value={pQuantity}
                 onChange={(val) => setPQuantity(Number(val) || 1)}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 3 }}>
+            <Grid.Col span={{ base: 6, sm: 6, md: 3 }}>
               <Select
                 label="Unidad"
                 size="xs"
@@ -1092,11 +1092,10 @@ export const ReportsPage: React.FC = () => {
           />
 
           <Grid mb="md">
-            <Grid.Col span={{ base: 6, sm: 2.4 }}>
+            <Grid.Col span={{ base: 12, sm: 6, md: 4 }}>
               <NumberInput
                 label="Base Gravada"
                 size="xs"
-                decimalScale={2}
                 value={pTaxableBase}
                 onChange={(val) => {
                   const base = Number(val) || 0;
@@ -1113,11 +1112,10 @@ export const ReportsPage: React.FC = () => {
                 }}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 2.4 }}>
+            <Grid.Col span={{ base: 12, sm: 6, md: 4 }}>
               <NumberInput
                 label="IGV (18%)"
                 size="xs"
-                decimalScale={2}
                 value={pIgv}
                 onChange={(val) => {
                   const igvVal = Number(val) || 0;
@@ -1132,11 +1130,10 @@ export const ReportsPage: React.FC = () => {
                 }}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 2.4 }}>
+            <Grid.Col span={{ base: 12, sm: 6, md: 4 }}>
               <NumberInput
                 label="Inafecto / No Grav."
                 size="xs"
-                decimalScale={2}
                 value={pUnaffected}
                 onChange={(val) => {
                   const u = Number(val) || 0;
@@ -1151,11 +1148,10 @@ export const ReportsPage: React.FC = () => {
                 }}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 2.4 }}>
+            <Grid.Col span={{ base: 12, sm: 6, md: 6 }}>
               <NumberInput
                 label="Otros Tributos"
                 size="xs"
-                decimalScale={2}
                 value={pOtherTaxes}
                 onChange={(val) => {
                   const o = Number(val) || 0;
@@ -1170,11 +1166,10 @@ export const ReportsPage: React.FC = () => {
                 }}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 2.4 }}>
+            <Grid.Col span={{ base: 12, sm: 12, md: 6 }}>
               <NumberInput
                 label="Importe Total"
                 size="xs"
-                decimalScale={2}
                 value={pTotal}
                 onChange={(val) => setPTotal(Number(val) || 0)}
               />

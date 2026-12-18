@@ -470,6 +470,7 @@ export const DespatchesListPage: React.FC = () => {
             ¿Está seguro de anular la guía <b>{voidGre?.despatch_number}</b>?
           </Text>
           <Textarea
+            size="xs"
             label="Motivo de Anulación"
             placeholder="Ej. Suspensión de viaje o cambio de unidad de transporte"
             required

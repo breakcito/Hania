@@ -350,11 +350,12 @@ export const SeriesPage: React.FC = () => {
         style={{ backgroundColor: "#FFFFFF" }}
       >
         <Group justify="space-between" mb="md" wrap="wrap" gap="sm">
-          <Group gap="sm">
+          <Group gap="sm" wrap="wrap" style={{ flex: "1 1 auto" }}>
             <Title order={4} style={{ color: "#1E293B" }}>
               Listado de Series
             </Title>
             <Select
+              size="xs"
               placeholder="Filtrar por empresa"
               leftSection={<Building size={15} />}
               searchable
@@ -506,6 +507,7 @@ export const SeriesPage: React.FC = () => {
       >
         <form onSubmit={handleSaveSeries}>
           <Select
+            size="xs"
             label="Tipo de Comprobante"
             data={[
               { value: "01", label: "Factura Electrónica (01)" },
@@ -522,6 +524,7 @@ export const SeriesPage: React.FC = () => {
           />
 
           <TextInput
+            size="xs"
             label="Código de Serie (4 caracteres)"
             placeholder="Ej. F002, B002, T002"
             description="Debe iniciar con F (Factura), B (Boleta), FC/BC (Notas), T (Guía)"
@@ -533,6 +536,7 @@ export const SeriesPage: React.FC = () => {
           />
 
           <NumberInput
+            size="xs"
             label="Correlativo Inicial (Base)"
             description="Si ya tiene numeración previa, especifique el último número"
             value={correlativeStart}
@@ -542,6 +546,7 @@ export const SeriesPage: React.FC = () => {
           />
 
           <TextInput
+            size="xs"
             label="Descripción / Sucursal"
             placeholder="Ej. Serie para Sucursal Callao o Punto de Venta 2"
             value={description}

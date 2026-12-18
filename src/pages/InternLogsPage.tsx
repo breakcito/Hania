@@ -334,7 +334,7 @@ export const InternLogsPage: React.FC = () => {
       >
         <form onSubmit={handleFilterSubmit}>
           <Grid align="flex-end" gap="xs">
-            <Grid.Col span={{ base: 12, sm: 6, md: 2 }}>
+            <Grid.Col span={{ base: 12, sm: 6, md: 3, lg: 2 }}>
               <Select
                 label="Fecha"
                 size="xs"
@@ -349,7 +349,7 @@ export const InternLogsPage: React.FC = () => {
                 data={availableDates.map((d) => ({ value: d, label: d }))}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 6, md: 2 }}>
+            <Grid.Col span={{ base: 6, sm: 6, md: 3, lg: 2 }}>
               <Select
                 label="Nivel"
                 size="xs"
@@ -368,7 +368,7 @@ export const InternLogsPage: React.FC = () => {
                 ]}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 6, md: 2 }}>
+            <Grid.Col span={{ base: 6, sm: 6, md: 3, lg: 2 }}>
               <Autocomplete
                 label="Canal"
                 size="xs"
@@ -396,7 +396,7 @@ export const InternLogsPage: React.FC = () => {
                 }
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 6, md: 2 }}>
+            <Grid.Col span={{ base: 12, sm: 6, md: 3, lg: 2 }}>
               <TextInput
                 label="Comprobante"
                 size="xs"
@@ -408,7 +408,7 @@ export const InternLogsPage: React.FC = () => {
                 }}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 8, md: 2.5 }}>
+            <Grid.Col span={{ base: 12, sm: 8, md: 9, lg: 2 }}>
               <TextInput
                 label="Buscar"
                 size="xs"
@@ -421,7 +421,7 @@ export const InternLogsPage: React.FC = () => {
                 }}
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 4, md: 1.5 }}>
+            <Grid.Col span={{ base: 12, sm: 4, md: 3, lg: 2 }}>
               <Group gap={6} wrap="nowrap">
                 <Button type="submit" size="xs" fullWidth>
                   Filtrar

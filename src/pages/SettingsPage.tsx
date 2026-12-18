@@ -251,6 +251,7 @@ export const SettingsPage: React.FC = () => {
 
             <Group align="flex-end" gap="sm" wrap="wrap">
               <PasswordInput
+                size="xs"
                 label="API Key de Haniafacs"
                 placeholder="haniafacs_live_..."
                 value={facturadorApiKey}
@@ -258,6 +259,7 @@ export const SettingsPage: React.FC = () => {
                 style={{ flex: 1, minWidth: 260 }}
               />
               <Button
+                size="xs"
                 variant="light"
                 color="teal"
                 leftSection={<PlugZap size={15} />}
@@ -290,6 +292,7 @@ export const SettingsPage: React.FC = () => {
 
             <Stack gap="sm">
               <TextInput
+                size="xs"
                 label="URL del Webhook"
                 placeholder="http://127.0.0.1:8080/api/webhooks/haniafacs"
                 value={webhookUrl}
@@ -310,6 +313,7 @@ export const SettingsPage: React.FC = () => {
               />
 
               <PasswordInput
+                size="xs"
                 label="Clave / Secreto del Webhook (HMAC)"
                 placeholder="Secreto compartido entre Hania y Haniafacs"
                 value={webhookSecret}

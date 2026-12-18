@@ -813,9 +813,10 @@ export const CreditDebitNotePage: React.FC = () => {
 
   return (
     <Box>
-      <Group justify="space-between" mb="lg" wrap="wrap" gap="xs">
+      <Group justify="space-between" mb="sm" wrap="wrap" gap="xs">
         <Group wrap="wrap">
           <Button
+            size="xs"
             variant="subtle"
             leftSection={<ArrowLeft size={16} />}
             onClick={() => navigate("/notas-credito-debito")}
@@ -844,26 +845,27 @@ export const CreditDebitNotePage: React.FC = () => {
         </Text>
       </Alert> */}
 
-      <Grid>
+      <Grid gap="sm">
         {/* Panel Izquierdo: Configuración de la Nota y Documento Afectado */}
         <Grid.Col span={{ base: 12, lg: 6 }}>
           <Paper
             withBorder
-            p="md"
+            p="sm"
             radius="md"
             style={{ backgroundColor: "#FFFFFF" }}
           >
-            <Title order={4} mb="md" style={{ color: "#1E293B" }}>
+            <Title order={5} mb="xs" style={{ color: "#1E293B" }}>
               1. Datos de la Nota y Comprobante de Referencia
             </Title>
 
             {availableDocs.length > 0 && (
               <Select
+                size="xs"
                 label="Comprobante emitido en el Sistema"
                 placeholder="Buscar por serie-correlativo o cliente..."
                 searchable
                 clearable
-                mb="sm"
+                mb="xs"
                 value={selectedDocId}
                 data={availableDocs.map((d) => ({
                   value: String(d.id),
@@ -877,9 +879,10 @@ export const CreditDebitNotePage: React.FC = () => {
               />
             )}
 
-            <Grid mb="sm">
-              <Grid.Col span={{ base: 12, sm: 5 }}>
+            <Grid gap="xs" mb="xs">
+              <Grid.Col span={{ base: 12, sm: 12, md: 6, lg: 12, xl: 6 }}>
                 <Select
+                  size="xs"
                   label="Tipo de Nota"
                   data={[
                     { value: "07", label: "Nota de Crédito Electrónica (07)" },
@@ -890,8 +893,9 @@ export const CreditDebitNotePage: React.FC = () => {
                   required
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 6, sm: 3 }}>
+              <Grid.Col span={{ base: 6, sm: 6, md: 3, lg: 5, xl: 2.5 }}>
                 <TextInput
+                  size="xs"
                   label="Serie Asignada"
                   value={series}
                   readOnly
@@ -900,8 +904,9 @@ export const CreditDebitNotePage: React.FC = () => {
                   }}
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 6, sm: 4 }}>
+              <Grid.Col span={{ base: 6, sm: 6, md: 3, lg: 7, xl: 3.5 }}>
                 <Select
+                  size="xs"
                   label="Moneda"
                   value={currency}
                   onChange={(val) => setCurrency(val || "PEN")}
@@ -915,14 +920,15 @@ export const CreditDebitNotePage: React.FC = () => {
             </Grid>
 
             <Divider
-              my="sm"
+              my="xs"
               label="Comprobante que se Modifica"
               labelPosition="center"
             />
 
-            <Grid mb="sm">
-              <Grid.Col span={{ base: 12, sm: 4 }}>
+            <Grid gap="xs" mb="xs">
+              <Grid.Col span={{ base: 12, sm: 4, md: 4, lg: 5, xl: 4.5 }}>
                 <Select
+                  size="xs"
                   label="Tipo"
                   data={[
                     { value: "01", label: "Factura (01)" },
@@ -937,8 +943,9 @@ export const CreditDebitNotePage: React.FC = () => {
                   required
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 6, sm: 4 }}>
+              <Grid.Col span={{ base: 6, sm: 4, md: 4, lg: 3.5, xl: 3 }}>
                 <TextInput
+                  size="xs"
                   label="Serie"
                   placeholder="F001 o B001"
                   value={affectedSeries}
@@ -948,8 +955,9 @@ export const CreditDebitNotePage: React.FC = () => {
                   required
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 6, sm: 4 }}>
+              <Grid.Col span={{ base: 6, sm: 4, md: 4, lg: 3.5, xl: 4.5 }}>
                 <NumberInput
+                  size="xs"
                   label="Número"
                   placeholder="Ej. 101"
                   value={affectedCorrelative}
@@ -961,6 +969,7 @@ export const CreditDebitNotePage: React.FC = () => {
             </Grid>
 
             <Select
+              size="xs"
               label="Motivo"
               placeholder="Seleccione el motivo normativo"
               data={currentReasonsList.map((r) => ({
@@ -970,7 +979,7 @@ export const CreditDebitNotePage: React.FC = () => {
               value={reasonCode}
               onChange={handleReasonChange}
               required
-              mb="sm"
+              mb="xs"
             />
 
             {/* Motivo 02: Anulación por error en el RUC -> Número de la Nueva Factura */}
@@ -979,7 +988,7 @@ export const CreditDebitNotePage: React.FC = () => {
                 withBorder
                 p="xs"
                 radius="sm"
-                mb="sm"
+                mb="xs"
                 style={{ backgroundColor: "#FFFBEB", borderColor: "#FDE68A" }}
               >
                 <Text size="xs" fw={700} c="orange.9" mb={4}>
@@ -989,8 +998,8 @@ export const CreditDebitNotePage: React.FC = () => {
                   Consigne la nueva factura solo si ya fue emitida al receptor
                   (comprador) con el RUC correcto.
                 </Text>
-                <Grid>
-                  <Grid.Col span={{ base: 5, sm: 4 }}>
+                <Grid gap="xs">
+                  <Grid.Col span={{ base: 5, sm: 4, xl: 3.5 }}>
                     <TextInput
                       size="xs"
                       label="Serie Nueva"
@@ -1002,7 +1011,7 @@ export const CreditDebitNotePage: React.FC = () => {
                       }
                     />
                   </Grid.Col>
-                  <Grid.Col span={{ base: 7, sm: 8 }}>
+                  <Grid.Col span={{ base: 7, sm: 8, xl: 8.5 }}>
                     <TextInput
                       size="xs"
                       label="Correlativo Nuevo"
@@ -1025,13 +1034,14 @@ export const CreditDebitNotePage: React.FC = () => {
                 withBorder
                 p="xs"
                 radius="sm"
-                mb="sm"
+                mb="xs"
                 style={{ backgroundColor: "#EFF6FF" }}
               >
                 <Text size="xs" fw={700} c="blue.9" mb={6}>
                   Corrección por Error en la Descripción («Dice» / «Debe decir»)
                 </Text>
                 <Textarea
+                  size="xs"
                   label="DICE (Descripción original consignada en el comprobante)"
                   placeholder="Ej. Mineral de cobre sin procesar - Liq. E109-430"
                   rows={2}
@@ -1043,6 +1053,7 @@ export const CreditDebitNotePage: React.FC = () => {
                   required
                 />
                 <Textarea
+                  size="xs"
                   label="DEBE DECIR (Descripción corregida)"
                   placeholder="Ej. Mineral de cobre sin procesar - Liq. E109-431"
                   rows={2}
@@ -1055,29 +1066,35 @@ export const CreditDebitNotePage: React.FC = () => {
               </Paper>
             )}
 
-            <TextInput
-              label="Sustento / Descripción del Motivo"
-              placeholder="Detalle la razón de la nota"
-              value={reasonDesc}
-              onChange={(e) =>
-                setReasonDesc(e.currentTarget.value.toUpperCase())
-              }
-              required
-              mb="sm"
-            />
-
-            <TextInput
-              label="Fecha de Emisión"
-              type="date"
-              value={issueDate}
-              onChange={(e) =>
-                setIssueDate(e.currentTarget.value.toUpperCase())
-              }
-              required
-              mb="sm"
-            />
+            <Grid gap="xs" mb="xs">
+              <Grid.Col span={{ base: 12, sm: 8, lg: 7.5, xl: 8 }}>
+                <TextInput
+                  size="xs"
+                  label="Sustento / Descripción del Motivo"
+                  placeholder="Detalle la razón de la nota"
+                  value={reasonDesc}
+                  onChange={(e) =>
+                    setReasonDesc(e.currentTarget.value.toUpperCase())
+                  }
+                  required
+                />
+              </Grid.Col>
+              <Grid.Col span={{ base: 12, sm: 4, lg: 4.5, xl: 4 }}>
+                <TextInput
+                  size="xs"
+                  label="Fecha de Emisión"
+                  type="date"
+                  value={issueDate}
+                  onChange={(e) =>
+                    setIssueDate(e.currentTarget.value.toUpperCase())
+                  }
+                  required
+                />
+              </Grid.Col>
+            </Grid>
 
             <Textarea
+              size="xs"
               label="Observaciones Adicionales (Opcional)"
               placeholder="Observaciones para mostrar en el PDF de la Nota..."
               rows={2}
@@ -1093,17 +1110,18 @@ export const CreditDebitNotePage: React.FC = () => {
         <Grid.Col span={{ base: 12, lg: 6 }}>
           <Paper
             withBorder
-            p="md"
+            p="sm"
             radius="md"
             style={{ backgroundColor: "#FFFFFF" }}
           >
-            <Title order={4} mb="md" style={{ color: "#1E293B" }}>
+            <Title order={5} mb="xs" style={{ color: "#1E293B" }}>
               2. Cliente Receptor y Detalle del Ajuste
             </Title>
 
-            <Grid mb="sm">
-              <Grid.Col span={{ base: 12, sm: 4 }}>
+            <Grid gap="xs" mb="xs">
+              <Grid.Col span={{ base: 12, sm: 4, lg: 4.5, xl: 4 }}>
                 <Select
+                  size="xs"
                   label="Doc. Identidad"
                   data={[
                     { value: "6", label: "RUC (6)" },
@@ -1114,8 +1132,9 @@ export const CreditDebitNotePage: React.FC = () => {
                   required
                 />
               </Grid.Col>
-              <Grid.Col span={{ base: 12, sm: 8 }}>
+              <Grid.Col span={{ base: 12, sm: 8, lg: 7.5, xl: 8 }}>
                 <TextInput
+                  size="xs"
                   label="Número de Documento"
                   placeholder="20XXXXXXXXX"
                   value={clientDocNumber}
@@ -1125,13 +1144,14 @@ export const CreditDebitNotePage: React.FC = () => {
                   required
                   rightSection={
                     <ActionIcon
+                      size="xs"
                       variant="subtle"
                       color="amber"
                       onClick={handleSearchClient}
                       loading={isSearchingClient}
                       title="Consultar RUC / DNI"
                     >
-                      <Search size={16} />
+                      <Search size={14} />
                     </ActionIcon>
                   }
                 />
@@ -1139,6 +1159,7 @@ export const CreditDebitNotePage: React.FC = () => {
             </Grid>
 
             <TextInput
+              size="xs"
               label="Razón Social / Nombre Completo"
               placeholder="Nombre del cliente"
               value={clientName}
@@ -1146,11 +1167,11 @@ export const CreditDebitNotePage: React.FC = () => {
                 setClientName(e.currentTarget.value.toUpperCase())
               }
               required
-              mb="md"
+              mb="sm"
             />
 
             <Divider
-              my="sm"
+              my="xs"
               label={
                 isItemReturnMode
                   ? "Devolución por Ítem (Elegir ítems, Cantidad y Valor)"
@@ -1167,7 +1188,7 @@ export const CreditDebitNotePage: React.FC = () => {
 
             {/* MODO 07: DEVOLUCIÓN POR ÍTEM */}
             {isItemReturnMode && (
-              <Box mb="md">
+              <Box mb="sm">
                 <Group justify="space-between" mb="xs">
                   <Text size="xs" c="dimmed">
                     Marque los ítems a devolver y edite cantidad y valor
@@ -1182,20 +1203,20 @@ export const CreditDebitNotePage: React.FC = () => {
                     + Agregar Ítem
                   </Button>
                 </Group>
-                <Table.ScrollContainer minWidth={560}>
+                <Table.ScrollContainer minWidth={520}>
                   <Table
-                    verticalSpacing="xs"
+                    verticalSpacing={4}
                     striped
                     withTableBorder
                     withColumnBorders
                   >
                     <Table.Thead>
                       <Table.Tr style={{ backgroundColor: "#F8FAFC" }}>
-                        <Table.Th style={{ width: 34 }}></Table.Th>
+                        <Table.Th style={{ width: 32 }}></Table.Th>
                         <Table.Th>Descripción</Table.Th>
-                        <Table.Th style={{ width: 95 }}>Cant. Dev.</Table.Th>
-                        <Table.Th style={{ width: 105 }}>V. Unit.</Table.Th>
-                        <Table.Th style={{ width: 95, textAlign: "right" }}>
+                        <Table.Th style={{ width: 88 }}>Cant. Dev.</Table.Th>
+                        <Table.Th style={{ width: 96 }}>V. Unit.</Table.Th>
+                        <Table.Th style={{ width: 88, textAlign: "right" }}>
                           Importe
                         </Table.Th>
                       </Table.Tr>
@@ -1248,7 +1269,6 @@ export const CreditDebitNotePage: React.FC = () => {
                                 <NumberInput
                                   size="xs"
                                   min={0.000001}
-                                  decimalScale={6}
                                   value={it.quantity}
                                   disabled={!it.selected}
                                   onChange={(val) =>
@@ -1264,7 +1284,6 @@ export const CreditDebitNotePage: React.FC = () => {
                                 <NumberInput
                                   size="xs"
                                   min={0}
-                                  decimalScale={6}
                                   value={it.unit_value}
                                   disabled={!it.selected}
                                   onChange={(val) =>
@@ -1293,7 +1312,7 @@ export const CreditDebitNotePage: React.FC = () => {
 
             {/* MODO 05: DESCUENTO POR ÍTEM */}
             {isItemDiscountMode && (
-              <Box mb="md">
+              <Box mb="sm">
                 <Group justify="space-between" mb="xs">
                   <Text size="xs" c="dimmed">
                     Marque los ítems y digite únicamente el descuento por ítem
@@ -1308,9 +1327,9 @@ export const CreditDebitNotePage: React.FC = () => {
                     + Agregar Ítem
                   </Button>
                 </Group>
-                <Table.ScrollContainer minWidth={540}>
+                <Table.ScrollContainer minWidth={500}>
                   <Table
-                    verticalSpacing="xs"
+                    verticalSpacing={4}
                     striped
                     withTableBorder
                     withColumnBorders
@@ -1372,7 +1391,6 @@ export const CreditDebitNotePage: React.FC = () => {
                                 <NumberInput
                                   size="xs"
                                   min={0}
-                                  decimalScale={2}
                                   value={it.discount_amount}
                                   disabled={!it.selected}
                                   onChange={(val) =>
@@ -1401,12 +1419,12 @@ export const CreditDebitNotePage: React.FC = () => {
 
             {/* MODO 13: AJUSTES - MONTOS Y/O FECHAS DE PAGO */}
             {isPaymentAdjustMode && (
-              <Box mb="md">
+              <Box mb="sm">
                 <Paper
                   withBorder
                   p="xs"
                   radius="sm"
-                  mb="sm"
+                  mb="xs"
                   style={{ backgroundColor: "#F0F9FF", borderColor: "#BAE6FD" }}
                 >
                   <Group justify="space-between" mb="xs" wrap="wrap">
@@ -1436,9 +1454,9 @@ export const CreditDebitNotePage: React.FC = () => {
                     </Button>
                   </Group>
 
-                  <Table.ScrollContainer minWidth={440}>
+                  <Table.ScrollContainer minWidth={420}>
                     <Table
-                      verticalSpacing="xs"
+                      verticalSpacing={4}
                       striped
                       withTableBorder
                       withColumnBorders
@@ -1479,7 +1497,6 @@ export const CreditDebitNotePage: React.FC = () => {
                               <NumberInput
                                 size="xs"
                                 min={0.01}
-                                decimalScale={2}
                                 value={inst.amount}
                                 onChange={(val) =>
                                   handleUpdateInstallment(
@@ -1494,7 +1511,7 @@ export const CreditDebitNotePage: React.FC = () => {
                               <ActionIcon
                                 color="red"
                                 variant="subtle"
-                                size="sm"
+                                size="xs"
                                 disabled={noteInstallments.length === 1}
                                 onClick={() => handleRemoveInstallment(idx)}
                               >
@@ -1513,9 +1530,9 @@ export const CreditDebitNotePage: React.FC = () => {
                     <Text size="xs" fw={600} c="dimmed" mb={4}>
                       Ítems de referencia de la factura (puede eliminar ítems):
                     </Text>
-                    <Table.ScrollContainer minWidth={420}>
+                    <Table.ScrollContainer minWidth={400}>
                       <Table
-                        verticalSpacing="xs"
+                        verticalSpacing={4}
                         striped
                         withTableBorder
                         withColumnBorders
@@ -1542,7 +1559,7 @@ export const CreditDebitNotePage: React.FC = () => {
                                 <ActionIcon
                                   color="red"
                                   variant="subtle"
-                                  size="sm"
+                                  size="xs"
                                   onClick={() => handleRemoveNoteItem(idx)}
                                 >
                                   <Trash2 size={14} />
@@ -1563,9 +1580,10 @@ export const CreditDebitNotePage: React.FC = () => {
               !isItemDiscountMode &&
               !isPaymentAdjustMode && (
                 <>
-                  <Grid mb="sm">
-                    <Grid.Col span={{ base: 12, sm: 7 }}>
+                  <Grid gap="xs" mb="xs">
+                    <Grid.Col span={{ base: 12, sm: 7, lg: 7, xl: 7.5 }}>
                       <NumberInput
+                        size="xs"
                         label={
                           isValueDecreaseMode
                             ? `Monto de Disminución sin IGV (${currencySymbol})`
@@ -1576,13 +1594,13 @@ export const CreditDebitNotePage: React.FC = () => {
                         placeholder="0.00"
                         value={amount}
                         onChange={(val) => setAmount(Number(val) || 0)}
-                        decimalScale={2}
                         min={0}
                         required={!isDescriptionCorrectionMode}
                       />
                     </Grid.Col>
-                    <Grid.Col span={{ base: 12, sm: 5 }}>
+                    <Grid.Col span={{ base: 12, sm: 5, lg: 5, xl: 4.5 }}>
                       <Select
+                        size="xs"
                         label="Afectación IGV"
                         value={standardIgvType}
                         onChange={(val) => setStandardIgvType(val || "10")}
@@ -1598,6 +1616,7 @@ export const CreditDebitNotePage: React.FC = () => {
                   </Grid>
 
                   <TextInput
+                    size="xs"
                     label="Descripción del Ítem a Ajustar"
                     placeholder={
                       isValueDecreaseMode
@@ -1608,7 +1627,7 @@ export const CreditDebitNotePage: React.FC = () => {
                     onChange={(e) =>
                       setDescription(e.currentTarget.value.toUpperCase())
                     }
-                    mb="md"
+                    mb="sm"
                   />
                 </>
               )}
@@ -1685,9 +1704,9 @@ export const CreditDebitNotePage: React.FC = () => {
 
             <Button
               fullWidth
-              size="md"
-              mt="lg"
-              leftSection={<Send size={18} />}
+              size="sm"
+              mt="sm"
+              leftSection={<Send size={16} />}
               color="amber"
               style={{ backgroundColor: "#D97706" }}
               onClick={handleSubmit}

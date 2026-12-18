@@ -405,6 +405,7 @@ export const ClientsPage: React.FC = () => {
         style={{ backgroundColor: "#FFFFFF" }}
       >
         <TextInput
+          size="xs"
           placeholder="Buscar cliente por RUC, DNI o razón social / nombre..."
           leftSection={<Search size={16} />}
           value={searchQuery}
@@ -564,8 +565,9 @@ export const ClientsPage: React.FC = () => {
         centered
       >
         <Box>
-          <Group grow mb="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
             <Select
+              size="xs"
               label="Tipo Documento"
               data={[
                 { value: "6", label: "RUC (Registro Único de Contribuyentes)" },
@@ -578,6 +580,7 @@ export const ClientsPage: React.FC = () => {
               required
             />
             <TextInput
+              size="xs"
               label="Número de Documento"
               placeholder={docType === "6" ? "Ej. 20612955990" : "Ej. 45892144"}
               value={docNumber}
@@ -586,20 +589,22 @@ export const ClientsPage: React.FC = () => {
               }
               rightSection={
                 <ActionIcon
+                  size="xs"
                   variant="subtle"
                   color="blue"
                   loading={isSearching}
                   onClick={handleLookup}
                   title="Consultar SUNAT / RENIEC"
                 >
-                  <Search size={16} />
+                  <Search size={14} />
                 </ActionIcon>
               }
               required
             />
-          </Group>
+          </SimpleGrid>
 
           <TextInput
+            size="xs"
             label="Razón Social o Nombre Completo"
             placeholder="Ej. CORPORACION ACEROS AREQUIPA S.A."
             value={name}
@@ -609,6 +614,7 @@ export const ClientsPage: React.FC = () => {
           />
 
           <TextInput
+            size="xs"
             label="Dirección Fiscal"
             placeholder="Ej. AV. SANTIAGO ANTUNEZ DE MAYOLO S/N"
             value={address}
@@ -627,27 +633,30 @@ export const ClientsPage: React.FC = () => {
                   setDistrict(details.district);
                 }
               }}
-              size="sm"
+              size="xs"
             />
           </Box>
 
-          <Group grow mb="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
             <TextInput
+              size="xs"
               label="Correo Electrónico"
               placeholder="facturacion@empresa.com"
               value={email}
               onChange={(e) => setEmail(e.currentTarget.value)}
             />
             <TextInput
+              size="xs"
               label="Teléfono / Celular"
               placeholder="Ej. 01-3176000 / 987654321"
               value={phone}
               onChange={(e) => setPhone(e.currentTarget.value.toUpperCase())}
             />
-          </Group>
+          </SimpleGrid>
 
-          <Group grow mb="lg">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="lg">
             <TextInput
+              size="xs"
               label="Persona de Contacto"
               placeholder="Ej. Lic. Claudia Valdivia"
               value={contactName}
@@ -656,6 +665,7 @@ export const ClientsPage: React.FC = () => {
               }
             />
             <NumberInput
+              size="xs"
               label="Días de Crédito Habituales"
               placeholder="0 = Contado, 15, 30 días"
               min={0}
@@ -663,7 +673,7 @@ export const ClientsPage: React.FC = () => {
               value={creditDaysDefault}
               onChange={(val) => setCreditDaysDefault(Number(val) || 0)}
             />
-          </Group>
+          </SimpleGrid>
 
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setOpened(false)}>

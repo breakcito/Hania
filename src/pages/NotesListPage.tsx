@@ -313,6 +313,7 @@ export const NotesListPage: React.FC = () => {
           <Group justify="space-between" wrap="wrap" gap="sm">
             <Group style={{ flex: 1 }} wrap="wrap" gap="sm">
               <TextInput
+                size="xs"
                 placeholder="Buscar por cliente, RUC o serie de nota..."
                 value={search}
                 onChange={(e) => setSearch(e.currentTarget.value.toUpperCase())}
@@ -320,6 +321,7 @@ export const NotesListPage: React.FC = () => {
                 w={{ base: "100%", sm: 260, md: 320 }}
               />
               <Select
+                size="xs"
                 placeholder="Tipo de nota"
                 value={typeCode}
                 onChange={setTypeCode}
@@ -331,6 +333,7 @@ export const NotesListPage: React.FC = () => {
                 w={{ base: "100%", sm: 200 }}
               />
               <Select
+                size="xs"
                 placeholder="Estado SUNAT"
                 value={status}
                 onChange={setStatus}
@@ -346,7 +349,7 @@ export const NotesListPage: React.FC = () => {
                 ]}
                 w={{ base: "100%", sm: 190 }}
               />
-              <Button type="submit" variant="default">
+              <Button size="xs" type="submit" variant="default">
                 Filtrar
               </Button>
             </Group>
@@ -625,6 +628,7 @@ export const NotesListPage: React.FC = () => {
             <b>Resumen Diario</b> oficial a SUNAT para invalidar esta nota.
           </Text>
           <Textarea
+            size="xs"
             label="Motivo de Anulación / Baja (Obligatorio)"
             placeholder="Ej. Error en los datos consignados en la nota"
             value={voidReason}

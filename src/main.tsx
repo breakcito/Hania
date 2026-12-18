@@ -18,6 +18,17 @@ const theme = createTheme({
   headings: { fontFamily: "Inter, Outfit, sans-serif" },
   primaryColor: "teal",
   defaultRadius: "md",
+  components: {
+    TextInput: { defaultProps: { size: "xs" } },
+    Select: { defaultProps: { size: "xs" } },
+    NumberInput: { defaultProps: { size: "xs" } },
+    Textarea: { defaultProps: { size: "xs" } },
+    PasswordInput: { defaultProps: { size: "xs" } },
+    Autocomplete: { defaultProps: { size: "xs" } },
+    MultiSelect: { defaultProps: { size: "xs" } },
+    FileInput: { defaultProps: { size: "xs" } },
+    DateInput: { defaultProps: { size: "xs" } },
+  },
   colors: {
     amber: [
       "#FFFBEB",

@@ -559,11 +559,12 @@ export const BankAccountsPage: React.FC = () => {
         style={{ backgroundColor: "#FFFFFF" }}
       >
         <Group justify="space-between" mb="md" wrap="wrap" gap="sm">
-          <Group gap="sm">
+          <Group gap="sm" wrap="wrap" style={{ flex: "1 1 auto" }}>
             <Title order={4} style={{ color: "#1E293B" }}>
               Lista de Cuentas Registradas
             </Title>
             <Select
+              size="xs"
               placeholder="Filtrar por empresa"
               leftSection={<Building size={15} />}
               searchable
@@ -758,6 +759,7 @@ export const BankAccountsPage: React.FC = () => {
       >
         <form onSubmit={handleSaveAccount}>
           <Select
+            size="xs"
             label="Banco / Entidad Financiera"
             placeholder="Seleccione el banco"
             data={banks.map((b) => ({
@@ -770,8 +772,9 @@ export const BankAccountsPage: React.FC = () => {
             mb="sm"
           />
 
-          <Group grow mb="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
             <Select
+              size="xs"
               label="Tipo de Cuenta"
               data={[
                 { value: "corriente", label: "Cuenta Corriente" },
@@ -783,6 +786,7 @@ export const BankAccountsPage: React.FC = () => {
               required
             />
             <Select
+              size="xs"
               label="Moneda"
               data={[
                 { value: "PEN", label: "Soles (PEN)" },
@@ -792,9 +796,10 @@ export const BankAccountsPage: React.FC = () => {
               onChange={(val) => setCurrency(val || "PEN")}
               required
             />
-          </Group>
+          </SimpleGrid>
 
           <TextInput
+            size="xs"
             label="Número de Cuenta"
             placeholder="Ej. 191-2345678-0-12"
             value={accountNumber}
@@ -806,6 +811,7 @@ export const BankAccountsPage: React.FC = () => {
           />
 
           <TextInput
+            size="xs"
             label="Código de Cuenta Interbancaria (CCI)"
             placeholder="Ej. 002-191-002345678012-54 (20 dígitos)"
             value={cciNumber}
@@ -814,6 +820,7 @@ export const BankAccountsPage: React.FC = () => {
           />
 
           <TextInput
+            size="xs"
             label="Alias / Descripción Descriptiva"
             placeholder="Ej. Cuenta Recaudadora Principal BCP"
             value={alias}
@@ -903,7 +910,7 @@ export const BankAccountsPage: React.FC = () => {
                 : "REGISTRAR NUEVO BANCO"}
             </Text>
             <form onSubmit={handleSaveBank}>
-              <Group grow mb="xs">
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" mb="xs">
                 <TextInput
                   label="Código"
                   placeholder="Ej. BBVA, BN, BCP"
@@ -922,9 +929,9 @@ export const BankAccountsPage: React.FC = () => {
                   required
                   size="xs"
                 />
-              </Group>
+              </SimpleGrid>
 
-              <Group grow align="flex-end" mb="xs">
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs" mb="xs">
                 <FileInput
                   label="Subir Logo (SVG / PNG)"
                   placeholder="Seleccionar archivo de imagen..."
@@ -932,16 +939,18 @@ export const BankAccountsPage: React.FC = () => {
                   onChange={handleBankLogoFileChange}
                   size="xs"
                 />
-                <Switch
-                  label="Es Banco Nacional (Detracciones)"
-                  checked={bankIsNationalInput}
-                  onChange={(e) =>
-                    setBankIsNationalInput(e.currentTarget.checked)
-                  }
-                  size="xs"
-                  mb={6}
-                />
-              </Group>
+                <Box style={{ display: "flex", alignItems: "flex-end" }}>
+                  <Switch
+                    label="Es Banco Nacional (Detracciones)"
+                    checked={bankIsNationalInput}
+                    onChange={(e) =>
+                      setBankIsNationalInput(e.currentTarget.checked)
+                    }
+                    size="xs"
+                    mb={6}
+                  />
+                </Box>
+              </SimpleGrid>
 
               {/* <Textarea
                 label="Logo (Data URI base64, URL o código SVG)"

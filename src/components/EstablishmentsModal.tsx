@@ -277,7 +277,7 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
             )}
           </Group>
           <Grid mb="xs">
-            <Grid.Col span={{ base: 6, sm: 2.5 }}>
+            <Grid.Col span={{ base: 4, sm: 3, md: 2 }}>
               <TextInput
                 label="Cód. SUNAT"
                 size="xs"
@@ -286,7 +286,7 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
                 placeholder="0000"
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 6, sm: 4.5 }}>
+            <Grid.Col span={{ base: 8, sm: 9, md: 4 }}>
               <TextInput
                 label="Nombre / Referencia"
                 size="xs"
@@ -297,7 +297,7 @@ export const EstablishmentsModal: React.FC<EstablishmentsModalProps> = ({
                 placeholder="Ej. Planta Chimbote / Almacén 1"
               />
             </Grid.Col>
-            <Grid.Col span={{ base: 12, sm: 5 }}>
+            <Grid.Col span={{ base: 12, md: 6 }}>
               <TextInput
                 label="Dirección Completa"
                 size="xs"

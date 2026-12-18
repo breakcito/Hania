@@ -294,6 +294,7 @@ export const ProductsPage: React.FC = () => {
       >
         <Group wrap="wrap" gap="xs">
           <TextInput
+            size="xs"
             placeholder="Buscar por descripción..."
             leftSection={<Search size={16} />}
             value={searchQuery}
@@ -303,6 +304,7 @@ export const ProductsPage: React.FC = () => {
             style={{ flex: "1 1 220px" }}
           />
           <Select
+            size="xs"
             placeholder="Tipo de Ítem"
             clearable
             data={[
@@ -449,6 +451,7 @@ export const ProductsPage: React.FC = () => {
       >
         <Box>
           <TextInput
+            size="xs"
             label="Descripción del Producto o Servicio"
             placeholder="Ej. Carbón Antracita en Grano Seleccionado"
             value={description}
@@ -459,8 +462,9 @@ export const ProductsPage: React.FC = () => {
             required
           />
 
-          <Group grow mb="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
             <Select
+              size="xs"
               label="Unidad de Medida"
               data={[
                 { value: "NIU", label: "NIU - Unidades / Piezas" },
@@ -481,6 +485,7 @@ export const ProductsPage: React.FC = () => {
               required
             />
             <Select
+              size="xs"
               label="Moneda"
               data={[
                 { value: "PEN", label: "Soles (PEN)" },
@@ -490,10 +495,11 @@ export const ProductsPage: React.FC = () => {
               onChange={(val) => setCurrency(val || "PEN")}
               required
             />
-          </Group>
+          </SimpleGrid>
 
-          <Group grow mb="sm">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mb="sm">
             <Select
+              size="xs"
               label="Afectación del IGV"
               data={[
                 {
@@ -516,13 +522,13 @@ export const ProductsPage: React.FC = () => {
               required
             />
             <NumberInput
+              size="xs"
               label="Valor Unitario"
               description={
                 igvType === "10"
                   ? `IGV (18%): ${formatNumber(unitValue * 0.18)} • Total: ${formatNumber(unitValue * 1.18)}`
                   : "Exonerado / Inafecto de IGV"
               }
-              decimalScale={4}
               min={0}
               value={unitValue}
               onChange={(val) => {
@@ -534,7 +540,7 @@ export const ProductsPage: React.FC = () => {
               }}
               required
             />
-          </Group>
+          </SimpleGrid>
 
           {/* Toggle Es Servicio vs Bien */}
           <Group mb="md" mt="xs">
@@ -561,8 +567,9 @@ export const ProductsPage: React.FC = () => {
             />
 
             {hasDetraction && (
-              <Group grow mt="xs">
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mt="xs">
                 <Select
+                  size="xs"
                   label="Código de Detracción"
                   searchable
                   data={detractionServices.map((d) => ({
@@ -583,15 +590,15 @@ export const ProductsPage: React.FC = () => {
                   required
                 />
                 <NumberInput
+                  size="xs"
                   label="Porcentaje de Detracción (%)"
-                  decimalScale={2}
                   min={1}
                   max={30}
                   value={detractionPercent}
                   onChange={(val) => setDetractionPercent(Number(val) || 10)}
                   required
                 />
-              </Group>
+              </SimpleGrid>
             )}
           </Paper>
 

@@ -258,7 +258,7 @@ export const UbigeoSelector: React.FC<UbigeoSelectorProps> = ({
 
   return (
     <Grid>
-      <Grid.Col span={{ base: 12, sm: 4 }}>
+      <Grid.Col span={{ base: 12, sm: 3 }}>
         <Select
           label="Departamento"
           placeholder="Elegir..."
@@ -269,7 +269,7 @@ export const UbigeoSelector: React.FC<UbigeoSelectorProps> = ({
           onChange={handleDeptChange}
         />
       </Grid.Col>
-      <Grid.Col span={{ base: 12, sm: 4 }}>
+      <Grid.Col span={{ base: 12, sm: 3 }}>
         <Select
           label="Provincia"
           placeholder="Elegir..."
@@ -281,7 +281,7 @@ export const UbigeoSelector: React.FC<UbigeoSelectorProps> = ({
           onChange={handleProvChange}
         />
       </Grid.Col>
-      <Grid.Col span={{ base: 12, sm: 4 }}>
+      <Grid.Col span={{ base: 12, sm: 3 }}>
         <Select
           label="Distrito"
           placeholder="Elegir..."
@@ -293,7 +293,7 @@ export const UbigeoSelector: React.FC<UbigeoSelectorProps> = ({
           onChange={handleDistChange}
         />
       </Grid.Col>
-      <Grid.Col span={{ base: 12 }}>
+      <Grid.Col span={{ base: 12, sm: 3 }}>
         <TextInput
           label="Ubigeo"
           size={size}
